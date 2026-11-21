@@ -57,6 +57,17 @@ export default function Tours() {
         ? `Across tours, you are owed ${formatTaka(total)}`
         : 'You are all settled';
 
+  const backupRow = (
+    <View style={styles.card}>
+      <ListRow
+        title="Backup"
+        subtitle="Export your trips or restore from a backup"
+        accessibilityLabel="Backup"
+        onPress={() => router.push('/backup')}
+      />
+    </View>
+  );
+
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
@@ -64,9 +75,12 @@ export default function Tours() {
         <Text style={text.title}>Ghoraghuri</Text>
       </View>
       {rows.length === 0 ? (
-        <EmptyState title="No tours yet" body="Start a tour to split costs with your friends.">
-          <Button title="New tour" onPress={() => router.push('/new-tour')} />
-        </EmptyState>
+        <ScrollView contentContainerStyle={styles.list}>
+          <EmptyState title="No tours yet" body="Start a tour to split costs with your friends.">
+            <Button title="New tour" onPress={() => router.push('/new-tour')} />
+          </EmptyState>
+          {backupRow}
+        </ScrollView>
       ) : (
         <>
           <ScrollView contentContainerStyle={styles.list}>
@@ -86,6 +100,7 @@ export default function Tours() {
                 ))}
               </View>
             ))}
+            {backupRow}
           </ScrollView>
           <View style={styles.fab}>
             <Button title="+ New tour" onPress={() => router.push('/new-tour')} />

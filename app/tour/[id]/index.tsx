@@ -11,6 +11,7 @@ import { Button } from '../../../src/ui/Button';
 import { CategoryBar } from '../../../src/ui/CategoryBar';
 import { EmptyState } from '../../../src/ui/EmptyState';
 import { formatDateRange } from '../../../src/ui/formatDate';
+import { ListRow } from '../../../src/ui/ListRow';
 import { Money } from '../../../src/ui/Money';
 import { ShareBar } from '../../../src/ui/ShareBar';
 
@@ -37,6 +38,17 @@ export default function Overview() {
 
   const { members, expenses, balances, addsUp, pots, needsPayer, payments, settled, reopened } = summary;
 
+  const activityRow = (
+    <View style={styles.linkCard}>
+      <ListRow
+        title="Activity log"
+        subtitle="See every change, newest first"
+        accessibilityLabel="Activity log"
+        onPress={() => router.push(`/tour/${id}/activity`)}
+      />
+    </View>
+  );
+
   if (expenses.length === 0) {
     return (
       <View style={styles.screen}>
@@ -44,6 +56,7 @@ export default function Overview() {
         <EmptyState title="No expenses yet" body="Add the first expense to see who owes whom.">
           <Button title="Add first expense" onPress={() => router.push(`/tour/${id}/expenses`)} />
         </EmptyState>
+        <View style={styles.emptyLink}>{activityRow}</View>
       </View>
     );
   }
@@ -107,6 +120,7 @@ export default function Overview() {
       })}
 
       <ShareBar getText={getText} />
+      {activityRow}
     </ScrollView>
   );
 }
@@ -117,6 +131,8 @@ const styles = StyleSheet.create({
   title: { ...text.title, paddingHorizontal: space.lg, paddingTop: 36 },
   actions: { flexDirection: 'row', gap: space.sm },
   action: { flex: 1 },
+  linkCard: { borderRadius: radius.card, overflow: 'hidden' },
+  emptyLink: { paddingHorizontal: space.lg, paddingTop: space.lg },
   card: { backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: space.sm },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: 10 },
   banner: { backgroundColor: colors.owesTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, color: colors.owes },

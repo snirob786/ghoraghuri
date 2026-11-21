@@ -15,3 +15,12 @@ export function formatDateRange(start: string, end: string | null): string {
   if (start.slice(0, 4) === end.slice(0, 4) && a.endsWith(start.slice(0, 4))) return `${a.slice(0, -5)} – ${b}`;
   return `${a} – ${b}`;
 }
+
+/** "2026-02-01T09:05:00.000Z" -> "1 Feb 2026, 3:05 PM" in the phone's local time; unparseable input is returned unchanged. */
+export function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const h = d.getHours();
+  const minutes = String(d.getMinutes()).padStart(2, '0');
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${h % 12 || 12}:${minutes} ${h < 12 ? 'AM' : 'PM'}`;
+}

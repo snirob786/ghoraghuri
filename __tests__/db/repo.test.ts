@@ -50,6 +50,20 @@ describe('repo', () => {
     expect(JSON.parse(created.newValue as string).amount).toBe(10000);
   });
 
+  it('lists activity in insertion order even when the clock steps backwards', async () => {
+    const db = await createTestDb();
+    migrate(db);
+    let n = 0;
+    let t = 10;
+    const repo = createRepo(db, () => `id-${++n}`, () => `2026-02-01T00:00:${String(t--).padStart(2, '0')}.000Z`);
+    const tour = repo.createTour({ name: 'Trip', startDate: '2026-01-10', endDate: null, ownerMemberId: 'owner' });
+    repo.addMember({ tourId: tour.id, name: 'Nirob', isPotHolder: false, isOwner: true, removed: false });
+    repo.addMember({ tourId: tour.id, name: 'Ayon', isPotHolder: false, isOwner: false, removed: false });
+    const log = repo.listActivity(tour.id);
+    expect(log.map((x) => x.entityType)).toEqual(['tour', 'member', 'member']);
+    expect(log[0].at > log[2].at).toBe(true);
+  });
+
   it('deletes an expense and logs the deleted record', async () => {
     const { repo, tour, a } = await seeded();
     const e = repo.saveExpense({

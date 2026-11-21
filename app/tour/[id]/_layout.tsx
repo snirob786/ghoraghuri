@@ -11,7 +11,7 @@ export const tabs = [
 ] as const;
 
 /** Routes in this folder that are pushed onto, not shown in the tab bar. */
-export const hiddenRoutes = ['expense-form', 'money-in'] as const;
+export const hiddenRoutes = ['expense-form', 'money-in', 'activity'] as const;
 
 export default function TourLayout() {
   return (

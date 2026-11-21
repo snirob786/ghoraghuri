@@ -1,0 +1,127 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Share } from 'react-native';
+import { exportAll } from '../../src/backup/backup';
+import { seedBandarban, setupApp } from '../helpers/appDb';
+import Backup from '../../app/backup';
+import Overview from '../../app/tour/[id]/index';
+import Tours from '../../app/index';
+
+let mockParams: { id: string } = { id: '' };
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useLocalSearchParams: () => mockParams,
+  useFocusEffect: (cb: () => void) => require('react').useEffect(cb, []),
+}));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn().mockResolvedValue(true) }));
+
+beforeEach(() => jest.clearAllMocks());
+
+const restoreButton = () => screen.getByRole('button', { name: 'Restore' });
+const pasteBox = () => screen.getByLabelText('Backup text');
+
+async function sourceJson() {
+  const source = await setupApp();
+  seedBandarban(source.service);
+  return exportAll(source.db);
+}
+
+describe('Backup screen', () => {
+  it('explains that trips live only on this phone', async () => {
+    const { ui } = await setupApp();
+    await render(ui(<Backup />));
+    expect(screen.getByText(/stored only on this phone/)).toBeTruthy();
+  });
+
+  it('copies the exported JSON and shows Copied', async () => {
+    const app = await setupApp();
+    seedBandarban(app.service);
+    await render(app.ui(<Backup />));
+    await fireEvent.press(screen.getByRole('button', { name: 'Copy backup' }));
+    expect(Clipboard.setStringAsync).toHaveBeenCalledTimes(1);
+    const copied = (Clipboard.setStringAsync as jest.Mock).mock.calls[0][0] as string;
+    expect(JSON.parse(copied).version).toBe(1);
+    expect(JSON.parse(copied).tours).toHaveLength(1);
+    expect(await screen.findByText('Copied')).toBeTruthy();
+  });
+
+  it('opens the share sheet with the exported JSON', async () => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    const app = await setupApp();
+    seedBandarban(app.service);
+    await render(app.ui(<Backup />));
+    await fireEvent.press(screen.getByRole('button', { name: 'Export backup' }));
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(JSON.parse((share.mock.calls[0][0] as { message: string }).message).version).toBe(1);
+    share.mockRestore();
+  });
+
+  it('disables Restore while the box is blank', async () => {
+    const { ui } = await setupApp();
+    await render(ui(<Backup />));
+    expect(restoreButton().props.accessibilityState.disabled).toBe(true);
+    await fireEvent.changeText(pasteBox(), '   ');
+    expect(restoreButton().props.accessibilityState.disabled).toBe(true);
+    await fireEvent.changeText(pasteBox(), 'x');
+    expect(restoreButton().props.accessibilityState.disabled).toBe(false);
+  });
+
+  it('restores valid backup text', async () => {
+    const json = await sourceJson();
+    const target = await setupApp();
+    await render(target.ui(<Backup />));
+    await fireEvent.changeText(pasteBox(), json);
+    await fireEvent.press(restoreButton());
+    expect(screen.getByText('Restored 1 tour(s)')).toBeTruthy();
+    expect(target.service.listTours()).toHaveLength(1);
+  });
+
+  it('reports tours that were already on the phone', async () => {
+    const json = await sourceJson();
+    const target = await setupApp();
+    await render(target.ui(<Backup />));
+    await fireEvent.changeText(pasteBox(), json);
+    await fireEvent.press(restoreButton());
+    await fireEvent.press(restoreButton());
+    expect(screen.getByText('Restored 0 tour(s)')).toBeTruthy();
+    expect(screen.getByText('1 already on this phone were skipped')).toBeTruthy();
+    expect(target.service.listTours()).toHaveLength(1);
+  });
+
+  it('shows a readable error for invalid text and writes nothing', async () => {
+    const target = await setupApp();
+    await render(target.ui(<Backup />));
+    await fireEvent.changeText(pasteBox(), 'hello');
+    await fireEvent.press(restoreButton());
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.getByText(/not a valid backup/i)).toBeTruthy();
+    expect(target.service.listTours()).toHaveLength(0);
+  });
+});
+
+describe('Backup and Activity entry points', () => {
+  it('the Tours list has a Backup row, also when empty, that opens /backup', async () => {
+    const { ui } = await setupApp();
+    await render(ui(<Tours />));
+    await fireEvent.press(screen.getByRole('button', { name: 'Backup' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/backup');
+  });
+
+  it('the Tours list has the Backup row when tours exist', async () => {
+    const app = await setupApp();
+    seedBandarban(app.service);
+    await render(app.ui(<Tours />));
+    await fireEvent.press(screen.getByRole('button', { name: 'Backup' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/backup');
+  });
+
+  it('the Overview has an Activity log row that opens the tour activity route', async () => {
+    const app = await setupApp();
+    const tour = seedBandarban(app.service);
+    mockParams = { id: tour.id };
+    await render(app.ui(<Overview />));
+    await fireEvent.press(screen.getByRole('button', { name: 'Activity log' }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/activity`);
+  });
+});

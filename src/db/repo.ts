@@ -185,7 +185,7 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
       db.all<Transfer>('SELECT * FROM transfers WHERE tourId = ? ORDER BY date, rowid', [tourId]),
 
     listActivity: (tourId: string): ActivityEntry[] =>
-      db.all<ActivityEntry>('SELECT * FROM activity WHERE tourId = ? ORDER BY at, rowid', [tourId]),
+      db.all<ActivityEntry>('SELECT * FROM activity WHERE tourId = ? ORDER BY rowid', [tourId]),
   };
 }
 

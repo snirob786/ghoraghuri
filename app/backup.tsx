@@ -1,0 +1,136 @@
+import * as Clipboard from 'expo-clipboard';
+import { useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackupError, exportAll, importAll } from '../src/backup/backup';
+import { useDb } from '../src/providers/providers';
+import { colors, fontFamily, minTap, radius, space, text } from '../src/theme/tokens';
+import { Button } from '../src/ui/Button';
+
+const COPIED_MS = 2000;
+
+type Result = { kind: 'ok'; tours: number; skipped: number } | { kind: 'error'; message: string };
+
+export default function Backup() {
+  const db = useDb();
+  const [pasted, setPasted] = useState('');
+  const [result, setResult] = useState<Result | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const busy = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+
+  async function copyBackup() {
+    setExportError('');
+    try {
+      await Clipboard.setStringAsync(exportAll(db));
+      setCopied(true);
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => setCopied(false), COPIED_MS);
+    } catch {
+      setCopied(false);
+      setExportError('Could not copy the backup. Please try again.');
+    }
+  }
+
+  async function shareBackup() {
+    setExportError('');
+    setCopied(false);
+    try {
+      await Share.share({ message: exportAll(db) });
+    } catch {
+      setExportError('Could not open share. Please try again.');
+    }
+  }
+
+  function restore() {
+    if (busy.current || !pasted.trim()) return;
+    busy.current = true;
+    try {
+      const { tours, skipped } = importAll(db, pasted);
+      setResult({ kind: 'ok', tours, skipped });
+    } catch (e) {
+      setResult({ kind: 'error', message: e instanceof BackupError ? e.message : 'Could not restore this backup. Nothing was changed.' });
+    } finally {
+      busy.current = false;
+    }
+  }
+
+  return (
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Text style={styles.title}>Backup</Text>
+        <Text style={text.body}>
+          Your trips are stored only on this phone. Export a backup now and then so a lost phone doesn't lose them.
+        </Text>
+
+        <View style={styles.actions}>
+          <Button title="Export backup" style={styles.action} onPress={() => void shareBackup()} />
+          <Button title="Copy backup" variant="outline" style={styles.action} onPress={() => void copyBackup()} />
+        </View>
+        <View accessibilityLiveRegion="polite">
+          {copied ? <Text style={styles.ok}>Copied</Text> : null}
+          {exportError ? <Text accessibilityRole="alert" style={styles.error}>{exportError}</Text> : null}
+        </View>
+
+        <Text style={[styles.title, styles.restoreTitle]}>Restore from backup</Text>
+        <Text style={text.small}>
+          Paste the backup text here. Trips already on this phone are left as they are.
+        </Text>
+        <TextInput
+          accessibilityLabel="Backup text"
+          value={pasted}
+          onChangeText={(v) => {
+            setPasted(v);
+            setResult(null);
+          }}
+          placeholder="Paste backup text"
+          placeholderTextColor={colors.muted}
+          multiline
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={styles.input}
+        />
+        <Button title="Restore" variant="teal" disabled={!pasted.trim()} onPress={restore} />
+
+        <View accessibilityLiveRegion="polite" style={styles.results}>
+          {result?.kind === 'ok' ? (
+            <>
+              <Text style={styles.ok}>{`Restored ${result.tours} tour(s)`}</Text>
+              {result.skipped > 0 ? <Text style={text.small}>{`${result.skipped} already on this phone were skipped`}</Text> : null}
+            </>
+          ) : null}
+          {result?.kind === 'error' ? <Text accessibilityRole="alert" style={styles.error}>{result.message}</Text> : null}
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.sand },
+  content: { padding: space.lg, paddingBottom: space.xl, gap: space.md },
+  title: { ...text.title, paddingTop: 36 },
+  restoreTitle: { paddingTop: space.lg },
+  actions: { flexDirection: 'row', gap: space.sm },
+  action: { flex: 1 },
+  input: {
+    minHeight: 140,
+    maxHeight: 260,
+    borderRadius: radius.button,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+    padding: space.md,
+    textAlignVertical: 'top',
+    fontFamily: fontFamily.medium,
+    fontSize: 14,
+    color: colors.forest,
+  },
+  results: { gap: space.xs, minHeight: minTap },
+  ok: { fontFamily: fontFamily.semibold, fontSize: 14, color: colors.gets },
+  error: { backgroundColor: colors.owesTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes },
+});
