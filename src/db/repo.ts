@@ -59,6 +59,7 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
   return {
     getTour,
     getExpense,
+    getTransfer,
 
     listTours: (): Tour[] => db.all<Tour>('SELECT * FROM tours ORDER BY startDate DESC, rowid DESC'),
 
@@ -74,14 +75,16 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
     },
 
     /** Tour and its owner member are written in one transaction so a failure never leaves an ownerless tour. */
-    createTourWithOwner(input: { name: string; startDate: string; endDate: string | null; ownerName: string }): { tour: Tour; owner: Member } {
+    createTourWithOwner(input: {
+      name: string; startDate: string; endDate: string | null; ownerName: string; ownerHoldsPot?: boolean;
+    }): { tour: Tour; owner: Member } {
       const tourId = newId();
       const ownerId = newId();
       const tour: Tour = {
         id: tourId, name: input.name, startDate: input.startDate, endDate: input.endDate, ownerMemberId: ownerId, updatedAt: now(),
       };
       const owner: Member = {
-        id: ownerId, tourId, name: input.ownerName, isPotHolder: false, isOwner: true, removed: false, updatedAt: now(),
+        id: ownerId, tourId, name: input.ownerName, isPotHolder: !!input.ownerHoldsPot, isOwner: true, removed: false, updatedAt: now(),
       };
       return db.transaction(() => {
         db.run('INSERT INTO tours (id, name, startDate, endDate, ownerMemberId, updatedAt) VALUES (?, ?, ?, ?, ?, ?)', [

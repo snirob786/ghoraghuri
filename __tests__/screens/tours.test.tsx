@@ -171,4 +171,38 @@ describe('New tour', () => {
     expect(screen.getByText(/before the start/)).toBeTruthy();
     expect(service.listTours()).toEqual([]);
   });
+  it('creates one tour when Save is tapped twice quickly', async () => {
+    const { service, ui } = await setup();
+    await render(ui(<NewTour />));
+    await fireEvent.changeText(screen.getByLabelText('Tour name'), 'Trip');
+    await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
+    const save = screen.getByRole('button', { name: 'Save' });
+    await fireEvent.press(save);
+    await fireEvent.press(save);
+    expect(service.listTours()).toHaveLength(1);
+    expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('can make the owner the pot holder', async () => {
+    const { service, ui } = await setup();
+    await render(ui(<NewTour />));
+    expect(screen.getByText('I hold the pot')).toBeTruthy();
+    expect(screen.getByLabelText('I hold the pot').props.value).toBe(false);
+    await fireEvent.changeText(screen.getByLabelText('Tour name'), 'Trip');
+    await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
+    await fireEvent(screen.getByLabelText('I hold the pot'), 'valueChange', true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    const [tour] = service.listTours();
+    expect(service.tourSummary(tour.id).members[0].isPotHolder).toBe(true);
+  });
+
+  it('leaves the owner without the pot by default', async () => {
+    const { service, ui } = await setup();
+    await render(ui(<NewTour />));
+    await fireEvent.changeText(screen.getByLabelText('Tour name'), 'Trip');
+    await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    const [tour] = service.listTours();
+    expect(service.tourSummary(tour.id).members[0].isPotHolder).toBe(false);
+  });
 });

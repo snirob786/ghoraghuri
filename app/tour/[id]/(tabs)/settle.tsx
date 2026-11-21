@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { dayLabel, todayIso } from '../../../../src/features/expenses/dates';
 import type { Payment } from '../../../../src/money/settle';
@@ -7,7 +7,7 @@ import { formatTaka } from '../../../../src/money/taka';
 import { openBkash } from '../../../../src/platform/bkash';
 import { useTourService } from '../../../../src/providers/providers';
 import type { TourSummary } from '../../../../src/services/tourService';
-import { colors, fontFamily, radius, space, text } from '../../../../src/theme/tokens';
+import { colors, fontFamily, minTap, radius, space, text } from '../../../../src/theme/tokens';
 import { Button } from '../../../../src/ui/Button';
 import { EmptyState } from '../../../../src/ui/EmptyState';
 import { ListRow } from '../../../../src/ui/ListRow';
@@ -20,10 +20,13 @@ export default function Settle() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [summary, setSummary] = useState<TourSummary | null>(null);
   const [error, setError] = useState('');
+  const [confirmUndoId, setConfirmUndoId] = useState<string | null>(null);
+  const undoing = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
       setSummary(service.tourSummary(id));
+      setConfirmUndoId(null);
     }, [service, id]),
   );
 
@@ -50,6 +53,22 @@ export default function Settle() {
       setSummary(service.tourSummary(id));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not record the payment.');
+    }
+  }
+
+  function undoPayment(transferId: string) {
+    // Guard a double tap: only delete a payment that is still recorded.
+    if (undoing.current || !service.tourSummary(id).transfers.some((t) => t.id === transferId)) return;
+    undoing.current = true;
+    try {
+      service.deleteTransfer(transferId);
+      setError('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not undo the payment.');
+    } finally {
+      undoing.current = false;
+      setConfirmUndoId(null);
+      setSummary(service.tourSummary(id));
     }
   }
 
@@ -107,11 +126,30 @@ export default function Settle() {
         <View style={styles.paid}>
           <Text style={styles.section}>Paid</Text>
           {paid.map((t) => (
-            <ListRow
-              key={t.id}
-              title={`${name(t.fromId)} paid ${name(t.toId)} ${formatTaka(t.amount)}`}
-              subtitle={dayLabel(t.date)}
-            />
+            <View key={t.id}>
+              <ListRow
+                title={`${name(t.fromId)} paid ${name(t.toId)} ${formatTaka(t.amount)}`}
+                subtitle={dayLabel(t.date)}
+                right={
+                  confirmUndoId === t.id ? null : (
+                    <Button
+                      title="Undo"
+                      variant="outline"
+                      accessibilityLabel={`Undo payment, ${name(t.fromId)} to ${name(t.toId)} ${formatTaka(t.amount)}`}
+                      style={styles.small}
+                      onPress={() => setConfirmUndoId(t.id)}
+                    />
+                  )
+                }
+              />
+              {confirmUndoId === t.id ? (
+                <View style={styles.confirm}>
+                  <Text style={[text.body, styles.confirmText]}>Undo this payment?</Text>
+                  <Button title="Cancel" variant="outline" style={styles.small} onPress={() => setConfirmUndoId(null)} />
+                  <Button title="Yes, undo" style={styles.small} onPress={() => undoPayment(t.id)} />
+                </View>
+              ) : null}
+            </View>
           ))}
         </View>
       ) : null}
@@ -132,5 +170,8 @@ const styles = StyleSheet.create({
   notice: { backgroundColor: colors.warnTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: 13, color: colors.forest },
   warning: { backgroundColor: colors.owesTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes },
   paid: { borderRadius: radius.card, overflow: 'hidden' },
+  small: { minHeight: minTap, paddingHorizontal: space.md },
+  confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, backgroundColor: colors.surface },
+  confirmText: { flex: 1 },
   section: { fontFamily: fontFamily.extrabold, fontSize: 14, color: colors.forest, paddingVertical: space.sm },
 });

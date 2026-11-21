@@ -50,6 +50,16 @@ export default function People() {
     }
   }
 
+  function setPot(member: Member, on: boolean) {
+    try {
+      service.setPotHolder(id, member.id, on);
+      setRemoveError(null);
+    } catch (e) {
+      setRemoveError({ memberId: member.id, message: errorMessage(e) });
+    }
+    setSummary(service.tourSummary(id));
+  }
+
   function remove(member: Member) {
     setConfirmId(null);
     try {
@@ -66,7 +76,7 @@ export default function People() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>People</Text>
 
@@ -106,10 +116,9 @@ export default function People() {
               </View>
               <View style={styles.main}>
                 <Text style={text.body}>{m.name}</Text>
-                {m.isOwner || m.isPotHolder ? (
+                {m.isOwner ? (
                   <View style={styles.tags}>
-                    {m.isOwner ? <Text style={styles.tag}>Owner</Text> : null}
-                    {m.isPotHolder ? <Text style={styles.tag}>Holds the pot</Text> : null}
+                    <Text style={styles.tag}>Owner</Text>
                   </View>
                 ) : null}
               </View>
@@ -126,6 +135,15 @@ export default function People() {
                   style={styles.removeButton}
                 />
               ) : null}
+            </View>
+            <View style={styles.potRow}>
+              <Text style={text.small}>Holds the pot</Text>
+              <Switch
+                accessibilityLabel={`${m.name} holds the pot`}
+                value={m.isPotHolder}
+                onValueChange={(on) => setPot(m, on)}
+                trackColor={{ true: colors.teal, false: colors.lightGrey }}
+              />
             </View>
             {confirmId === m.id ? (
               <View style={styles.confirm}>
@@ -209,6 +227,14 @@ const styles = StyleSheet.create({
   avatarRemoved: { backgroundColor: colors.muted },
   avatarLetter: { fontFamily: fontFamily.extrabold, fontSize: 15, color: colors.surface },
   removeButton: { minHeight: 44, paddingHorizontal: space.md },
+  potRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: minTap,
+    paddingLeft: 36 + space.sm + space.lg,
+    paddingRight: space.lg,
+  },
   rowError: { fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes, paddingHorizontal: space.lg, paddingBottom: 10 },
   confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: 10 },
   confirmText: { flex: 1 },

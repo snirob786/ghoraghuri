@@ -294,4 +294,109 @@ describe('tourService', () => {
     expect(svc.getTour(tour.id)?.name).toBe('Trip');
     expect(svc.listActivity(tour.id).length).toBeGreaterThan(0);
   });
+  describe('deleteTransfer', () => {
+    it('removes a contribution, logs the delete and recomputes balances and the pot', async () => {
+      const { svc, repo, tour, idMap } = await seedBandarban();
+      const before = svc.tourSummary(tour.id);
+      const t = before.transfers.find((x) => x.fromId === idMap[ids.ayon])!;
+      svc.deleteTransfer(t.id);
+      const after = svc.tourSummary(tour.id);
+      expect(after.transfers.map((x) => x.id)).not.toContain(t.id);
+      expect(after.balances[idMap[ids.ayon]]).toBe(before.balances[idMap[ids.ayon]] - t.amount);
+      expect(after.pots[idMap[ids.sagar]]).toBe(before.pots[idMap[ids.sagar]] - t.amount);
+      expect(after.addsUp).toBe(true);
+      const last = repo.listActivity(tour.id).at(-1)!;
+      expect([last.action, last.entityType, last.entityId]).toEqual(['delete', 'transfer', t.id]);
+      expect(JSON.parse(last.oldValue!).amount).toBe(t.amount);
+    });
+
+    it('undoes a payment so it is needed again', async () => {
+      const { svc, tour } = await seedBandarban();
+      const p = svc.tourSummary(tour.id).payments[0];
+      const paid = svc.recordPayment(tour.id, p.fromId, p.toId, p.amount, '2026-01-20');
+      expect(svc.tourSummary(tour.id).payments).toHaveLength(3);
+      svc.deleteTransfer(paid.id);
+      const s = svc.tourSummary(tour.id);
+      expect(s.payments).toHaveLength(4);
+      expect(s.transfers.some((x) => x.kind === 'payment')).toBe(false);
+      expect(s.reopened).toBe(false);
+    });
+
+    it('throws a readable error for an unknown id and writes nothing', async () => {
+      const { svc, db } = await seedBandarban();
+      const before = counts(db);
+      expect(() => svc.deleteTransfer('nope')).toThrow('Transfer not found.');
+      expect(counts(db)).toEqual(before);
+    });
+
+    it('deleting a contribution after a payment counts as a change after the last payment', async () => {
+      const { svc, tour, idMap } = await seedBandarban();
+      const p = svc.tourSummary(tour.id).payments[0];
+      svc.recordPayment(tour.id, p.fromId, p.toId, p.amount, '2026-01-20');
+      expect(svc.tourSummary(tour.id).reopened).toBe(false);
+      const c = svc.tourSummary(tour.id).transfers.find((x) => x.kind === 'contribution' && x.fromId === idMap[ids.dip])!;
+      svc.deleteTransfer(c.id);
+      expect(svc.tourSummary(tour.id).reopened).toBe(true);
+    });
+  });
+
+  describe('pot holders', () => {
+    it('startTour can make the owner hold the pot, logged with the owner', async () => {
+      const { svc, repo } = await setup();
+      const tour = svc.startTour('Trip', 'Nirob', '2026-01-01', undefined, true);
+      const [owner] = svc.tourSummary(tour.id).members;
+      expect(owner.isPotHolder).toBe(true);
+      const created = repo.listActivity(tour.id).find((a) => a.entityType === 'member')!;
+      expect(JSON.parse(created.newValue!).isPotHolder).toBe(true);
+      const ayon = svc.addMember(tour.id, 'Ayon', false);
+      expect(svc.recordContribution(tour.id, ayon.id, owner.id, 50000, '2026-01-02').kind).toBe('contribution');
+    });
+
+    it('startTour leaves the owner without the pot by default', async () => {
+      const { svc } = await setup();
+      const tour = svc.startTour('Trip', 'Nirob', '2026-01-01');
+      expect(svc.tourSummary(tour.id).members[0].isPotHolder).toBe(false);
+    });
+
+    it('setPotHolder turns the pot on for the owner and logs an edit', async () => {
+      const { svc, repo, tour, idMap } = await seedBandarban();
+      const nirob = idMap[ids.nirob];
+      const m = svc.setPotHolder(tour.id, nirob, true);
+      expect(m.isPotHolder).toBe(true);
+      const s = svc.tourSummary(tour.id);
+      expect(s.members.find((x) => x.id === nirob)!.isPotHolder).toBe(true);
+      expect(s.pots[nirob]).toBe(-356000);
+      const last = repo.listActivity(tour.id).at(-1)!;
+      expect([last.action, last.entityType, last.entityId]).toEqual(['edit', 'member', nirob]);
+      expect(JSON.parse(last.oldValue!).isPotHolder).toBe(false);
+      expect(JSON.parse(last.newValue!).isPotHolder).toBe(true);
+    });
+
+    it('setPotHolder off keeps balances and transfers intact', async () => {
+      const { svc, tour, idMap } = await seedBandarban();
+      const before = svc.tourSummary(tour.id);
+      svc.setPotHolder(tour.id, idMap[ids.sagar], false);
+      const after = svc.tourSummary(tour.id);
+      expect(after.balances).toEqual(before.balances);
+      expect(after.transfers).toEqual(before.transfers);
+      expect(after.pots[idMap[ids.sagar]]).toBeUndefined();
+    });
+
+    it('setPotHolder rejects unknown and removed members and writes nothing', async () => {
+      const { svc, db, tour } = await seedBandarban();
+      const temp = svc.addMember(tour.id, 'Temp', false);
+      svc.removeMember(tour.id, temp.id);
+      const before = counts(db);
+      expect(() => svc.setPotHolder(tour.id, 'nope', true)).toThrow('Member not found.');
+      expect(() => svc.setPotHolder(tour.id, temp.id, true)).toThrow('Temp was removed from this tour.');
+      expect(counts(db)).toEqual(before);
+    });
+
+    it('setPotHolder with the same value writes nothing', async () => {
+      const { svc, db, tour, idMap } = await seedBandarban();
+      const before = counts(db);
+      expect(svc.setPotHolder(tour.id, idMap[ids.sagar], true).isPotHolder).toBe(true);
+      expect(counts(db)).toEqual(before);
+    });
+  });
 });

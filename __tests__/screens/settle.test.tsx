@@ -74,7 +74,7 @@ async function openMoneyIn(seed = true) {
   const tour = seed ? seedBandarban(service) : service.startTour('Trip', 'Nirob', '2026-01-01');
   mockParams = { id: tour.id };
   await render(ui(<MoneyIn />));
-  return { service, tour };
+  return { service, tour, ui };
 }
 
 const markButtons = () => screen.getAllByRole('button', { name: /^Mark paid,/ });
@@ -183,6 +183,35 @@ describe('Settle up screen', () => {
   });
 });
 
+describe('Settle up: undo a payment', () => {
+  it('asks before undoing, and Cancel keeps the payment', async () => {
+    const { service, tour } = await openSettle();
+    await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, Nirob to Sagar Da' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Undo payment, Nirob to Sagar Da ৳1,056' }));
+    expect(screen.getByText('Undo this payment?')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('Undo this payment?')).toBeNull();
+    expect(payments(service, tour.id)).toHaveLength(1);
+  });
+
+  it('Yes, undo deletes the payment once, logs it and the payment is needed again', async () => {
+    const { service, repo, tour } = await openSettle();
+    await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, Nirob to Sagar Da' }));
+    expect(screen.getAllByText(/ pays /)).toHaveLength(3);
+    const [paid] = payments(service, tour.id);
+    await fireEvent.press(screen.getByRole('button', { name: 'Undo payment, Nirob to Sagar Da ৳1,056' }));
+    const yes = screen.getByRole('button', { name: 'Yes, undo' });
+    await fireEvent.press(yes);
+    await fireEvent.press(yes);
+    expect(payments(service, tour.id)).toHaveLength(0);
+    expect(screen.queryByText('Paid')).toBeNull();
+    expect(screen.getAllByText(/ pays /)).toHaveLength(4);
+    expect(screen.getByText('Nirob pays Sagar Da')).toBeTruthy();
+    const deletes = repo.listActivity(tour.id).filter((a) => a.action === 'delete' && a.entityType === 'transfer');
+    expect(deletes.map((a) => a.entityId)).toEqual([paid.id]);
+  });
+});
+
 describe('Money in form', () => {
   it('records ৳3,560 from Nirob to Sagar Da, updating the balance and the pot line', async () => {
     const { service, tour } = await openMoneyIn();
@@ -250,6 +279,58 @@ describe('Money in form', () => {
     await openMoneyIn(false);
     expect(screen.getByText('Mark someone as holding the pot on the People tab first.')).toBeTruthy();
     expect(saveDisabled()).toBe(true);
+  });
+});
+
+describe('Money in list', () => {
+  it('lists contributions newest first with who, amount and date', async () => {
+    const { service, tour, ui } = await openMoneyIn();
+    await screen.unmount();
+    const nirob = idOf(service, tour.id, 'Nirob');
+    const sagar = idOf(service, tour.id, 'Sagar Da');
+    service.recordContribution(tour.id, nirob, sagar, 20000, '2026-02-09');
+    await render(ui(<MoneyIn />));
+    expect(screen.getByText('Money in so far')).toBeTruthy();
+    const rows = screen.getAllByText(/ → Sagar Da ৳/).map((n) => n.props.children);
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toBe('Nirob → Sagar Da ৳200');
+    expect(screen.getByText('Ayon → Sagar Da ৳3,500')).toBeTruthy();
+    expect(screen.getByText('Yesterday')).toBeTruthy();
+  });
+
+  it('asks before deleting, and Cancel keeps the money in', async () => {
+    const { service, tour } = await openMoneyIn();
+    const before = transfers(service, tour.id).length;
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete money in, Ayon → Sagar Da ৳3,500' }));
+    expect(screen.getByText('Delete this money in?')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('Delete this money in?')).toBeNull();
+    expect(transfers(service, tour.id)).toHaveLength(before);
+  });
+
+  it('Yes, delete removes it once, logs it and balances recompute', async () => {
+    const { service, tour } = await openMoneyIn();
+    const ayon = idOf(service, tour.id, 'Ayon');
+    const sagar = idOf(service, tour.id, 'Sagar Da');
+    const before = service.tourSummary(tour.id);
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete money in, Ayon → Sagar Da ৳3,500' }));
+    const yes = screen.getByRole('button', { name: 'Yes, delete' });
+    await fireEvent.press(yes);
+    await fireEvent.press(yes);
+    const after = service.tourSummary(tour.id);
+    expect(after.transfers).toHaveLength(before.transfers.length - 1);
+    expect(after.balances[ayon]).toBe(before.balances[ayon] - 350000);
+    expect(after.pots[sagar]).toBe(before.pots[sagar] - 350000);
+    expect(screen.queryByText('Ayon → Sagar Da ৳3,500')).toBeNull();
+    expect(screen.getAllByText(/ → Sagar Da ৳/)).toHaveLength(3);
+    const log = service.listActivity(tour.id).at(-1)!;
+    expect([log.action, log.entityType]).toEqual(['delete', 'transfer']);
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it('shows no list when no money has come in yet', async () => {
+    await openMoneyIn(false);
+    expect(screen.queryByText('Money in so far')).toBeNull();
   });
 });
 

@@ -145,12 +145,12 @@ export function createTourService(repo: Repo) {
       return repo.listActivity(tourId);
     },
 
-    startTour(name: string, ownerName: string, startDate: string, endDate?: string): Tour {
+    startTour(name: string, ownerName: string, startDate: string, endDate?: string, ownerHoldsPot = false): Tour {
       const tourName = name.trim();
       const owner = ownerName.trim();
       if (!tourName) throw new ValidationError('Tour name is required.');
       if (!owner) throw new ValidationError('Owner name is required.');
-      return repo.createTourWithOwner({ name: tourName, startDate, endDate: endDate ?? null, ownerName: owner }).tour;
+      return repo.createTourWithOwner({ name: tourName, startDate, endDate: endDate ?? null, ownerName: owner, ownerHoldsPot }).tour;
     },
 
     addMember(tourId: string, name: string, isPotHolder: boolean): Member {
@@ -178,6 +178,15 @@ export function createTourService(repo: Repo) {
       return repo.updateMember({ ...member, removed: true });
     },
 
+    /** Balances and pots are derived, so turning the pot off for someone never rewrites past money. */
+    setPotHolder(tourId: string, memberId: string, isPotHolder: boolean): Member {
+      const member = memberMap(tourId).get(memberId);
+      if (!member) throw new ValidationError('Member not found.');
+      if (member.removed) throw new ValidationError(`${member.name} was removed from this tour.`);
+      if (member.isPotHolder === isPotHolder) return member;
+      return repo.updateMember({ ...member, isPotHolder });
+    },
+
     addExpense(input: ExpenseInput): Expense {
       requireTour(input.tourId);
       return repo.saveExpense(buildExpense(input, new Set()));
@@ -202,6 +211,12 @@ export function createTourService(repo: Repo) {
 
     recordPayment(tourId: string, fromId: string, toId: string, amount: Paisa, date: string): Transfer {
       return recordTransfer(tourId, fromId, toId, amount, date, 'payment', '');
+    },
+
+    /** Deletes a contribution or an undone payment; the repo logs the old value. */
+    deleteTransfer(id: string): void {
+      if (!repo.getTransfer(id)) throw new ValidationError('Transfer not found.');
+      repo.deleteTransfer(id);
     },
 
     tourSummary(tourId: string): TourSummary {

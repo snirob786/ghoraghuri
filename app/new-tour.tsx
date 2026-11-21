@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useTourService } from '../src/providers/providers';
 import { colors, fontFamily, fontSize, inset, minTap, radius, space, text } from '../src/theme/tokens';
 import { Button } from '../src/ui/Button';
@@ -24,31 +24,46 @@ export default function NewTour() {
   const [ownerName, setOwnerName] = useState('');
   const [startDate, setStartDate] = useState(todayIso);
   const [endDate, setEndDate] = useState('');
+  const [ownerHoldsPot, setOwnerHoldsPot] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const busy = useRef(false);
 
   const canSave = name.trim() !== '' && ownerName.trim() !== '';
 
   function save() {
+    if (busy.current) return;
     const start = startDate.trim();
     const end = endDate.trim();
     if (!isRealDate(start)) return setError('Start date must look like YYYY-MM-DD.');
     if (end && !isRealDate(end)) return setError('End date must look like YYYY-MM-DD, or be left empty.');
     if (end && end < start) return setError('End date cannot be before the start date.');
+    busy.current = true;
     try {
-      const tour = service.startTour(name, ownerName, start, end || undefined);
+      const tour = service.startTour(name, ownerName, start, end || undefined, ownerHoldsPot);
       router.replace(`/tour/${tour.id}`);
     } catch (e) {
+      busy.current = false;
       setError(e instanceof Error ? e.message : 'Could not save the tour.');
     }
   }
 
   return (
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={text.title}>New tour</Text>
       <Field label="Tour name" value={name} onChangeText={setName} placeholder="e.g. Bandarban Tour" />
       <Field label="Your name" value={ownerName} onChangeText={setOwnerName} placeholder="e.g. Nirob" />
       <Field label="Start date" value={startDate} onChangeText={setStartDate} placeholder="YYYY-MM-DD" />
       <Field label="End date (optional)" value={endDate} onChangeText={setEndDate} placeholder="YYYY-MM-DD" />
+      <View style={styles.switchRow}>
+        <Text style={styles.switchText}>I hold the pot</Text>
+        <Switch
+          accessibilityLabel="I hold the pot"
+          value={ownerHoldsPot}
+          onValueChange={setOwnerHoldsPot}
+          trackColor={{ true: colors.teal, false: colors.lightGrey }}
+        />
+      </View>
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {error}
@@ -57,6 +72,7 @@ export default function NewTour() {
       <Button title="Save" onPress={save} disabled={!canSave} />
       <Button title="Cancel" variant="outline" onPress={() => router.back()} />
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -94,5 +110,7 @@ const styles = StyleSheet.create({
     fontSize: fontSize.body,
     color: colors.forest,
   },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: minTap },
+  switchText: { fontFamily: fontFamily.semibold, fontSize: fontSize.body, color: colors.forest },
   error: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.owes },
 });

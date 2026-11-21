@@ -64,7 +64,8 @@ describe('People', () => {
     await open();
     for (const name of ['Nirob', 'Ayon', 'Arif', 'Sagar Da', 'Dip']) expect(screen.getByText(name)).toBeTruthy();
     expect(screen.getByText('Owner')).toBeTruthy();
-    expect(screen.getByText('Holds the pot')).toBeTruthy();
+    expect(screen.getByLabelText('Sagar Da holds the pot').props.value).toBe(true);
+    for (const name of ['Nirob', 'Ayon', 'Arif', 'Dip']) expect(screen.getByLabelText(`${name} holds the pot`).props.value).toBe(false);
     expect(screen.getAllByText(/gets/)).toHaveLength(1);
     expect(screen.getAllByText(/owes/)).toHaveLength(4);
     expect(screen.getByText(/−৳1,116/)).toBeTruthy();
@@ -80,7 +81,7 @@ describe('People', () => {
   it('can add a pot holder', async () => {
     await open();
     await addPerson('Snigdha', true);
-    expect(screen.getAllByText('Holds the pot')).toHaveLength(2);
+    expect(screen.getByLabelText('Snigdha holds the pot').props.value).toBe(true);
   });
 
   it('refuses a duplicate name case-insensitively with an inline error', async () => {
@@ -151,5 +152,37 @@ describe('People', () => {
     expect(screen.getByRole('button', { name: 'Add' }).props.accessibilityState.disabled).toBe(true);
     await fireEvent.press(screen.getByRole('button', { name: 'Add' }));
     expect(screen.queryByText('Guest 11', { exact: true })).toBeNull();
+  });
+  it('lets the owner be made the pot holder, logged as an edit', async () => {
+    const { service, tour } = await open();
+    await fireEvent(screen.getByLabelText('Nirob holds the pot'), 'valueChange', true);
+    const nirob = service.tourSummary(tour.id).members.find((m) => m.name === 'Nirob')!;
+    expect(nirob.isPotHolder).toBe(true);
+    expect(screen.getByLabelText('Nirob holds the pot').props.value).toBe(true);
+    const last = service.listActivity(tour.id).at(-1)!;
+    expect([last.action, last.entityType, last.entityId]).toEqual(['edit', 'member', nirob.id]);
+  });
+
+  it('turns the pot off for Sagar Da without changing any balance', async () => {
+    const { service, tour } = await open();
+    const before = service.tourSummary(tour.id).balances;
+    await fireEvent(screen.getByLabelText('Sagar Da holds the pot'), 'valueChange', false);
+    expect(service.tourSummary(tour.id).members.find((m) => m.name === 'Sagar Da')!.isPotHolder).toBe(false);
+    expect(service.tourSummary(tour.id).balances).toEqual(before);
+    expect(screen.getByLabelText('Sagar Da holds the pot').props.value).toBe(false);
+  });
+
+  it('offers no pot switch for removed people', async () => {
+    const { service, tour } = await open();
+    await screen.unmount();
+    const temp = service.addMember(tour.id, 'Temp', false);
+    service.removeMember(tour.id, temp.id);
+    await render(
+      <ServiceProvider value={{ db: undefined as never, service }}>
+        <People />
+      </ServiceProvider>,
+    );
+    expect(screen.getByText('Temp')).toBeTruthy();
+    expect(screen.queryByLabelText('Temp holds the pot')).toBeNull();
   });
 });

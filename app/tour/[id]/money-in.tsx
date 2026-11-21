@@ -4,11 +4,16 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { dayLabel, isRealDate, todayIso } from '../../../src/features/expenses/dates';
 import { PayerPicker } from '../../../src/features/expenses/pickers';
-import { parseTaka } from '../../../src/money/taka';
+import { formatTaka, parseTaka } from '../../../src/money/taka';
+import type { Transfer } from '../../../src/money/types';
 import { useTourService } from '../../../src/providers/providers';
 import { colors, fontFamily, minTap, radius, space, text } from '../../../src/theme/tokens';
 import { Button } from '../../../src/ui/Button';
 import { Icon } from '../../../src/ui/Icon';
+import { ListRow } from '../../../src/ui/ListRow';
+
+/** Contributions, newest first (the repo lists them oldest first). */
+const moneyIn = (transfers: Transfer[]) => transfers.filter((t) => t.kind === 'contribution').reverse();
 
 export default function MoneyIn() {
   const router = useRouter();
@@ -16,6 +21,11 @@ export default function MoneyIn() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [members] = useState(() => service.tourSummary(id).members.filter((m) => !m.removed));
   const holders = members.filter((m) => m.isPotHolder);
+  const [received, setReceived] = useState(() => moneyIn(service.tourSummary(id).transfers));
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [listError, setListError] = useState('');
+  const deleting = useRef(false);
+  const nameOf = (memberId: string) => service.tourSummary(id).members.find((m) => m.id === memberId)?.name ?? 'Someone';
 
   const [fromId, setFromId] = useState('');
   const [toId, setToId] = useState('');
@@ -48,8 +58,25 @@ export default function MoneyIn() {
     }
   }
 
+  function deleteMoneyIn(transferId: string) {
+    // Guard a double tap: only delete money in that is still recorded.
+    const summary = service.tourSummary(id);
+    if (deleting.current || !summary.transfers.some((t) => t.id === transferId)) return;
+    deleting.current = true;
+    try {
+      service.deleteTransfer(transferId);
+      setListError('');
+    } catch (e) {
+      setListError(e instanceof Error ? e.message : 'Could not delete the money in.');
+    } finally {
+      deleting.current = false;
+      setConfirmDeleteId(null);
+      setReceived(moneyIn(service.tourSummary(id).transfers));
+    }
+  }
+
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.top}>
           <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.back}>
@@ -105,6 +132,42 @@ export default function MoneyIn() {
           placeholderTextColor={colors.muted}
           style={styles.input}
         />
+
+        {received.length > 0 ? (
+          <View style={styles.list}>
+            <Text style={styles.section}>Money in so far</Text>
+            {listError ? <Text accessibilityRole="alert" style={styles.error}>{listError}</Text> : null}
+            {received.map((t) => {
+              const line = `${nameOf(t.fromId)} → ${nameOf(t.toId)} ${formatTaka(t.amount)}`;
+              return (
+                <View key={t.id}>
+                  <ListRow
+                    title={line}
+                    subtitle={t.note ? `${dayLabel(t.date)} · ${t.note}` : dayLabel(t.date)}
+                    right={
+                      confirmDeleteId === t.id ? null : (
+                        <Button
+                          title="Delete"
+                          variant="outline"
+                          accessibilityLabel={`Delete money in, ${line}`}
+                          style={styles.small}
+                          onPress={() => setConfirmDeleteId(t.id)}
+                        />
+                      )
+                    }
+                  />
+                  {confirmDeleteId === t.id ? (
+                    <View style={styles.confirm}>
+                      <Text style={[text.body, styles.confirmText]}>Delete this money in?</Text>
+                      <Button title="Cancel" variant="outline" style={styles.small} onPress={() => setConfirmDeleteId(null)} />
+                      <Button title="Yes, delete" style={styles.small} onPress={() => deleteMoneyIn(t.id)} />
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
       </ScrollView>
 
       <View style={styles.footer}>
@@ -141,6 +204,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.forest,
   },
+  list: { marginTop: space.lg, borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.surface },
+  section: { fontFamily: fontFamily.extrabold, fontSize: 14, color: colors.forest, padding: space.md },
+  small: { minHeight: minTap, paddingHorizontal: space.md },
+  confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md },
+  confirmText: { flex: 1 },
   error: { fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes },
   footer: { padding: space.lg, gap: space.sm, backgroundColor: colors.sand, borderTopWidth: 1, borderTopColor: colors.line },
 });
