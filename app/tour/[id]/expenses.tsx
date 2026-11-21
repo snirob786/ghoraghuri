@@ -74,7 +74,8 @@ export default function Expenses() {
 
   const categories = orderedCategories(summary.expenses);
   const active = filter !== null && categories.includes(filter) ? filter : null;
-  const visibleCats = showMore ? categories : categories.slice(0, MAX_CHIPS - 1);
+  const expanded = showMore || (active !== null && categories.indexOf(active) >= MAX_CHIPS - 1);
+  const visibleCats = expanded ? categories : categories.slice(0, MAX_CHIPS - 1);
   const hiddenCount = categories.length - visibleCats.length;
   const names = new Map(summary.members.map((m) => [m.id, m.name]));
   const shown = active ? summary.expenses.filter((e) => e.category === active) : summary.expenses;

@@ -3,12 +3,18 @@ import { formatDate } from '../../ui/formatDate';
 const pad = (n: number) => String(n).padStart(2, '0');
 const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
+let clock: () => Date = () => new Date();
+/** Swap the clock (tests); call with no argument to restore the real one. */
+export function setClock(fn?: () => Date): void {
+  clock = fn ?? (() => new Date());
+}
+
 export function todayIso(): string {
-  return isoOf(new Date());
+  return isoOf(clock());
 }
 
 function yesterdayIso(): string {
-  const d = new Date();
+  const d = clock();
   d.setDate(d.getDate() - 1);
   return isoOf(d);
 }

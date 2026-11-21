@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { migrate } from '../../src/db/migrations';
 import { createRepo } from '../../src/db/repo';
@@ -6,6 +6,7 @@ import { ServiceProvider } from '../../src/providers/providers';
 import { createTourService } from '../../src/services/tourService';
 import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
 import { createTestDb } from '../helpers/testDb';
+import { setClock } from '../../src/features/expenses/dates';
 import ExpenseForm from '../../app/tour/[id]/expense-form';
 import Expenses from '../../app/tour/[id]/expenses';
 
@@ -49,13 +50,6 @@ function seedBandarban(svc: Svc) {
   return tour;
 }
 
-const iso = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const daysAgo = (n: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return iso(d);
-};
 
 async function openForm(expenseTitle?: string) {
   const { service, ui } = await setup();
@@ -82,6 +76,8 @@ async function fillBasics(amount: string, title = 'Guide fee') {
   await fireEvent.changeText(screen.getByLabelText('What for'), title);
   await fireEvent.press(screen.getByRole('button', { name: 'Paid by Sagar Da' }));
 }
+
+afterEach(() => setClock());
 
 beforeEach(() => {
   mockRouter.push.mockClear();
@@ -281,12 +277,13 @@ describe('Expenses list', () => {
   });
 
   it('groups by day with Today and Yesterday headers, newest first', async () => {
+    setClock(() => new Date(2026, 0, 5, 12));
     const { service, ui } = await setup();
     const tour = seedBandarban(service);
     const m = service.tourSummary(tour.id).members;
     const base = { tourId: tour.id, category: 'Food', amount: 10000, payerId: m[0].id, sharedBy: [m[0].id] };
-    service.addExpense({ ...base, title: 'Tea today', date: daysAgo(0) });
-    service.addExpense({ ...base, title: 'Tea yesterday', date: daysAgo(1) });
+    service.addExpense({ ...base, title: 'Tea today', date: '2026-01-05' });
+    service.addExpense({ ...base, title: 'Tea yesterday', date: '2026-01-04' });
     mockParams = { id: tour.id };
     await render(ui(<Expenses />));
     expect(screen.getByText('Today')).toBeTruthy();
@@ -314,5 +311,99 @@ describe('Expenses list', () => {
     expect(screen.getByText('No expenses yet')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Add first expense' }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/expense-form`);
+  });
+});
+
+describe('Expense form: money-path safety', () => {
+  const members = (svc: Svc, tourId: string) => svc.tourSummary(tourId).members;
+
+  it('creates exactly one expense when Save is pressed twice quickly', async () => {
+    const { service, tour } = await openForm();
+    await fillBasics('300');
+    const button = saveButton();
+    const press = () => button.props.onClick({ stopPropagation() {}, nativeEvent: {} });
+    await act(async () => {
+      press();
+      press();
+    });
+    expect(service.tourSummary(tour.id).expenses.filter((e) => e.title === 'Guide fee')).toHaveLength(1);
+  });
+
+  it('re-enables Save after a failed save and clears the error on any edit', async () => {
+    const { service } = await openForm();
+    await fillBasics('300');
+    const spy = jest.spyOn(service, 'addExpense').mockImplementationOnce(() => {
+      throw new Error('Nope.');
+    });
+    await fireEvent.press(saveButton());
+    expect(screen.getByText('Nope.')).toBeTruthy();
+    expect(saveDisabled()).toBe(false);
+    await fireEvent.changeText(screen.getByLabelText('What for'), 'Guide fee 2');
+    expect(screen.queryByText('Nope.')).toBeNull();
+    await fireEvent.press(saveButton());
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a non-canonical near-equal split byte-identical when only the title changes', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    const [nirob, ayon, arif] = members(service, tour.id);
+    const stored = { [nirob.id]: 33333, [ayon.id]: 33333, [arif.id]: 33334 };
+    const e = service.addExpense({
+      tourId: tour.id, title: 'Odd paisa', category: 'Food', amount: 100000, payerId: nirob.id,
+      sharedBy: [nirob.id, ayon.id, arif.id], customShares: stored, date: '2026-01-03',
+    });
+    mockParams = { id: tour.id, expenseId: e.id };
+    await render(ui(<ExpenseForm />));
+    expect(screen.getByLabelText('Custom amounts').props.value).toBe(true);
+    await fireEvent.changeText(screen.getByLabelText('What for'), 'Odd paisa renamed');
+    await fireEvent.press(saveButton());
+    const saved = service.tourSummary(tour.id).expenses.find((x) => x.id === e.id)!;
+    expect(saved.title).toBe('Odd paisa renamed');
+    expect(saved.shares).toEqual(stored);
+  });
+
+  it('keeps an equal split equal when editing it', async () => {
+    const { service, tour, expense } = await openForm('Lunch');
+    expect(screen.getByLabelText('Custom amounts').props.value).toBe(false);
+    await fireEvent.changeText(screen.getByLabelText('What for'), 'Lunch again');
+    await fireEvent.press(saveButton());
+    const saved = service.tourSummary(tour.id).expenses.find((x) => x.id === expense!.id)!;
+    expect(saved.shares).toEqual(expense!.shares);
+  });
+
+  describe('a removed member on an existing expense', () => {
+    async function openWithRemoved(editTitle: string) {
+      const { service, ui } = await setup();
+      const tour = seedBandarban(service);
+      const snigdha = service.addMember(tour.id, 'Snigdha', false);
+      const e = service.addExpense({
+        tourId: tour.id, title: 'Snigdha solo', category: 'Food', amount: 10000, payerId: snigdha.id,
+        sharedBy: [snigdha.id], date: '2026-01-03',
+      });
+      service.removeMember(tour.id, snigdha.id);
+      const target = editTitle === 'Snigdha solo' ? e : service.tourSummary(tour.id).expenses.find((x) => x.title === editTitle)!;
+      mockParams = { id: tour.id, expenseId: target.id };
+      await render(ui(<ExpenseForm />));
+      return { service, tour, snigdha };
+    }
+
+    it('stays listed as removed, and saving keeps their share', async () => {
+      const { service, tour, snigdha } = await openWithRemoved('Snigdha solo');
+      expect(screen.getByRole('button', { name: 'Paid by Snigdha (removed)' }).props.accessibilityState.selected).toBe(true);
+      expect(screen.getByRole('checkbox', { name: 'Split with Snigdha (removed)' }).props.accessibilityState.checked).toBe(true);
+      await fireEvent.changeText(screen.getByLabelText('What for'), 'Snigdha solo renamed');
+      await fireEvent.press(saveButton());
+      const saved = service.tourSummary(tour.id).expenses.find((x) => x.title === 'Snigdha solo renamed')!;
+      expect(saved.payerId).toBe(snigdha.id);
+      expect(saved.shares).toEqual({ [snigdha.id]: 10000 });
+    });
+
+    it('is not offered on other expenses', async () => {
+      await openWithRemoved('Lunch');
+      expect(screen.queryByRole('button', { name: /Snigdha/ })).toBeNull();
+      expect(screen.queryByRole('checkbox', { name: /Snigdha/ })).toBeNull();
+    });
   });
 });

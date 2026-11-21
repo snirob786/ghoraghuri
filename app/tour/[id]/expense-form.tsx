@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { dayLabel, isRealDate, todayIso } from '../../../src/features/expenses/dates';
 import { CategoryPicker, PayerPicker } from '../../../src/features/expenses/pickers';
@@ -20,7 +20,10 @@ function parseShare(value: string): Paisa | null {
   return parseTaka(value);
 }
 
-const plainAmount = (p: Paisa) => (p / 100).toFixed(2).replace(/\.00$/, '');
+const plainAmount = (p: Paisa) => {
+  const rem = p % 100;
+  return `${Math.floor(p / 100)}${rem ? `.${String(rem).padStart(2, '0')}` : ''}`;
+};
 
 export default function ExpenseForm() {
   const router = useRouter();
@@ -43,8 +46,14 @@ export default function ExpenseForm() {
   const [sharedIds, setSharedIds] = useState<string[]>(
     existing ? Object.keys(existing.shares) : people.map((p) => p.id),
   );
-  const existingValues = existing ? Object.values(existing.shares) : [];
-  const isCustomExisting = existingValues.length > 0 && Math.max(...existingValues) - Math.min(...existingValues) > 1;
+  // Stored shares count as equal only if they match exactly what equalSplit gives for this form's order.
+  const isCustomExisting = (() => {
+    if (!existing) return false;
+    const ids = people.filter((p) => p.id in existing.shares).map((p) => p.id);
+    if (ids.length === 0) return false;
+    const canonical = equalSplit(existing.amount, ids);
+    return Object.keys(existing.shares).length !== ids.length || ids.some((k) => existing.shares[k] !== canonical[k]);
+  })();
   const [custom, setCustom] = useState(isCustomExisting);
   const [customText, setCustomText] = useState<Record<string, string>>(() =>
     isCustomExisting && existing
@@ -53,6 +62,10 @@ export default function ExpenseForm() {
   );
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const busy = useRef(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => setError(''), [amountText, title, category, payerId, date, sharedIds, custom, customText]);
 
   if (expenseId && !existing) {
     return (
@@ -98,7 +111,9 @@ export default function ExpenseForm() {
   }
 
   function save() {
-    if (amount === null) return;
+    if (amount === null || busy.current) return;
+    busy.current = true;
+    setSaving(true);
     const input = {
       tourId: id,
       title,
@@ -114,16 +129,22 @@ export default function ExpenseForm() {
       else service.addExpense(input);
       router.back();
     } catch (e) {
+      busy.current = false;
+      setSaving(false);
       setError(e instanceof Error ? e.message : 'Could not save the expense.');
     }
   }
 
   function remove() {
-    if (!existing) return;
+    if (!existing || busy.current) return;
+    busy.current = true;
+    setSaving(true);
     try {
       service.deleteExpense(existing.id);
       router.back();
     } catch (e) {
+      busy.current = false;
+      setSaving(false);
       setConfirmDelete(false);
       setError(e instanceof Error ? e.message : 'Could not delete the expense.');
     }
@@ -204,7 +225,7 @@ export default function ExpenseForm() {
             <View style={styles.confirm}>
               <Text style={[text.body, styles.confirmText]}>Delete this expense?</Text>
               <Button title="Cancel" variant="outline" accessibilityLabel="Cancel delete" onPress={() => setConfirmDelete(false)} />
-              <Button title="Yes, delete" accessibilityLabel="Confirm delete" onPress={remove} />
+              <Button title="Yes, delete" accessibilityLabel="Confirm delete" onPress={remove} disabled={saving} />
             </View>
           ) : (
             <Button title="Delete expense" variant="outline" onPress={() => setConfirmDelete(true)} />
@@ -214,7 +235,7 @@ export default function ExpenseForm() {
 
       <View style={styles.footer}>
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-        <Button title="Save expense" variant="teal" onPress={save} disabled={!canSave} />
+        <Button title="Save expense" variant="teal" onPress={save} disabled={!canSave || saving} />
       </View>
     </KeyboardAvoidingView>
   );
