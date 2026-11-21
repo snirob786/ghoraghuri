@@ -27,6 +27,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return <ServicesContext.Provider value={value}>{children}</ServicesContext.Provider>;
 }
 
+// test seam: only tests use this (with an in-memory db); the app always goes through AppProviders.
 /** Supplies a ready-made db and service, e.g. an in-memory one in tests. */
 export function ServiceProvider({ value, children }: { value: Services; children: ReactNode }) {
   return <ServicesContext.Provider value={value}>{children}</ServicesContext.Provider>;
