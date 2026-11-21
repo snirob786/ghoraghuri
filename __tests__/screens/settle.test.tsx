@@ -1,0 +1,281 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+import { Linking, Platform } from 'react-native';
+import { migrate } from '../../src/db/migrations';
+import { createRepo } from '../../src/db/repo';
+import { setClock } from '../../src/features/expenses/dates';
+import { ServiceProvider } from '../../src/providers/providers';
+import { createTourService } from '../../src/services/tourService';
+import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
+import { createTestDb } from '../helpers/testDb';
+import MoneyIn from '../../app/tour/[id]/money-in';
+import Settle from '../../app/tour/[id]/settle';
+
+let mockParams: { id: string } = { id: '' };
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useLocalSearchParams: () => mockParams,
+  useFocusEffect: (cb: () => void) => require('react').useEffect(cb, []),
+}));
+
+const mockOpenBkash = jest.fn(async () => {});
+jest.mock('../../src/platform/bkash', () => ({
+  ...jest.requireActual('../../src/platform/bkash'),
+  openBkash: () => mockOpenBkash(),
+}));
+
+type Svc = ReturnType<typeof createTourService>;
+
+async function setup() {
+  const db = await createTestDb();
+  migrate(db);
+  let n = 0;
+  let t = 0;
+  const repo = createRepo(
+    db,
+    () => `id-${++n}`,
+    () => `2026-02-01T00:00:${String(t++).padStart(2, '0')}.000Z`,
+  );
+  const service = createTourService(repo);
+  const ui = (el: ReactElement) => <ServiceProvider value={{ db, service }}>{el}</ServiceProvider>;
+  return { service, repo, ui };
+}
+
+function seedBandarban(svc: Svc) {
+  const tour = svc.startTour('Bandarban', 'Nirob', '2026-01-01');
+  const idMap: Record<string, string> = { [ids.nirob]: svc.tourSummary(tour.id).members[0].id };
+  for (const m of bandarbanMembers.filter((x) => !x.isOwner)) idMap[m.id] = svc.addMember(tour.id, m.name, m.isPotHolder).id;
+  for (const t of bandarbanTransfers) svc.recordContribution(tour.id, idMap[t.fromId], idMap[t.toId], t.amount, t.date, t.note);
+  for (const e of bandarbanExpenses) {
+    svc.addExpense({
+      tourId: tour.id, title: e.title, category: e.category, amount: e.amount,
+      payerId: e.payerId ? idMap[e.payerId] : '', sharedBy: Object.keys(e.shares).map((k) => idMap[k]),
+      customShares: Object.fromEntries(Object.entries(e.shares).map(([k, v]) => [idMap[k], v])), date: e.date,
+    });
+  }
+  return tour;
+}
+
+const idOf = (svc: Svc, tourId: string, name: string) => svc.tourSummary(tourId).members.find((m) => m.name === name)!.id;
+const transfers = (svc: Svc, tourId: string) => svc.tourSummary(tourId).transfers;
+const payments = (svc: Svc, tourId: string) => transfers(svc, tourId).filter((t) => t.kind === 'payment');
+
+async function openSettle() {
+  const { service, repo, ui } = await setup();
+  const tour = seedBandarban(service);
+  mockParams = { id: tour.id };
+  await render(ui(<Settle />));
+  return { service, repo, ui, tour };
+}
+
+async function openMoneyIn(seed = true) {
+  const { service, ui } = await setup();
+  const tour = seed ? seedBandarban(service) : service.startTour('Trip', 'Nirob', '2026-01-01');
+  mockParams = { id: tour.id };
+  await render(ui(<MoneyIn />));
+  return { service, tour };
+}
+
+const markButtons = () => screen.getAllByRole('button', { name: /^Mark paid,/ });
+const saveButton = () => screen.getByRole('button', { name: 'Save money in' });
+const saveDisabled = () => saveButton().props.accessibilityState.disabled;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  setClock(() => new Date(2026, 1, 10));
+});
+afterEach(() => setClock());
+
+describe('Settle up screen', () => {
+  it('lists four payments for the seeded tour with friendly copy', async () => {
+    await openSettle();
+    expect(screen.getByText('A few payments left to even everyone out')).toBeTruthy();
+    expect(screen.getAllByText(/ pays /)).toHaveLength(4);
+    expect(screen.getByText('Nirob pays Sagar Da')).toBeTruthy();
+    expect(screen.getByText('৳1,056')).toBeTruthy();
+    expect(screen.getByText("Everyone's balances add up to ৳0")).toBeTruthy();
+    expect(JSON.stringify(screen.toJSON())).not.toMatch(/fewest/i);
+  });
+
+  it('Mark paid records the exact amount once and moves the row to Paid', async () => {
+    const { service, tour } = await openSettle();
+    const first = markButtons()[0];
+    const before = transfers(service, tour.id).length;
+    await fireEvent.press(first);
+    await fireEvent.press(first);
+    const recorded = payments(service, tour.id);
+    expect(recorded).toHaveLength(1);
+    expect(transfers(service, tour.id)).toHaveLength(before + 1);
+    expect(recorded[0].date).toBe('2026-02-10');
+    expect(screen.getAllByText(/ pays /)).toHaveLength(3);
+    expect(screen.getByText('Paid')).toBeTruthy();
+    expect(screen.getAllByText(/ paid .* ৳/)).toHaveLength(1);
+  });
+
+  it('records Nirob paying Sagar Da ৳1,056 exactly', async () => {
+    const { service, tour } = await openSettle();
+    await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, Nirob to Sagar Da' }));
+    const [p] = payments(service, tour.id);
+    expect([p.fromId, p.toId, p.amount]).toEqual([idOf(service, tour.id, 'Nirob'), idOf(service, tour.id, 'Sagar Da'), 105600]);
+    expect(screen.getByText('Nirob paid Sagar Da ৳1,056')).toBeTruthy();
+    expect(screen.getByText('Today')).toBeTruthy();
+  });
+
+  it('Pay with bKash opens bKash and records nothing', async () => {
+    const { service, tour } = await openSettle();
+    const before = transfers(service, tour.id).length;
+    await fireEvent.press(screen.getByRole('button', { name: 'Pay with bKash, Nirob to Sagar Da' }));
+    expect(mockOpenBkash).toHaveBeenCalledTimes(1);
+    expect(transfers(service, tour.id)).toHaveLength(before);
+    expect(screen.getAllByText(/ pays /)).toHaveLength(4);
+  });
+
+  it('recording all four leaves Everyone is settled', async () => {
+    await openSettle();
+    for (let i = 0; i < 4; i++) await fireEvent.press(markButtons()[0]);
+    expect(screen.getByText('Everyone is settled')).toBeTruthy();
+    expect(screen.queryByText('A few payments left to even everyone out')).toBeNull();
+    expect(screen.getAllByText(/ paid .* ৳/)).toHaveLength(4);
+    expect(JSON.stringify(screen.toJSON())).not.toMatch(/fewest/i);
+  });
+
+  it('shows the reopened notice when an expense changes after settling', async () => {
+    const { service, ui, tour } = await openSettle();
+    for (let i = 0; i < 4; i++) await fireEvent.press(markButtons()[0]);
+    const lunch = service.tourSummary(tour.id).expenses.find((e) => e.title === 'Lunch')!;
+    service.updateExpense(lunch.id, {
+      tourId: tour.id, title: lunch.title, category: lunch.category, amount: 300000,
+      payerId: lunch.payerId!, sharedBy: Object.keys(lunch.shares), date: lunch.date,
+    });
+    await screen.unmount();
+    await render(ui(<Settle />));
+    expect(screen.getByText('Payments were recorded, but balances changed. A few payments are needed again.')).toBeTruthy();
+    expect(screen.getAllByText(/ pays /).length).toBeGreaterThan(0);
+  });
+
+  it('warns and hides payments when balances do not add up', async () => {
+    const { service, repo, ui } = await setup();
+    const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
+    const ayon = service.addMember(tour.id, 'Ayon', false);
+    repo.saveExpense({ tourId: tour.id, title: 'Tea stall', category: 'Food', amount: 1000, payerId: null, shares: { [ayon.id]: 1000 }, date: '2026-03-02' });
+    mockParams = { id: tour.id };
+    await render(ui(<Settle />));
+    expect(screen.getByText('Balances do not add up by ৳10')).toBeTruthy();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.queryByText(/ pays /)).toBeNull();
+    expect(screen.queryByText("Everyone's balances add up to ৳0")).toBeNull();
+  });
+
+  it('shows a friendly empty state for a tour with no expenses', async () => {
+    const { service, ui } = await setup();
+    mockParams = { id: service.startTour('Trip', 'Nirob', '2026-03-01').id };
+    await render(ui(<Settle />));
+    expect(screen.getByText('Nothing to settle yet')).toBeTruthy();
+  });
+});
+
+describe('Money in form', () => {
+  it('records ৳3,560 from Nirob to Sagar Da, updating the balance and the pot line', async () => {
+    const { service, tour } = await openMoneyIn();
+    const nirob = idOf(service, tour.id, 'Nirob');
+    const sagar = idOf(service, tour.id, 'Sagar Da');
+    const before = service.tourSummary(tour.id);
+    expect(saveDisabled()).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Given by Nirob' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Held by Sagar Da' }));
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '3,560');
+    await fireEvent.changeText(screen.getByLabelText('Note'), 'Second trip fund');
+    expect(saveDisabled()).toBe(false);
+    await fireEvent.press(saveButton());
+    const after = service.tourSummary(tour.id);
+    expect(after.balances[nirob] - before.balances[nirob]).toBe(356000);
+    expect(after.pots[sagar] - before.pots[sagar]).toBe(356000);
+    const added = after.transfers.filter((t) => t.kind === 'contribution' && t.note === 'Second trip fund');
+    expect(added).toHaveLength(1);
+    expect(added[0].date).toBe('2026-02-10');
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('records once on a double tap of Save', async () => {
+    const { service, tour } = await openMoneyIn();
+    const before = transfers(service, tour.id).length;
+    await fireEvent.press(screen.getByRole('button', { name: 'Given by Nirob' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Held by Sagar Da' }));
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '500');
+    const save = saveButton();
+    await fireEvent.press(save);
+    await fireEvent.press(save);
+    expect(transfers(service, tour.id)).toHaveLength(before + 1);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects an amount of zero', async () => {
+    await openMoneyIn();
+    await fireEvent.press(screen.getByRole('button', { name: 'Given by Nirob' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Held by Sagar Da' }));
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '0');
+    expect(screen.getByText('Enter an amount greater than zero.')).toBeTruthy();
+    expect(saveDisabled()).toBe(true);
+  });
+
+  it('does not let the same person give and hold', async () => {
+    await openMoneyIn();
+    await fireEvent.press(screen.getByRole('button', { name: 'Given by Sagar Da' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Held by Sagar Da' }));
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '500');
+    expect(screen.getByText('The giver and the holder must be different people.')).toBeTruthy();
+    expect(saveDisabled()).toBe(true);
+  });
+
+  it('rejects a bad date', async () => {
+    await openMoneyIn();
+    await fireEvent.press(screen.getByRole('button', { name: 'Given by Nirob' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Held by Sagar Da' }));
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '500');
+    await fireEvent.changeText(screen.getByLabelText('Date'), '2026-13-40');
+    expect(screen.getByText('Date must look like YYYY-MM-DD.')).toBeTruthy();
+    expect(saveDisabled()).toBe(true);
+  });
+
+  it('explains when nobody holds the pot and disables Save', async () => {
+    await openMoneyIn(false);
+    expect(screen.getByText('Mark someone as holding the pot on the People tab first.')).toBeTruthy();
+    expect(saveDisabled()).toBe(true);
+  });
+});
+
+describe('openBkash', () => {
+  const { openBkash } = jest.requireActual('../../src/platform/bkash') as typeof import('../../src/platform/bkash');
+  afterEach(() => jest.restoreAllMocks());
+
+  it('opens the bKash app when it is installed', async () => {
+    jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+    await openBkash();
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledWith('bkash://');
+  });
+
+  it('opens the store listing when it is not installed', async () => {
+    jest.spyOn(Platform, 'select').mockImplementation((spec) => (spec as { android: string }).android);
+    jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(false);
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+    await openBkash();
+    expect(open).toHaveBeenCalledWith('market://details?id=com.bkash.customerapp');
+  });
+
+  it('uses the App Store listing on iOS', async () => {
+    jest.spyOn(Platform, 'select').mockImplementation((spec) => (spec as { ios?: string; default?: string }).ios ?? (spec as { default: string }).default);
+    jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(false);
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+    await openBkash();
+    expect(open).toHaveBeenCalledWith('https://apps.apple.com/app/id1051331043');
+  });
+
+  it('resolves without throwing when opening fails', async () => {
+    jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
+    jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('nope'));
+    await expect(openBkash()).resolves.toBeUndefined();
+  });
+});

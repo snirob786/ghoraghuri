@@ -57,10 +57,13 @@ export function PayerPicker({
   people,
   payerId,
   onPick,
+  labelPrefix = 'Paid by',
 }: {
   people: PersonOption[];
   payerId: string;
   onPick: (id: string) => void;
+  /** Spoken label is `${labelPrefix} ${name}`. */
+  labelPrefix?: string;
 }) {
   return (
     <View style={styles.payers}>
@@ -70,7 +73,7 @@ export function PayerPicker({
           <Pressable
             key={p.id}
             accessibilityRole="button"
-            accessibilityLabel={`Paid by ${p.name}`}
+            accessibilityLabel={`${labelPrefix} ${p.name}`}
             accessibilityState={{ selected }}
             onPress={() => onPick(selected ? '' : p.id)}
             style={styles.payer}

@@ -32,6 +32,7 @@ export default function TourLayout() {
         />
       ))}
       <Tabs.Screen name="expense-form" options={{ href: null }} />
+      <Tabs.Screen name="money-in" options={{ href: null }} />
     </Tabs>
   );
 }

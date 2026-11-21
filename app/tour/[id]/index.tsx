@@ -62,7 +62,10 @@ export default function Overview() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.title}>{name}</Text>
       <Text style={text.say}>{sentence}</Text>
-      <Button title="Settle up" onPress={() => router.push(`/tour/${id}/settle`)} />
+      <View style={styles.actions}>
+        <Button title="Settle up" style={styles.action} onPress={() => router.push(`/tour/${id}/settle`)} />
+        <Button title="Record money in" variant="outline" style={styles.action} onPress={() => router.push(`/tour/${id}/money-in`)} />
+      </View>
       <Text style={text.body}>{`Total ${formatTaka(total)} · ${formatTaka(each)} each`}</Text>
       <CategoryBar data={categoryTotals(expenses)} />
 
@@ -102,6 +105,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
   content: { padding: space.lg, paddingBottom: space.xl, gap: space.md },
   title: { ...text.title, paddingHorizontal: space.lg, paddingTop: 36 },
+  actions: { flexDirection: 'row', gap: space.sm },
+  action: { flex: 1 },
   card: { backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: space.sm },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: 10 },
   banner: { backgroundColor: colors.owesTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, color: colors.owes },

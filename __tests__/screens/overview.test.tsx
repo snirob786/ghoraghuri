@@ -64,6 +64,15 @@ describe('Overview', () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/settle`);
   });
 
+  it('has a Record money in button that opens the money-in form', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    await fireEvent.press(screen.getByRole('button', { name: 'Record money in' }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/money-in`);
+  });
+
   it('shows the total line and a category legend', async () => {
     const { service, ui } = await setup();
     mockParams = { id: seedBandarban(service).id };
