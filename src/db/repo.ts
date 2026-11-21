@@ -58,6 +58,7 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
 
   return {
     getTour,
+    getExpense,
 
     listTours: (): Tour[] => db.all<Tour>('SELECT * FROM tours ORDER BY startDate DESC, rowid DESC'),
 
@@ -72,16 +73,26 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
       });
     },
 
-    updateTour(input: Tour): Tour {
+    /** Tour and its owner member are written in one transaction so a failure never leaves an ownerless tour. */
+    createTourWithOwner(input: { name: string; startDate: string; endDate: string | null; ownerName: string }): { tour: Tour; owner: Member } {
+      const tourId = newId();
+      const ownerId = newId();
+      const tour: Tour = {
+        id: tourId, name: input.name, startDate: input.startDate, endDate: input.endDate, ownerMemberId: ownerId, updatedAt: now(),
+      };
+      const owner: Member = {
+        id: ownerId, tourId, name: input.ownerName, isPotHolder: false, isOwner: true, removed: false, updatedAt: now(),
+      };
       return db.transaction(() => {
-        const old = getTour(input.id);
-        if (!old) throw new Error(`Tour not found: ${input.id}`);
-        const tour: Tour = { ...input, updatedAt: now() };
-        db.run('UPDATE tours SET name = ?, startDate = ?, endDate = ?, ownerMemberId = ?, updatedAt = ? WHERE id = ?', [
-          tour.name, tour.startDate, tour.endDate, tour.ownerMemberId, tour.updatedAt, tour.id,
+        db.run('INSERT INTO tours (id, name, startDate, endDate, ownerMemberId, updatedAt) VALUES (?, ?, ?, ?, ?, ?)', [
+          tour.id, tour.name, tour.startDate, tour.endDate, tour.ownerMemberId, tour.updatedAt,
         ]);
-        log(tour.id, 'edit', 'tour', tour.id, old, tour);
-        return tour;
+        log(tour.id, 'create', 'tour', tour.id, null, tour);
+        db.run('INSERT INTO members (id, tourId, name, isPotHolder, isOwner, removed, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+          owner.id, owner.tourId, owner.name, +owner.isPotHolder, +owner.isOwner, +owner.removed, owner.updatedAt,
+        ]);
+        log(tour.id, 'create', 'member', owner.id, null, owner);
+        return { tour, owner };
       });
     },
 

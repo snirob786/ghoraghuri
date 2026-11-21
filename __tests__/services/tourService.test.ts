@@ -142,6 +142,31 @@ describe('tourService', () => {
     expect(s.balances[zed.id]).toBe(0);
   });
 
+  it('startTour logs exactly the tour and owner creation', async () => {
+    const { svc, repo } = await setup();
+    const tour = svc.startTour('Trip', 'Nirob', '2026-01-01');
+    expect(repo.listActivity(tour.id).map((a) => [a.action, a.entityType])).toEqual([['create', 'tour'], ['create', 'member']]);
+  });
+
+  it('deleteExpense of an unknown id throws a readable error and writes nothing', async () => {
+    const { svc, db } = await seedBandarban();
+    const before = counts(db);
+    expect(() => svc.deleteExpense('nope')).toThrow('Expense not found.');
+    expect(counts(db)).toEqual(before);
+  });
+
+  it('rejects transfers involving a removed member', async () => {
+    const { svc, db, tour, idMap } = await seedBandarban();
+    const z = svc.addMember(tour.id, 'Zed', true);
+    svc.removeMember(tour.id, z.id);
+    const before = counts(db);
+    const sagar = idMap[ids.sagar];
+    expect(() => svc.recordContribution(tour.id, sagar, z.id, 100, '2026-01-03')).toThrow(/removed/);
+    expect(() => svc.recordPayment(tour.id, z.id, sagar, 100, '2026-01-03')).toThrow(/removed/);
+    expect(() => svc.recordPayment(tour.id, sagar, z.id, 100, '2026-01-03')).toThrow(/removed/);
+    expect(counts(db)).toEqual(before);
+  });
+
   it('a removed member cannot share new expenses', async () => {
     const { svc, tour, idMap } = await seedBandarban();
     const z = svc.addMember(tour.id, 'Zed', false);

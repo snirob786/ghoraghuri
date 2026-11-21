@@ -92,6 +92,38 @@ describe('repo', () => {
     expect(baseRepo.listExpenses(tour.id)).toEqual([]);
   });
 
+  it('createTourWithOwner writes tour, owner and exactly two activity rows', () => {
+    const repo = makeRepo(db);
+    const { tour, owner } = repo.createTourWithOwner({ name: 'Trip', startDate: '2026-01-10', endDate: null, ownerName: 'Nirob' });
+    expect(tour.ownerMemberId).toBe(owner.id);
+    expect(owner).toMatchObject({ tourId: tour.id, name: 'Nirob', isOwner: true, removed: false });
+    expect(repo.getTour(tour.id)).toEqual(tour);
+    expect(repo.listMembers(tour.id)).toEqual([owner]);
+    const log = repo.listActivity(tour.id);
+    expect(log.map((x) => [x.action, x.entityType])).toEqual([['create', 'tour'], ['create', 'member']]);
+    expect(JSON.parse(log[0].newValue!).ownerMemberId).toBe(owner.id);
+  });
+
+  it('createTourWithOwner leaves no tour or member when the owner activity row fails', () => {
+    const baseRepo = makeRepo(db);
+    let inserts = 0;
+    const failing: Db = {
+      exec: (s) => db.exec(s),
+      all: (s, p) => db.all(s, p),
+      transaction: (fn) => db.transaction(fn),
+      run: (s, p) => {
+        if (/INSERT INTO activity/i.test(s) && ++inserts === 2) throw new Error('boom');
+        db.run(s, p);
+      },
+    };
+    expect(() =>
+      makeRepo(failing).createTourWithOwner({ name: 'Trip', startDate: '2026-01-10', endDate: null, ownerName: 'Nirob' }),
+    ).toThrow('boom');
+    expect(baseRepo.listTours()).toEqual([]);
+    expect(db.all('SELECT * FROM members')).toEqual([]);
+    expect(db.all('SELECT * FROM activity')).toEqual([]);
+  });
+
   it('round-trips records with ids and updatedAt', async () => {
     const { repo, tour, a, b } = await seeded();
     expect(repo.getTour(tour.id)).toEqual(tour);

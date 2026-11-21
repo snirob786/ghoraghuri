@@ -104,7 +104,10 @@ export function createTourService(repo: Repo) {
     if (fromId === toId) throw new ValidationError('Sender and receiver must be different people.');
     const members = memberMap(tourId);
     if (!members.has(fromId) || !members.has(toId)) throw new ValidationError('Both people must be members of this tour.');
-    if (kind === 'contribution' && !members.get(toId)!.isPotHolder) {
+    for (const id of [fromId, toId]) {
+      if (members.get(id)!.removed) throw new ValidationError(`${members.get(id)!.name} was removed from this tour.`);
+    }
+    if (kind === 'contribution' &&!members.get(toId)!.isPotHolder) {
       throw new ValidationError('Contributions go to a pot holder.');
     }
     return repo.saveTransfer({ tourId, fromId, toId, amount, kind, date, note });
@@ -116,9 +119,7 @@ export function createTourService(repo: Repo) {
       const owner = ownerName.trim();
       if (!tourName) throw new ValidationError('Tour name is required.');
       if (!owner) throw new ValidationError('Owner name is required.');
-      const tour = repo.createTour({ name: tourName, startDate, endDate: endDate ?? null, ownerMemberId: '' });
-      const member = repo.addMember({ tourId: tour.id, name: owner, isPotHolder: false, isOwner: true, removed: false });
-      return repo.updateTour({ ...tour, ownerMemberId: member.id });
+      return repo.createTourWithOwner({ name: tourName, startDate, endDate: endDate ?? null, ownerName: owner }).tour;
     },
 
     addMember(tourId: string, name: string, isPotHolder: boolean): Member {
@@ -160,6 +161,7 @@ export function createTourService(repo: Repo) {
     },
 
     deleteExpense(id: string): void {
+      if (!repo.getExpense(id)) throw new ValidationError('Expense not found.');
       repo.deleteExpense(id);
     },
 
