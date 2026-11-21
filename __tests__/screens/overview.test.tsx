@@ -124,6 +124,7 @@ describe('Overview', () => {
     const owner = s.members.find((m) => m.isOwner)!;
     const sagar = s.members.find((m) => m.isPotHolder)!;
     service.recordPayment(tour.id, owner.id, sagar.id, 100_00, '2026-02-02');
+    service.recordContribution(tour.id, owner.id, sagar.id, 50_00, '2026-02-03');
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
     expect(screen.getByText(/Payments were recorded, but balances changed/)).toBeTruthy();

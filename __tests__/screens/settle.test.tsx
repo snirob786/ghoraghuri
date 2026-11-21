@@ -113,6 +113,13 @@ describe('Settle up screen', () => {
     expect(screen.getAllByText(/ paid .* ৳/)).toHaveLength(1);
   });
 
+  it('does not show the reopened notice after one ordinary partial payment', async () => {
+    await openSettle();
+    await fireEvent.press(markButtons()[0]);
+    expect(screen.queryByText(/balances changed/)).toBeNull();
+    expect(screen.getAllByText(/ pays /)).toHaveLength(3);
+  });
+
   it('records Nirob paying Sagar Da ৳1,056 exactly', async () => {
     const { service, tour } = await openSettle();
     await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, Nirob to Sagar Da' }));
@@ -164,6 +171,7 @@ describe('Settle up screen', () => {
     expect(screen.getByText('Balances do not add up by ৳10')).toBeTruthy();
     expect(screen.getByRole('alert')).toBeTruthy();
     expect(screen.queryByText(/ pays /)).toBeNull();
+    expect(screen.queryByText('A few payments left to even everyone out')).toBeNull();
     expect(screen.queryByText("Everyone's balances add up to ৳0")).toBeNull();
   });
 
@@ -247,34 +255,51 @@ describe('Money in form', () => {
 
 describe('openBkash', () => {
   const { openBkash } = jest.requireActual('../../src/platform/bkash') as typeof import('../../src/platform/bkash');
+  const asPlatform = (os: 'android' | 'ios') =>
+    jest.spyOn(Platform, 'select').mockImplementation((spec) => {
+      const s = spec as Record<string, unknown>;
+      return (s[os] ?? s.default) as never;
+    });
   afterEach(() => jest.restoreAllMocks());
 
-  it('opens the bKash app when it is installed', async () => {
-    jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
+  it('opens the bKash app directly when it is installed', async () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
     await openBkash();
     expect(open).toHaveBeenCalledTimes(1);
     expect(open).toHaveBeenCalledWith('bkash://');
   });
 
-  it('opens the store listing when it is not installed', async () => {
-    jest.spyOn(Platform, 'select').mockImplementation((spec) => (spec as { android: string }).android);
-    jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(false);
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+  it('opens the Android store listing when bKash cannot be opened', async () => {
+    asPlatform('android');
+    const open = jest.spyOn(Linking, 'openURL').mockRejectedValueOnce(new Error('no app')).mockResolvedValue();
     await openBkash();
-    expect(open).toHaveBeenCalledWith('market://details?id=com.bkash.customerapp');
+    expect(open.mock.calls.map((c) => c[0])).toEqual(['bkash://', 'market://details?id=com.bkash.customerapp']);
+  });
+
+  it('falls back to the Play Store web page on Android', async () => {
+    asPlatform('android');
+    const open = jest
+      .spyOn(Linking, 'openURL')
+      .mockRejectedValueOnce(new Error('no app'))
+      .mockRejectedValueOnce(new Error('no market'))
+      .mockResolvedValue();
+    await openBkash();
+    expect(open.mock.calls.map((c) => c[0])).toEqual([
+      'bkash://',
+      'market://details?id=com.bkash.customerapp',
+      'https://play.google.com/store/apps/details?id=com.bkash.customerapp',
+    ]);
   });
 
   it('uses the App Store listing on iOS', async () => {
-    jest.spyOn(Platform, 'select').mockImplementation((spec) => (spec as { ios?: string; default?: string }).ios ?? (spec as { default: string }).default);
-    jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(false);
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+    asPlatform('ios');
+    const open = jest.spyOn(Linking, 'openURL').mockRejectedValueOnce(new Error('no app')).mockResolvedValue();
     await openBkash();
-    expect(open).toHaveBeenCalledWith('https://apps.apple.com/app/id1051331043');
+    expect(open.mock.calls.map((c) => c[0])).toEqual(['bkash://', 'https://apps.apple.com/app/id1051331043']);
   });
 
-  it('resolves without throwing when opening fails', async () => {
-    jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
+  it('resolves without throwing when every open fails', async () => {
+    asPlatform('android');
     jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('nope'));
     await expect(openBkash()).resolves.toBeUndefined();
   });

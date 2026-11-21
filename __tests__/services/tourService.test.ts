@@ -112,6 +112,52 @@ describe('tourService', () => {
     expect(JSON.parse(edit.newValue!).amount).toBe(260000);
   });
 
+  describe('reopened', () => {
+    const edit = (ctx: Awaited<ReturnType<typeof seedBandarban>>, title: string, amount: number) => {
+      const { svc, tour, expenseIds, idMap } = ctx;
+      const id = expenseIds[bandarbanExpenses.findIndex((e) => e.title === title)];
+      const e = svc.tourSummary(tour.id).expenses.find((x) => x.id === id)!;
+      svc.updateExpense(id, { tourId: tour.id, title, category: e.category, amount, payerId: idMap[ids.sagar], sharedBy: Object.keys(e.shares), date: e.date });
+    };
+
+    it('stays false after one partial payment', async () => {
+      const { svc, tour } = await seedBandarban();
+      const p = svc.tourSummary(tour.id).payments[0];
+      svc.recordPayment(tour.id, p.fromId, p.toId, p.amount, '2026-01-20');
+      const s = svc.tourSummary(tour.id);
+      expect(s.reopened).toBe(false);
+      expect(s.settled).toBe(false);
+    });
+
+    it('is true when a contribution is added after a payment', async () => {
+      const ctx = await seedBandarban();
+      const { svc, tour, idMap } = ctx;
+      const p = svc.tourSummary(tour.id).payments[0];
+      svc.recordPayment(tour.id, p.fromId, p.toId, p.amount, '2026-01-20');
+      svc.recordContribution(tour.id, idMap[ids.ayon], idMap[ids.sagar], 50000, '2026-01-21');
+      expect(svc.tourSummary(tour.id).reopened).toBe(true);
+    });
+
+    it('goes false again when a payment is recorded after the last edit', async () => {
+      const ctx = await seedBandarban();
+      const { svc, tour } = ctx;
+      for (const p of svc.tourSummary(tour.id).payments) svc.recordPayment(tour.id, p.fromId, p.toId, p.amount, '2026-01-20');
+      edit(ctx, 'Lunch', 260000);
+      expect(svc.tourSummary(tour.id).reopened).toBe(true);
+      const next = svc.tourSummary(tour.id).payments[0];
+      svc.recordPayment(tour.id, next.fromId, next.toId, next.amount, '2026-01-22');
+      expect(svc.tourSummary(tour.id).reopened).toBe(false);
+    });
+
+    it('is true when an expense is deleted after a payment', async () => {
+      const { svc, tour, expenseIds } = await seedBandarban();
+      const p = svc.tourSummary(tour.id).payments[0];
+      svc.recordPayment(tour.id, p.fromId, p.toId, p.amount, '2026-01-20');
+      svc.deleteExpense(expenseIds[0]);
+      expect(svc.tourSummary(tour.id).reopened).toBe(true);
+    });
+  });
+
   it('updateExpense validates without writing, and deleteExpense removes the row', async () => {
     const { svc, db, tour, expenseIds, idMap } = await seedBandarban();
     const before = counts(db);

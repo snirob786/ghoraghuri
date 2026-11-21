@@ -115,6 +115,23 @@ export function createTourService(repo: Repo) {
     return repo.saveTransfer({ tourId, fromId, toId, amount, kind, date, note });
   }
 
+  /** True when an expense or a contribution changed after the most recent payment was recorded. */
+  function changedAfterLastPayment(tourId: string): boolean {
+    const kindOf = (json: string | null): string | undefined => (json ? (JSON.parse(json) as { kind?: string }).kind : undefined);
+    const log = repo.listActivity(tourId);
+    let lastPayment = -1;
+    log.forEach((a, i) => {
+      if (a.entityType === 'transfer' && a.action !== 'delete' && kindOf(a.newValue) === 'payment') lastPayment = i;
+    });
+    return log
+      .slice(lastPayment + 1)
+      .some(
+        (a) =>
+          a.entityType === 'expense' ||
+          (a.entityType === 'transfer' && kindOf(a.action === 'delete' ? a.oldValue : a.newValue) === 'contribution'),
+      );
+  }
+
   return {
     listTours(): Tour[] {
       return repo.listTours();
@@ -205,7 +222,7 @@ export function createTourService(repo: Repo) {
         members, expenses, transfers, balances, addsUp, pots, needsPayer,
         payments: addsUp ? settlePayments(balances) : [],
         settled: allZero && hasPayment,
-        reopened: hasPayment && !allZero,
+        reopened: hasPayment && !allZero && changedAfterLastPayment(tourId),
       };
     },
   };

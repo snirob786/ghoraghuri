@@ -3,12 +3,15 @@ import { Receipt, Scale, Users, Wallet } from 'lucide-react-native';
 import { colors } from '../../../src/theme/tokens';
 import { TabIcon, TabLabel } from '../../../src/ui/TabItem';
 
-const tabs = [
+export const tabs = [
   { name: 'index', title: 'Overview', icon: Wallet },
   { name: 'expenses', title: 'Expenses', icon: Receipt },
   { name: 'settle', title: 'Settle', icon: Scale },
   { name: 'people', title: 'People', icon: Users },
 ] as const;
+
+/** Routes in this folder that are pushed onto, not shown in the tab bar. */
+export const hiddenRoutes = ['expense-form', 'money-in'] as const;
 
 export default function TourLayout() {
   return (
@@ -31,8 +34,9 @@ export default function TourLayout() {
           }}
         />
       ))}
-      <Tabs.Screen name="expense-form" options={{ href: null }} />
-      <Tabs.Screen name="money-in" options={{ href: null }} />
+      {hiddenRoutes.map((name) => (
+        <Tabs.Screen key={name} name={name} options={{ href: null }} />
+      ))}
     </Tabs>
   );
 }
