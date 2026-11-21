@@ -192,8 +192,6 @@ export default function ExpenseForm() {
       <ScrollView ref={fields.scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <ScreenHeader title={existing ? 'Edit expense' : 'New expense'} onBack={guard.back} />
 
-        {guard.asking ? <DiscardPrompt onKeep={guard.keepEditing} onDiscard={guard.discard} /> : null}
-
         <View style={styles.amountRow} onLayout={fields.at('amount')}>
           <Text style={styles.currency} maxFontSizeMultiplier={1.3}>
             ৳
@@ -275,6 +273,8 @@ export default function ExpenseForm() {
       </ScrollView>
 
       <View testID="form-footer" style={[styles.footer, { paddingBottom: insets.bottom + space.lg }]}>
+        {/* Next to Save, so it is in view whichever way the user tried to leave. */}
+        {guard.asking ? <DiscardPrompt onKeep={guard.keepEditing} onDiscard={guard.discard} /> : null}
         <FieldMessage message={error} />
         <Button title="Save expense" variant="teal" onPress={save} disabled={saving} />
       </View>

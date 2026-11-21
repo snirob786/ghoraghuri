@@ -120,8 +120,6 @@ export default function MoneyIn() {
       <ScrollView ref={fields.scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <ScreenHeader title="Record money in" subtitle="Cash someone gave to the person holding the pot." onBack={guard.back} />
 
-        {guard.asking ? <DiscardPrompt onKeep={guard.keepEditing} onDiscard={guard.discard} /> : null}
-
         <View style={styles.amountRow} onLayout={fields.at('amount')}>
           <Text style={styles.currency} maxFontSizeMultiplier={1.3}>
             ৳
@@ -223,6 +221,8 @@ export default function MoneyIn() {
       </ScrollView>
 
       <View testID="form-footer" style={[styles.footer, { paddingBottom: insets.bottom + space.lg }]}>
+        {/* Next to Save, so it is in view whichever way the user tried to leave. */}
+        {guard.asking ? <DiscardPrompt onKeep={guard.keepEditing} onDiscard={guard.discard} /> : null}
         <FieldMessage message={error} />
         <Button title="Save" accessibilityLabel="Save money in" variant="teal" onPress={save} disabled={saving} />
       </View>
