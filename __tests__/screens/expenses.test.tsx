@@ -10,6 +10,7 @@ import { setClock } from '../../src/features/expenses/dates';
 import { colors, space } from '../../src/theme/tokens';
 import { StyleSheet } from 'react-native';
 import { testInsets, withInsets } from '../helpers/safeArea';
+import { withSnackbar } from '../helpers/snackbar';
 import ExpenseForm from '../../app/tour/[id]/expense-form';
 import Expenses from '../../app/tour/[id]/(tabs)/expenses';
 
@@ -361,6 +362,38 @@ describe('Expense form', () => {
   });
 });
 
+describe('Expense form: confirmations', () => {
+  it('says Expense saved with the amount after saving', async () => {
+    const { service, ui } = await setup();
+    mockParams = { id: seedBandarban(service).id };
+    await render(withSnackbar(ui(<ExpenseForm />)));
+    await fillBasics('1,100');
+    await fireEvent.press(saveButton());
+    expect(screen.getByText('Expense saved · ৳1,100')).toBeTruthy();
+  });
+
+  it('says Expense deleted after deleting', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    mockParams = { id: tour.id, expenseId: service.tourSummary(tour.id).expenses.find((e) => e.title === 'Lunch')!.id };
+    await render(withSnackbar(ui(<ExpenseForm />)));
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete expense' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Confirm delete' }));
+    expect(screen.getByText('Expense deleted · Lunch')).toBeTruthy();
+  });
+
+  it('keeps the 40px amount readable at large text sizes', async () => {
+    await openForm();
+    expect(screen.getByLabelText('Amount').props.maxFontSizeMultiplier).toBe(1.3);
+  });
+
+  it('wraps the confirm-delete row in a polite live region', async () => {
+    await openForm('Lunch');
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete expense' }));
+    expect(screen.getByTestId('confirm-delete').props.accessibilityLiveRegion).toBe('polite');
+  });
+});
+
 describe('Expense form: leaving with unsaved input', () => {
   it('goes straight back when nothing was typed', async () => {
     await openForm();
@@ -402,7 +435,8 @@ describe('Expenses list', () => {
   it('shows rows with payer, split count and amount', async () => {
     await openList();
     expect(screen.getByText('Resort')).toBeTruthy();
-    expect(screen.getAllByText('Sagar Da paid · split 5').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Sagar Da paid · shared by 5').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/split \d/)).toBeNull();
     expect(screen.getByText('৳7,000')).toBeTruthy();
     expect(screen.queryByText('edited')).toBeNull();
   });

@@ -1,4 +1,4 @@
-import { formatTaka, parseTaka } from '../../src/money/taka';
+import { formatTaka, parseTaka, plainTaka } from '../../src/money/taka';
 
 describe('parseTaka', () => {
   it('parses valid amounts to paisa', () => {
@@ -27,6 +27,15 @@ describe('parseTaka with Bangla digits', () => {
   it('still rejects zero and bad input written in Bangla digits', () => {
     expect(parseTaka('০')).toBeNull();
     expect(parseTaka('১০.৯৯৯')).toBeNull();
+  });
+});
+
+describe('plainTaka', () => {
+  it('writes paisa as digits a payment app accepts, with no symbol or commas', () => {
+    expect(plainTaka(105600)).toBe('1056');
+    expect(plainTaka(110050)).toBe('1100.50');
+    expect(plainTaka(5)).toBe('0.05');
+    expect(parseTaka(plainTaka(123456))).toBe(123456);
   });
 });
 

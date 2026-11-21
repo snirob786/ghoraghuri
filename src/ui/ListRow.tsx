@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fontFamily, minTap } from '../theme/tokens';
+import { colors, fontFamily, fontSize, minTap, space } from '../theme/tokens';
+import { ripple, withPressed } from './press';
 
 type Props = { title: string; subtitle?: string; right?: ReactNode; onPress?: () => void; accessibilityLabel?: string };
 
@@ -11,7 +12,8 @@ export function ListRow({ title, subtitle, right, onPress, accessibilityLabel }:
       accessibilityLabel={accessibilityLabel}
       disabled={!onPress}
       onPress={onPress}
-      style={styles.row}
+      android_ripple={onPress ? ripple : undefined}
+      style={onPress ? withPressed(styles.row) : styles.row}
     >
       <View style={styles.main}>
         <Text style={styles.title}>{title}</Text>
@@ -28,14 +30,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
-    paddingHorizontal: 18,
+    gap: space.sm,
+    paddingHorizontal: space.lg,
     paddingVertical: 10,
     backgroundColor: colors.surface,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,
   },
   main: { flex: 1 },
-  title: { fontFamily: fontFamily.bold, fontSize: 15, color: colors.forest },
-  subtitle: { fontFamily: fontFamily.medium, fontSize: 12, color: colors.muted },
+  title: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.forest },
+  subtitle: { fontFamily: fontFamily.medium, fontSize: fontSize.small, color: colors.muted },
 });

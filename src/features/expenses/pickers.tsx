@@ -5,6 +5,7 @@ import { colors, fontFamily, minTap, radius, space } from '../../theme/tokens';
 import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { Icon } from '../../ui/Icon';
+import { ripple, withPressed } from '../../ui/press';
 
 export type PersonOption = { id: string; name: string };
 
@@ -89,7 +90,8 @@ export function PayerPicker({
             accessibilityLabel={`${labelPrefix} ${p.name}`}
             accessibilityState={{ selected }}
             onPress={() => onPick(p.id)}
-            style={styles.payer}
+            android_ripple={ripple}
+            style={withPressed(styles.payer)}
           >
             <View style={[styles.avatar, selected && styles.avatarSelected]}>
               <Text style={styles.avatarLetter}>{p.name.charAt(0).toUpperCase()}</Text>

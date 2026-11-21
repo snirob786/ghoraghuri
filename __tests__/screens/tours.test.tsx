@@ -300,6 +300,12 @@ describe('New tour', () => {
     expect(service.tourSummary(tour.id).members[0].isPotHolder).toBe(true);
   });
 
+  it('explains what holding the pot means', async () => {
+    const { ui } = await setup();
+    await render(ui(<NewTour />));
+    expect(screen.getByText('Turn on if friends hand you cash up front to pay for things.')).toBeTruthy();
+  });
+
   it('leaves the owner without the pot by default', async () => {
     const { service, ui } = await setup();
     await render(ui(<NewTour />));

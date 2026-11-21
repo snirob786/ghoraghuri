@@ -6,7 +6,7 @@ import type { Expense } from '../../../../src/money/types';
 import { useTourService } from '../../../../src/providers/providers';
 import { dayLabel } from '../../../../src/features/expenses/dates';
 import type { TourSummary } from '../../../../src/services/tourService';
-import { colors, fontFamily, inset, radius, space } from '../../../../src/theme/tokens';
+import { colors, fontFamily, fontSize, inset, radius, space } from '../../../../src/theme/tokens';
 import { Button } from '../../../../src/ui/Button';
 import { Chip } from '../../../../src/ui/Chip';
 import { EmptyState } from '../../../../src/ui/EmptyState';
@@ -104,7 +104,7 @@ export default function Expenses() {
                 <ListRow
                   key={e.id}
                   title={e.title}
-                  subtitle={`${e.payerId ? (names.get(e.payerId) ?? 'Someone') : 'No payer'} paid · split ${Object.keys(e.shares).length}`}
+                  subtitle={`${e.payerId ? (names.get(e.payerId) ?? 'Someone') : 'No payer'} paid · shared by ${Object.keys(e.shares).length}`}
                   onPress={() => goToForm(e.id)}
                   right={
                     <View style={styles.amount}>
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   emptyHeader: { paddingHorizontal: space.lg },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   group: { gap: space.xs },
-  header: { fontFamily: fontFamily.bold, fontSize: 13, color: colors.muted },
+  header: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.muted },
   card: { borderRadius: radius.card, overflow: 'hidden' },
   amount: { alignItems: 'flex-end' },
   edited: { fontFamily: fontFamily.medium, fontSize: 12, color: colors.muted },

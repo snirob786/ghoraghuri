@@ -117,7 +117,10 @@ export default function NewTour() {
           />
         </View>
         <View style={styles.switchRow}>
-          <Text style={styles.switchText}>I hold the pot</Text>
+          <View style={styles.switchLabel}>
+            <Text style={styles.switchText}>I hold the pot</Text>
+            <Text style={styles.help}>Turn on if friends hand you cash up front to pay for things.</Text>
+          </View>
           <Switch
             accessibilityLabel="I hold the pot"
             value={ownerHoldsPot}
@@ -184,7 +187,9 @@ const styles = StyleSheet.create({
     fontSize: fontSize.body,
     color: colors.forest,
   },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: minTap },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, minHeight: minTap },
+  switchLabel: { flex: 1, gap: 2 },
+  help: { fontFamily: fontFamily.medium, fontSize: fontSize.small, color: colors.muted },
   switchText: { fontFamily: fontFamily.semibold, fontSize: fontSize.body, color: colors.forest },
   footer: { padding: space.lg, gap: space.sm, backgroundColor: colors.sand, borderTopWidth: 1, borderTopColor: colors.line },
   footerRow: { flexDirection: 'row', gap: space.sm },

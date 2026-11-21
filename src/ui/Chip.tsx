@@ -1,7 +1,8 @@
 import { Check } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { colors, fontFamily, radius, space } from '../theme/tokens';
+import { colors, fontFamily, fontSize, radius, space } from '../theme/tokens';
 import { Icon } from './Icon';
+import { ripple, withPressed } from './press';
 
 type Props = { label: string; onPress: () => void; selected?: boolean; accessibilityLabel?: string };
 
@@ -13,10 +14,13 @@ export function Chip({ label, onPress, selected = false, accessibilityLabel }: P
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={[styles.chip, selected && styles.selected]}
+      android_ripple={ripple}
+      style={withPressed(styles.chip, selected && styles.selected)}
     >
       {selected ? <Icon icon={Check} size={16} color={colors.surface} /> : null}
-      <Text style={[styles.label, selected && styles.labelSelected]}>{label}</Text>
+      <Text maxFontSizeMultiplier={1.3} style={[styles.label, selected && styles.labelSelected]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -34,6 +38,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   selected: { backgroundColor: colors.teal, borderColor: colors.teal },
-  label: { fontFamily: fontFamily.bold, fontSize: 14, color: colors.forest },
+  label: { fontFamily: fontFamily.bold, fontSize: fontSize.callout, color: colors.forest },
   labelSelected: { color: colors.surface },
 });

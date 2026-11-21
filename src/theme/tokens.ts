@@ -20,9 +20,9 @@ export const colors = {
 
 export const radius = { button: 14, chip: 20, card: 18 } as const;
 export const space = { xs: 4, sm: 8, md: 14, lg: 18, xl: 24 } as const;
-export const fontSize = { small: 12, label: 13, body: 15 } as const;
-/** Bottom room on lists so the floating button never covers the last row (the safe area is added on top). */
-export const inset = { listBottom: 96 } as const;
+export const fontSize = { small: 12, label: 13, callout: 14, body: 15, large: 20, amount: 40 } as const;
+/** Bottom room: lists clear the floating button; the snackbar clears the tab bar (safe area added on top). */
+export const inset = { listBottom: 96, aboveTabs: 64 } as const;
 export const minTap = 48;
 export const ICON_STROKE = 1.9;
 

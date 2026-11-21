@@ -1,14 +1,16 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import * as Clipboard from 'expo-clipboard';
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { dayLabel, todayIso } from '../../../../src/features/expenses/dates';
 import type { Payment } from '../../../../src/money/settle';
-import { formatTaka } from '../../../../src/money/taka';
+import { formatTaka, plainTaka } from '../../../../src/money/taka';
 import { openBkash } from '../../../../src/platform/bkash';
 import { useTourService } from '../../../../src/providers/providers';
+import { useSnackbar } from '../../../../src/providers/snackbar';
 import type { TourSummary } from '../../../../src/services/tourService';
 import { isEmptyTour } from '../../../../src/summary/format';
-import { colors, fontFamily, minTap, radius, space, text } from '../../../../src/theme/tokens';
+import { colors, fontFamily, fontSize, minTap, radius, space, text } from '../../../../src/theme/tokens';
 import { Button } from '../../../../src/ui/Button';
 import { EmptyState } from '../../../../src/ui/EmptyState';
 import { ListRow } from '../../../../src/ui/ListRow';
@@ -20,6 +22,7 @@ const keyOf = (p: Payment) => `${p.fromId}:${p.toId}:${p.amount}`;
 export default function Settle() {
   const router = useRouter();
   const service = useTourService();
+  const snackbar = useSnackbar();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [summary, setSummary] = useState<TourSummary | null>(null);
   const [tourName, setTourName] = useState('');
@@ -57,12 +60,28 @@ export default function Settle() {
     const key = keyOf(payment);
     if (!service.tourSummary(id).payments.some((p) => keyOf(p) === key)) return;
     try {
-      service.recordPayment(id, payment.fromId, payment.toId, payment.amount, todayIso());
+      const paidNow = service.recordPayment(id, payment.fromId, payment.toId, payment.amount, todayIso());
       setError('');
       setSummary(service.tourSummary(id));
+      snackbar.show(`${name(payment.fromId)} paid ${name(payment.toId)} ${formatTaka(payment.amount)}`, {
+        label: 'Undo',
+        onPress: () => undoPayment(paidNow.id),
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not record the payment.');
     }
+  }
+
+  // Copy the amount first, so it can be pasted into bKash's amount box.
+  async function payWithBkash(payment: Payment) {
+    const amount = Math.abs(payment.amount);
+    try {
+      await Clipboard.setStringAsync(plainTaka(amount));
+      snackbar.show(`${formatTaka(amount)} copied — paste it in bKash`);
+    } catch {
+      // Copying is a convenience: bKash still opens.
+    }
+    await openBkash();
   }
 
   function undoPayment(transferId: string) {
@@ -90,14 +109,18 @@ export default function Settle() {
       {header}
       {addsUp ? (
         <Text style={text.say}>
-          {payments.length === 0 && allEven ? 'Everyone is settled' : 'A few payments left to even everyone out'}
+          {payments.length === 0 && allEven
+            ? 'Everyone is settled'
+            : `${payments.length} ${payments.length === 1 ? 'payment' : 'payments'} left to even everyone out`}
         </Text>
       ) : null}
 
       {reopened ? (
         <Text style={styles.notice}>Payments were recorded, but balances changed. A few payments are needed again.</Text>
       ) : null}
-      {error ? <Text accessibilityRole="alert" style={styles.warning}>{error}</Text> : null}
+      <View accessibilityLiveRegion="polite">
+        {error ? <Text accessibilityRole="alert" style={styles.warning}>{error}</Text> : null}
+      </View>
 
       {addsUp ? (
         <>
@@ -105,7 +128,7 @@ export default function Settle() {
             <View key={keyOf(p)} style={styles.card}>
               <View style={styles.head}>
                 <Text style={styles.who}>{`${name(p.fromId)} pays ${name(p.toId)}`}</Text>
-                <Money value={Math.abs(p.amount)} />
+                <Money value={Math.abs(p.amount)} style={styles.payAmount} />
               </View>
               <View style={styles.actions}>
                 <Button
@@ -113,7 +136,7 @@ export default function Settle() {
                   variant="outline"
                   accessibilityLabel={`Pay with bKash, ${name(p.fromId)} to ${name(p.toId)}`}
                   style={styles.action}
-                  onPress={() => void openBkash()}
+                  onPress={() => void payWithBkash(p)}
                 />
                 <Button
                   title="Mark paid"
@@ -152,7 +175,7 @@ export default function Settle() {
                 }
               />
               {confirmUndoId === t.id ? (
-                <View style={styles.confirm}>
+                <View accessibilityLiveRegion="polite" style={styles.confirm}>
                   <Text style={[text.body, styles.confirmText]}>Undo this payment?</Text>
                   <Button title="Cancel" variant="outline" style={styles.small} onPress={() => setConfirmUndoId(null)} />
                   <Button title="Yes, undo" style={styles.small} onPress={() => undoPayment(t.id)} />
@@ -172,15 +195,16 @@ const styles = StyleSheet.create({
   emptyHeader: { paddingHorizontal: space.lg },
   card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: space.lg, gap: space.md },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm },
-  who: { flex: 1, fontFamily: fontFamily.bold, fontSize: 16, color: colors.forest },
+  who: { flex: 1, fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.forest },
+  payAmount: { fontSize: fontSize.large },
   actions: { flexDirection: 'row', gap: space.sm },
   action: { flex: 1 },
   check: { textAlign: 'center' },
-  notice: { backgroundColor: colors.warnTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: 13, color: colors.forest },
-  warning: { backgroundColor: colors.owesTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes },
+  notice: { backgroundColor: colors.warnTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.forest },
+  warning: { backgroundColor: colors.owesTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.owes },
   paid: { borderRadius: radius.card, overflow: 'hidden' },
   small: { minHeight: minTap, paddingHorizontal: space.md },
   confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, backgroundColor: colors.surface },
   confirmText: { flex: 1 },
-  section: { fontFamily: fontFamily.extrabold, fontSize: 14, color: colors.forest, paddingVertical: space.sm },
+  section: { fontFamily: fontFamily.extrabold, fontSize: fontSize.callout, color: colors.forest, paddingVertical: space.sm },
 });

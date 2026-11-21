@@ -109,6 +109,15 @@ describe('Overview', () => {
     expect(screen.getByText(/Sagar Da: Pot is short ৳9,120/)).toBeTruthy();
   });
 
+  it('shows a pot shortfall in the banner style, not small red text', async () => {
+    const { service, ui } = await setup();
+    mockParams = { id: seedBandarban(service).id };
+    await render(ui(<Overview />));
+    const style = StyleSheet.flatten(screen.getByText(/Sagar Da: Pot is short/).props.style);
+    expect(style.backgroundColor).toBe(colors.owesTint);
+    expect(style.fontSize).toBeGreaterThanOrEqual(13);
+  });
+
   it('warns about an expense that needs a payer and balances not adding up', async () => {
     const { service, repo, ui } = await setup();
     const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
@@ -290,6 +299,14 @@ describe('Share bar', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Copy short version' }));
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith(text('short'));
     expect(text('short')).not.toContain('Expenses');
+  });
+
+  it('makes Share the main button and the two copies secondary', async () => {
+    await shown();
+    const bg = (name: string) => StyleSheet.flatten(screen.getByRole('button', { name }).props.style).backgroundColor;
+    expect(bg('Share')).toBe(colors.marigold);
+    expect(bg('Copy details')).toBe('transparent');
+    expect(bg('Copy short version')).toBe('transparent');
   });
 
   it('shares the full text', async () => {

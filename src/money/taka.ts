@@ -13,6 +13,12 @@ export function parseTaka(input: string): Paisa | null {
   return paisa > 0 ? paisa : null;
 }
 
+/** "1056" / "1100.50": plain digits for an input box or a payment app (no ৳, no commas). */
+export function plainTaka(p: Paisa): string {
+  const rem = p % 100;
+  return `${Math.floor(p / 100)}${rem ? `.${String(rem).padStart(2, '0')}` : ''}`;
+}
+
 export function formatTaka(p: Paisa): string {
   const taka = Math.floor(p / 100);
   const rem = p % 100;

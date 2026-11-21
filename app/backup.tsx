@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BackupError, exportAll, importAll } from '../src/backup/backup';
 import { useDb } from '../src/providers/providers';
-import { colors, fontFamily, minTap, radius, space, text } from '../src/theme/tokens';
+import { colors, fontFamily, fontSize, minTap, radius, space, text } from '../src/theme/tokens';
 import { Button } from '../src/ui/Button';
 import { ScreenHeader } from '../src/ui/ScreenHeader';
 
@@ -102,7 +102,7 @@ export default function Backup() {
         <View accessibilityLiveRegion="polite" style={styles.results}>
           {result?.kind === 'ok' ? (
             <>
-              <Text style={styles.ok}>{`Restored ${result.tours} tour(s)`}</Text>
+              <Text style={styles.ok}>{`Restored ${result.tours} ${result.tours === 1 ? 'tour' : 'tours'}`}</Text>
               {result.skipped > 0 ? <Text style={text.small}>{`${result.skipped} already on this phone were skipped`}</Text> : null}
             </>
           ) : null}
@@ -129,10 +129,10 @@ const styles = StyleSheet.create({
     padding: space.md,
     textAlignVertical: 'top',
     fontFamily: fontFamily.medium,
-    fontSize: 14,
+    fontSize: fontSize.callout,
     color: colors.forest,
   },
   results: { gap: space.xs, minHeight: minTap },
-  ok: { fontFamily: fontFamily.semibold, fontSize: 14, color: colors.gets },
-  error: { backgroundColor: colors.owesTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes },
+  ok: { fontFamily: fontFamily.semibold, fontSize: fontSize.callout, color: colors.gets },
+  error: { backgroundColor: colors.owesTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.owes },
 });

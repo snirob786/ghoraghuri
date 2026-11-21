@@ -9,10 +9,11 @@ import { CategoryPicker, PayerPicker } from '../../../src/features/expenses/pick
 import { SplitSection } from '../../../src/features/expenses/SplitSection';
 import { DEFAULT_CATEGORIES } from '../../../src/money/categories';
 import { checkCustomSplit, equalSplit } from '../../../src/money/split';
-import { asciiDigits, formatTaka, parseTaka } from '../../../src/money/taka';
+import { asciiDigits, formatTaka, parseTaka, plainTaka as plainAmount } from '../../../src/money/taka';
 import type { Paisa } from '../../../src/money/types';
 import { useTourService } from '../../../src/providers/providers';
-import { colors, fontFamily, minTap, radius, space, text } from '../../../src/theme/tokens';
+import { useSnackbar } from '../../../src/providers/snackbar';
+import { colors, fontFamily, fontSize, minTap, radius, space, text } from '../../../src/theme/tokens';
 import { Button } from '../../../src/ui/Button';
 import { DateField } from '../../../src/ui/DateField';
 import { FieldMessage } from '../../../src/ui/FieldMessage';
@@ -26,15 +27,12 @@ function parseShare(value: string): Paisa | null {
 
 type Field = 'amount' | 'title' | 'payer' | 'split';
 
-const plainAmount = (p: Paisa) => {
-  const rem = p % 100;
-  return `${Math.floor(p / 100)}${rem ? `.${String(rem).padStart(2, '0')}` : ''}`;
-};
 
 export default function ExpenseForm() {
   const router = useRouter();
   const service = useTourService();
   const insets = useSafeAreaInsets();
+  const snackbar = useSnackbar();
   const { id, expenseId } = useLocalSearchParams<{ id: string; expenseId?: string }>();
   const [summary] = useState(() => service.tourSummary(id));
   const existing = expenseId ? summary.expenses.find((e) => e.id === expenseId) : undefined;
@@ -164,6 +162,7 @@ export default function ExpenseForm() {
     try {
       if (existing) service.updateExpense(existing.id, input);
       else service.addExpense(input);
+      snackbar.show(`Expense saved · ${formatTaka(amount)}`);
       guard.leave(() => router.back());
     } catch (e) {
       busy.current = false;
@@ -178,6 +177,7 @@ export default function ExpenseForm() {
     setSaving(true);
     try {
       service.deleteExpense(existing.id);
+      snackbar.show(`Expense deleted · ${existing.title}`);
       guard.leave(() => router.back());
     } catch (e) {
       busy.current = false;
@@ -195,7 +195,9 @@ export default function ExpenseForm() {
         {guard.asking ? <DiscardPrompt onKeep={guard.keepEditing} onDiscard={guard.discard} /> : null}
 
         <View style={styles.amountRow} onLayout={fields.at('amount')}>
-          <Text style={styles.currency}>৳</Text>
+          <Text style={styles.currency} maxFontSizeMultiplier={1.3}>
+            ৳
+          </Text>
           <TextInput
             accessibilityLabel="Amount"
             value={amountText}
@@ -206,6 +208,7 @@ export default function ExpenseForm() {
               setError('');
             }}
             onBlur={() => setAmountLeft(true)}
+            maxFontSizeMultiplier={1.3}
             autoFocus={!existing}
             selectTextOnFocus
             keyboardType="decimal-pad"
@@ -260,7 +263,7 @@ export default function ExpenseForm() {
 
         {existing ? (
           confirmDelete ? (
-            <View style={styles.confirm}>
+            <View testID="confirm-delete" accessibilityLiveRegion="polite" style={styles.confirm}>
               <Text style={[text.body, styles.confirmText]}>Delete this expense?</Text>
               <Button title="Cancel" variant="outline" accessibilityLabel="Cancel delete" onPress={() => setConfirmDelete(false)} />
               <Button title="Yes, delete" accessibilityLabel="Confirm delete" onPress={remove} disabled={saving} />
@@ -272,7 +275,7 @@ export default function ExpenseForm() {
       </ScrollView>
 
       <View testID="form-footer" style={[styles.footer, { paddingBottom: insets.bottom + space.lg }]}>
-        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+        <FieldMessage message={error} />
         <Button title="Save expense" variant="teal" onPress={save} disabled={saving} />
       </View>
     </KeyboardAvoidingView>
@@ -283,10 +286,10 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
   content: { padding: space.lg, paddingTop: 0, paddingBottom: space.xl, gap: space.sm },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  currency: { fontFamily: fontFamily.extrabold, fontSize: 40, color: colors.forest },
-  amountInput: { flex: 1, minHeight: 64, fontFamily: fontFamily.extrabold, fontSize: 40, color: colors.forest },
+  currency: { fontFamily: fontFamily.extrabold, fontSize: fontSize.amount, color: colors.forest },
+  amountInput: { flex: 1, minHeight: 64, fontFamily: fontFamily.extrabold, fontSize: fontSize.amount, color: colors.forest },
   field: { gap: space.sm },
-  label: { fontFamily: fontFamily.bold, fontSize: 13, color: colors.forest, marginTop: space.sm },
+  label: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest, marginTop: space.sm },
   input: {
     minHeight: minTap,
     borderRadius: radius.button,
@@ -298,7 +301,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.forest,
   },
-  error: { fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes },
+  error: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.owes },
   confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.md },
   confirmText: { flex: 1 },
   footer: { padding: space.lg, gap: space.sm, backgroundColor: colors.sand, borderTopWidth: 1, borderTopColor: colors.line },

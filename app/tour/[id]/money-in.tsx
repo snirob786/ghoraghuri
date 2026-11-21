@@ -9,7 +9,8 @@ import { useFieldScroll } from '../../../src/features/forms/useFieldScroll';
 import { formatTaka, parseTaka } from '../../../src/money/taka';
 import type { Transfer } from '../../../src/money/types';
 import { useTourService } from '../../../src/providers/providers';
-import { colors, fontFamily, minTap, radius, space, text } from '../../../src/theme/tokens';
+import { useSnackbar } from '../../../src/providers/snackbar';
+import { colors, fontFamily, fontSize, minTap, radius, space, text } from '../../../src/theme/tokens';
 import { Button } from '../../../src/ui/Button';
 import { DateField } from '../../../src/ui/DateField';
 import { FieldMessage } from '../../../src/ui/FieldMessage';
@@ -25,6 +26,7 @@ export default function MoneyIn() {
   const router = useRouter();
   const service = useTourService();
   const insets = useSafeAreaInsets();
+  const snackbar = useSnackbar();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [members] = useState(() => service.tourSummary(id).members.filter((m) => !m.removed));
   const holders = members.filter((m) => m.isPotHolder);
@@ -87,6 +89,7 @@ export default function MoneyIn() {
     setSaving(true);
     try {
       service.recordContribution(id, fromId, toId, amount, date, note.trim());
+      snackbar.show(`Money in saved · ${formatTaka(amount)}`);
       guard.leave(() => router.back());
     } catch (e) {
       busy.current = false;
@@ -115,12 +118,14 @@ export default function MoneyIn() {
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView ref={fields.scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <ScreenHeader title="Record money in" onBack={guard.back} />
+        <ScreenHeader title="Record money in" subtitle="Cash someone gave to the person holding the pot." onBack={guard.back} />
 
         {guard.asking ? <DiscardPrompt onKeep={guard.keepEditing} onDiscard={guard.discard} /> : null}
 
         <View style={styles.amountRow} onLayout={fields.at('amount')}>
-          <Text style={styles.currency}>৳</Text>
+          <Text style={styles.currency} maxFontSizeMultiplier={1.3}>
+            ৳
+          </Text>
           <TextInput
             accessibilityLabel="Amount"
             value={amountText}
@@ -130,6 +135,7 @@ export default function MoneyIn() {
               if (shown === 'amount') setShown(null);
             }}
             onBlur={() => setAmountLeft(true)}
+            maxFontSizeMultiplier={1.3}
             selectTextOnFocus
             keyboardType="decimal-pad"
             placeholder="0"
@@ -180,7 +186,9 @@ export default function MoneyIn() {
         {received.length > 0 ? (
           <View style={styles.list}>
             <Text style={styles.section}>Money in so far</Text>
-            {listError ? <Text accessibilityRole="alert" style={styles.error}>{listError}</Text> : null}
+            <View style={styles.listError}>
+              <FieldMessage message={listError} />
+            </View>
             {received.map((t) => {
               const line = `${nameOf(t.fromId)} → ${nameOf(t.toId)} ${formatTaka(t.amount)}`;
               return (
@@ -201,7 +209,7 @@ export default function MoneyIn() {
                     }
                   />
                   {confirmDeleteId === t.id ? (
-                    <View style={styles.confirm}>
+                    <View accessibilityLiveRegion="polite" style={styles.confirm}>
                       <Text style={[text.body, styles.confirmText]}>Delete this money in?</Text>
                       <Button title="Cancel" variant="outline" style={styles.small} onPress={() => setConfirmDeleteId(null)} />
                       <Button title="Yes, delete" style={styles.small} onPress={() => deleteMoneyIn(t.id)} />
@@ -215,7 +223,7 @@ export default function MoneyIn() {
       </ScrollView>
 
       <View testID="form-footer" style={[styles.footer, { paddingBottom: insets.bottom + space.lg }]}>
-        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+        <FieldMessage message={error} />
         <Button title="Save" accessibilityLabel="Save money in" variant="teal" onPress={save} disabled={saving} />
       </View>
     </KeyboardAvoidingView>
@@ -227,9 +235,9 @@ const styles = StyleSheet.create({
   content: { padding: space.lg, paddingTop: 0, paddingBottom: space.xl, gap: space.sm },
   field: { gap: space.sm },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  currency: { fontFamily: fontFamily.extrabold, fontSize: 40, color: colors.forest },
-  amountInput: { flex: 1, minHeight: 64, fontFamily: fontFamily.extrabold, fontSize: 40, color: colors.forest },
-  label: { fontFamily: fontFamily.bold, fontSize: 13, color: colors.forest, marginTop: space.sm },
+  currency: { fontFamily: fontFamily.extrabold, fontSize: fontSize.amount, color: colors.forest },
+  amountInput: { flex: 1, minHeight: 64, fontFamily: fontFamily.extrabold, fontSize: fontSize.amount, color: colors.forest },
+  label: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest, marginTop: space.sm },
   input: {
     minHeight: minTap,
     borderRadius: radius.button,
@@ -243,10 +251,11 @@ const styles = StyleSheet.create({
   },
   noHolder: { gap: space.sm, alignItems: 'flex-start' },
   list: { marginTop: space.lg, borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.surface },
-  section: { fontFamily: fontFamily.extrabold, fontSize: 14, color: colors.forest, padding: space.md },
+  section: { fontFamily: fontFamily.extrabold, fontSize: fontSize.callout, color: colors.forest, padding: space.md },
   small: { minHeight: minTap, paddingHorizontal: space.md },
   confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md },
   confirmText: { flex: 1 },
-  error: { fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes },
+  listError: { paddingHorizontal: space.md },
+  error: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.owes },
   footer: { padding: space.lg, gap: space.sm, backgroundColor: colors.sand, borderTopWidth: 1, borderTopColor: colors.line },
 });

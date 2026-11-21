@@ -91,6 +91,11 @@ describe('People', () => {
     expect(screen.getByLabelText('Name').props.value).toBe('');
   });
 
+  it('explains what holding the pot means', async () => {
+    await open();
+    expect(screen.getByText('Turn on if friends hand you cash up front to pay for things.')).toBeTruthy();
+  });
+
   it('shows the tour name above the People title', async () => {
     await open();
     expect(screen.getByText('Bandarban')).toBeTruthy();

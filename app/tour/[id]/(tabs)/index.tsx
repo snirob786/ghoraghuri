@@ -15,7 +15,7 @@ import {
   visiblePots,
   type TextMode,
 } from '../../../../src/summary/format';
-import { colors, fontFamily, inset, minTap, radius, space, text } from '../../../../src/theme/tokens';
+import { colors, fontFamily, fontSize, inset, minTap, radius, space, text } from '../../../../src/theme/tokens';
 import { Button } from '../../../../src/ui/Button';
 import { CategoryBar } from '../../../../src/ui/CategoryBar';
 import { EmptyState } from '../../../../src/ui/EmptyState';
@@ -123,7 +123,9 @@ export default function Overview() {
         <Text style={text.body}>{each !== null ? `Total ${formatTaka(total)} · ${formatTaka(each)} each` : `Total ${formatTaka(total)}`}</Text>
         <CategoryBar data={categoryTotals(expenses)} />
 
-        {!addsUp && <Text accessibilityRole="alert" style={styles.banner}>{`Balances do not add up by ${formatTaka(imbalance)}`}</Text>}
+        <View accessibilityLiveRegion="polite">
+          {!addsUp && <Text accessibilityRole="alert" style={styles.banner}>{`Balances do not add up by ${formatTaka(imbalance)}`}</Text>}
+        </View>
         {needsPayer.length > 0 && (
           <View style={styles.banner}>
             <Text style={styles.bannerTitle}>Needs a payer</Text>
@@ -147,7 +149,7 @@ export default function Overview() {
         </View>
 
         {visiblePots(summary).map(({ member: m, pot }) => (
-          <Text key={m.id} style={[text.small, pot < 0 && styles.short]}>
+          <Text key={m.id} style={pot < 0 ? styles.shortBanner : text.small}>
             {`${m.name}: ${pot < 0 ? `Pot is short ${formatTaka(-pot)}` : `Pot: ${formatTaka(pot)} left`}`}
           </Text>
         ))}
@@ -220,8 +222,15 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: space.sm },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: 10 },
   banner: { backgroundColor: colors.owesTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, color: colors.owes },
-  bannerTitle: { fontFamily: fontFamily.extrabold, fontSize: 14, color: colors.owes },
-  bannerText: { fontFamily: fontFamily.medium, fontSize: 13, color: colors.owes },
-  notice: { backgroundColor: colors.warnTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: 13, color: colors.forest },
-  short: { color: colors.owes, fontFamily: fontFamily.semibold },
+  bannerTitle: { fontFamily: fontFamily.extrabold, fontSize: fontSize.callout, color: colors.owes },
+  bannerText: { fontFamily: fontFamily.medium, fontSize: fontSize.label, color: colors.owes },
+  notice: { backgroundColor: colors.warnTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.forest },
+  shortBanner: {
+    backgroundColor: colors.owesTint,
+    borderRadius: radius.button,
+    padding: space.md,
+    fontFamily: fontFamily.semibold,
+    fontSize: fontSize.label,
+    color: colors.owes,
+  },
 });

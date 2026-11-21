@@ -3,6 +3,8 @@ import type { ReactElement } from 'react';
 import { Linking, Platform, StyleSheet } from 'react-native';
 import { space } from '../../src/theme/tokens';
 import { testInsets, withInsets } from '../helpers/safeArea';
+import { withSnackbar } from '../helpers/snackbar';
+import * as Clipboard from 'expo-clipboard';
 import { migrate } from '../../src/db/migrations';
 import { createRepo } from '../../src/db/repo';
 import { setClock } from '../../src/features/expenses/dates';
@@ -21,6 +23,8 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, []),
   usePreventRemove: () => () => {},
 }));
+
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn().mockResolvedValue(true) }));
 
 const mockOpenBkash = jest.fn(async () => {});
 jest.mock('../../src/platform/bkash', () => ({
@@ -93,7 +97,7 @@ afterEach(() => setClock());
 describe('Settle up screen', () => {
   it('lists four payments for the seeded tour with friendly copy', async () => {
     await openSettle();
-    expect(screen.getByText('A few payments left to even everyone out')).toBeTruthy();
+    expect(screen.getByText('4 payments left to even everyone out')).toBeTruthy();
     expect(screen.getAllByText(/ pays /)).toHaveLength(4);
     expect(screen.getByText('Nirob pays Sagar Da')).toBeTruthy();
     expect(screen.getByText('৳1,056')).toBeTruthy();
@@ -112,6 +116,7 @@ describe('Settle up screen', () => {
     expect(transfers(service, tour.id)).toHaveLength(before + 1);
     expect(recorded[0].date).toBe('2026-02-10');
     expect(screen.getAllByText(/ pays /)).toHaveLength(3);
+    expect(screen.getByText('3 payments left to even everyone out')).toBeTruthy();
     expect(screen.getByText('Paid')).toBeTruthy();
     expect(screen.getAllByText(/ paid .* ৳/)).toHaveLength(1);
   });
@@ -132,6 +137,39 @@ describe('Settle up screen', () => {
     expect(screen.getByText('Today')).toBeTruthy();
   });
 
+  it('shows the amount larger than the names', async () => {
+    await openSettle();
+    const amount = StyleSheet.flatten(screen.getByText('৳1,056').props.style);
+    const who = StyleSheet.flatten(screen.getByText('Nirob pays Sagar Da').props.style);
+    expect(amount.fontSize).toBe(20);
+    expect(amount.fontSize).toBeGreaterThan(who.fontSize);
+  });
+
+  it('Mark paid confirms with a snackbar whose Undo removes the payment again', async () => {
+    const { service, ui, tour } = await setup().then(async (s) => ({ ...s, tour: seedBandarban(s.service) }));
+    mockParams = { id: tour.id };
+    await render(withSnackbar(ui(<Settle />)));
+    await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, Nirob to Sagar Da' }));
+    expect(screen.getByTestId('snackbar')).toBeTruthy();
+    expect(screen.getAllByText('Nirob paid Sagar Da ৳1,056')).toHaveLength(2);
+    expect(payments(service, tour.id)).toHaveLength(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+    expect(payments(service, tour.id)).toHaveLength(0);
+    expect(screen.queryByTestId('snackbar')).toBeNull();
+    expect(screen.getAllByText(/ pays /)).toHaveLength(4);
+  });
+
+  it('Pay with bKash copies the amount first and says so', async () => {
+    const { ui, tour } = await setup().then(async (s) => ({ ...s, tour: seedBandarban(s.service) }));
+    mockParams = { id: tour.id };
+    await render(withSnackbar(ui(<Settle />)));
+    await fireEvent.press(screen.getByRole('button', { name: 'Pay with bKash, Nirob to Sagar Da' }));
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith('1056');
+    const copiedAt = (Clipboard.setStringAsync as jest.Mock).mock.invocationCallOrder[0];
+    expect(copiedAt).toBeLessThan(mockOpenBkash.mock.invocationCallOrder[0]);
+    expect(screen.getByText('৳1,056 copied — paste it in bKash')).toBeTruthy();
+  });
+
   it('Pay with bKash opens bKash and records nothing', async () => {
     const { service, tour } = await openSettle();
     const before = transfers(service, tour.id).length;
@@ -145,7 +183,7 @@ describe('Settle up screen', () => {
     await openSettle();
     for (let i = 0; i < 4; i++) await fireEvent.press(markButtons()[0]);
     expect(screen.getByText('Everyone is settled')).toBeTruthy();
-    expect(screen.queryByText('A few payments left to even everyone out')).toBeNull();
+    expect(screen.queryByText(/payments? left to even everyone out/)).toBeNull();
     expect(screen.getAllByText(/ paid .* ৳/)).toHaveLength(4);
     expect(JSON.stringify(screen.toJSON())).not.toMatch(/fewest/i);
   });
@@ -187,7 +225,7 @@ describe('Settle up screen', () => {
     mockParams = { id: tour.id };
     await render(ui(<Settle />));
     expect(screen.queryByText('Nothing to settle yet')).toBeNull();
-    expect(screen.getByText('A few payments left to even everyone out')).toBeTruthy();
+    expect(screen.getByText('1 payment left to even everyone out')).toBeTruthy();
     expect(screen.getByText('Sagar Da pays Ayon')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, Sagar Da to Ayon' }));
     expect(screen.getByText('Everyone is settled')).toBeTruthy();
@@ -224,6 +262,25 @@ describe('Forms sit inside the safe area', () => {
     expect(StyleSheet.flatten(screen.getByTestId('form-footer').props.style).paddingBottom).toBe(testInsets.bottom + space.lg);
     expect(StyleSheet.flatten(screen.getByTestId('screen-header').props.style).paddingTop).toBe(testInsets.top + space.md);
     expect(screen.getByRole('header', { name: 'Record money in' })).toBeTruthy();
+    expect(screen.getByText('Cash someone gave to the person holding the pot.')).toBeTruthy();
+  });
+
+  it('keeps the 40px amount readable at large text sizes', async () => {
+    const { service, ui } = await setup();
+    mockParams = { id: seedBandarban(service).id };
+    await render(ui(<MoneyIn />));
+    expect(screen.getByLabelText('Amount').props.maxFontSizeMultiplier).toBe(1.3);
+  });
+
+  it('confirms saved money in with a snackbar', async () => {
+    const { service, ui } = await setup();
+    mockParams = { id: seedBandarban(service).id };
+    await render(withSnackbar(ui(<MoneyIn />)));
+    await fireEvent.press(screen.getByRole('button', { name: 'Given by Nirob' }));
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '3,560');
+    await fireEvent.press(saveButton());
+    expect(screen.getByText('Money in saved · ৳3,560')).toBeTruthy();
+    expect(screen.getByTestId('snackbar').props.accessibilityLiveRegion).toBe('polite');
   });
 });
 

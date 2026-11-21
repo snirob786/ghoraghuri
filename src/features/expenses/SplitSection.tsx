@@ -2,8 +2,9 @@ import { Check } from 'lucide-react-native';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { formatTaka } from '../../money/taka';
 import type { Paisa } from '../../money/types';
-import { colors, fontFamily, minTap, radius, space, tabular, text } from '../../theme/tokens';
+import { colors, fontFamily, fontSize, minTap, radius, space, tabular, text } from '../../theme/tokens';
 import { Icon } from '../../ui/Icon';
+import { ripple, withPressed } from '../../ui/press';
 import type { PersonOption } from './pickers';
 
 type Props = {
@@ -49,7 +50,8 @@ export function SplitSection(p: Props) {
               accessibilityLabel={`Split with ${m.name}`}
               accessibilityState={{ checked: on }}
               onPress={() => p.onToggle(m.id)}
-              style={[styles.toggle, on && styles.toggleOn]}
+              android_ripple={ripple}
+              style={withPressed(styles.toggle, on && styles.toggleOn)}
             >
               {on ? <Icon icon={Check} size={16} color={colors.surface} /> : null}
               <Text style={[styles.toggleText, on && styles.toggleTextOn]}>{m.name}</Text>
@@ -102,7 +104,7 @@ export function SplitSection(p: Props) {
 
 const styles = StyleSheet.create({
   block: { gap: space.sm },
-  heading: { fontFamily: fontFamily.bold, fontSize: 13, color: colors.forest },
+  heading: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest },
   toggles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   toggle: {
     minHeight: 44,
@@ -116,7 +118,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   toggleOn: { backgroundColor: colors.teal, borderColor: colors.teal },
-  toggleText: { fontFamily: fontFamily.bold, fontSize: 14, color: colors.forest },
+  toggleText: { fontFamily: fontFamily.bold, fontSize: fontSize.callout, color: colors.forest },
   toggleTextOn: { color: colors.surface },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: minTap },
   list: { backgroundColor: colors.surface, borderRadius: radius.card, overflow: 'hidden' },
@@ -145,5 +147,5 @@ const styles = StyleSheet.create({
     ...tabular,
   },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  statusText: { fontFamily: fontFamily.bold, fontSize: 13 },
+  statusText: { fontFamily: fontFamily.bold, fontSize: fontSize.label },
 });

@@ -4,8 +4,9 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, T
 import { formatTaka } from '../../../../src/money/taka';
 import { useTourService } from '../../../../src/providers/providers';
 import { MAX_MEMBERS, MemberHasBalanceError, type TourSummary } from '../../../../src/services/tourService';
-import { colors, fontFamily, minTap, radius, space, text } from '../../../../src/theme/tokens';
+import { colors, fontFamily, fontSize, minTap, radius, space, text } from '../../../../src/theme/tokens';
 import { Button } from '../../../../src/ui/Button';
+import { FieldMessage } from '../../../../src/ui/FieldMessage';
 import { Money } from '../../../../src/ui/Money';
 import { ScreenHeader } from '../../../../src/ui/ScreenHeader';
 
@@ -104,9 +105,12 @@ export default function People() {
           placeholderTextColor={colors.grey}
           style={styles.input}
         />
-        {addError ? <Text accessibilityRole="alert" style={styles.error}>{addError}</Text> : null}
+        <FieldMessage message={addError} />
         <View style={styles.switchRow}>
-          <Text style={text.body}>This person holds the pot</Text>
+          <View style={styles.main}>
+            <Text style={text.body}>This person holds the pot</Text>
+            <Text style={text.small}>Turn on if friends hand you cash up front to pay for things.</Text>
+          </View>
           <Switch
             accessibilityLabel="Holds the pot"
             value={isPotHolder}
@@ -157,7 +161,7 @@ export default function People() {
               />
             </View>
             {confirmId === m.id ? (
-              <View style={styles.confirm}>
+              <View accessibilityLiveRegion="polite" style={styles.confirm}>
                 <Text style={[text.body, styles.confirmText]}>{`Remove ${m.name}?`}</Text>
                 <Button
                   title="Cancel"
@@ -174,9 +178,11 @@ export default function People() {
                 />
               </View>
             ) : null}
-            {removeError?.memberId === m.id ? (
-              <Text accessibilityRole="alert" style={styles.rowError}>{removeError.message}</Text>
-            ) : null}
+            <View accessibilityLiveRegion="polite">
+              {removeError?.memberId === m.id ? (
+                <Text accessibilityRole="alert" style={styles.rowError}>{removeError.message}</Text>
+              ) : null}
+            </View>
           </View>
         ))}
       </View>
@@ -203,7 +209,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
   content: { padding: space.lg, paddingTop: 0, paddingBottom: space.xl, gap: space.md },
   form: { backgroundColor: colors.surface, borderRadius: radius.card, padding: space.lg, gap: space.sm },
-  label: { fontFamily: fontFamily.bold, fontSize: 13, color: colors.forest },
+  label: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest },
   sectionLabel: { paddingHorizontal: space.lg, paddingTop: space.md },
   input: {
     minHeight: minTap,
@@ -216,8 +222,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.forest,
   },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: minTap },
-  error: { fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, minHeight: minTap },
+  error: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.owes },
   list: { backgroundColor: colors.surface, borderRadius: radius.card, overflow: 'hidden' },
   item: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: 10 },
@@ -245,7 +251,7 @@ const styles = StyleSheet.create({
     paddingLeft: 36 + space.sm + space.lg,
     paddingRight: space.lg,
   },
-  rowError: { fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes, paddingHorizontal: space.lg, paddingBottom: 10 },
+  rowError: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.owes, paddingHorizontal: space.lg, paddingBottom: 10 },
   confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: 10 },
   confirmText: { flex: 1 },
   removedName: { color: colors.muted },
