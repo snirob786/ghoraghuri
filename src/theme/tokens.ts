@@ -9,6 +9,11 @@ export const colors = {
   owes: '#B42328',
   line: '#E7E0D2',
   muted: '#4A5B5A',
+  owesTint: '#FDECEC',
+  warnTint: '#FFF4DC',
+  lightTeal: '#7DD3C8',
+  grey: '#8A9594',
+  lightGrey: '#B9C1C0',
 } as const;
 
 export const radius = { button: 14, chip: 20, card: 18 } as const;
@@ -36,4 +41,4 @@ export const text = {
 export const tabular = { fontVariant: ['tabular-nums' as const] };
 
 /** Category colours, cycled for extra categories. The legend text is the primary cue. */
-export const categoryPalette = [colors.teal, colors.forest, colors.marigold, '#7DD3C8', '#8A9594', '#B9C1C0'] as const;
+export const categoryPalette = [colors.teal, colors.forest, colors.marigold, colors.lightTeal, colors.grey, colors.lightGrey] as const;

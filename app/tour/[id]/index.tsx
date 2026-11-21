@@ -66,7 +66,7 @@ export default function Overview() {
       <Text style={text.body}>{`Total ${formatTaka(total)} · ${formatTaka(each)} each`}</Text>
       <CategoryBar data={categoryTotals(expenses)} />
 
-      {!addsUp && <Text style={styles.banner}>{`Balances do not add up by ${formatTaka(imbalance)}`}</Text>}
+      {!addsUp && <Text accessibilityRole="alert" style={styles.banner}>{`Balances do not add up by ${formatTaka(imbalance)}`}</Text>}
       {needsPayer.length > 0 && (
         <View style={styles.banner}>
           <Text style={styles.bannerTitle}>Needs a payer</Text>
@@ -104,9 +104,9 @@ const styles = StyleSheet.create({
   title: { ...text.title, paddingHorizontal: space.lg, paddingTop: 36 },
   card: { backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: space.sm },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: 10 },
-  banner: { backgroundColor: '#FDECEC', borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, color: colors.owes },
+  banner: { backgroundColor: colors.owesTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, color: colors.owes },
   bannerTitle: { fontFamily: fontFamily.extrabold, fontSize: 14, color: colors.owes },
   bannerText: { fontFamily: fontFamily.medium, fontSize: 13, color: colors.owes },
-  notice: { backgroundColor: '#FFF4DC', borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: 13, color: colors.forest },
+  notice: { backgroundColor: colors.warnTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: 13, color: colors.forest },
   short: { color: colors.owes, fontFamily: fontFamily.semibold },
 });

@@ -5,6 +5,10 @@ import { createRepo } from '../../src/db/repo';
 import { ServiceProvider } from '../../src/providers/providers';
 import { createTourService } from '../../src/services/tourService';
 import { CategoryBar } from '../../src/ui/CategoryBar';
+import { TabIcon, TabLabel } from '../../src/ui/TabItem';
+import { Wallet } from 'lucide-react-native';
+import { StyleSheet } from 'react-native';
+import { colors, fontFamily } from '../../src/theme/tokens';
 import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
 import { createTestDb } from '../helpers/testDb';
 import Overview from '../../app/tour/[id]/index';
@@ -100,7 +104,8 @@ describe('Overview', () => {
     await render(ui(<Overview />));
     expect(screen.getByText('Needs a payer')).toBeTruthy();
     expect(screen.getByText(/Tea stall/)).toBeTruthy();
-    expect(screen.getByText(/Balances do not add up by ৳/)).toBeTruthy();
+    expect(screen.getByText('Balances do not add up by ৳10')).toBeTruthy();
+    expect(screen.getByRole('alert')).toBeTruthy();
   });
 
   it('shows a reopened notice when balances changed after payments', async () => {
@@ -124,6 +129,66 @@ describe('Overview', () => {
     expect(screen.queryByText(/NaN|Infinity/)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Add first expense' }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/expenses`);
+  });
+});
+
+describe('Overview sentence', () => {
+  async function owned(build: (s: ReturnType<typeof createTourService>, tourId: string, ownerId: string, ayonId: string) => void) {
+    const { service, ui } = await setup();
+    const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
+    const ownerId = service.tourSummary(tour.id).members[0].id;
+    const ayon = service.addMember(tour.id, 'Ayon', false);
+    build(service, tour.id, ownerId, ayon.id);
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+  }
+  const spend = (s: ReturnType<typeof createTourService>, tourId: string, payerId: string, sharedBy: string[]) =>
+    s.addExpense({ tourId, title: 'Boat', category: 'Transport', amount: 2000, payerId, sharedBy, date: '2026-03-02' });
+
+  it('says you are owed when the owner is ahead', async () => {
+    await owned((s, t, o, a) => spend(s, t, o, [o, a]));
+    expect(screen.getByText('You are owed ৳10')).toBeTruthy();
+  });
+
+  it('says you are even with a zero balance and no payments', async () => {
+    await owned((s, t, o) => spend(s, t, o, [o]));
+    expect(screen.getByText('You are even')).toBeTruthy();
+  });
+
+  it('says all settled after every payment is recorded', async () => {
+    await owned((s, t, o, a) => {
+      spend(s, t, o, [o, a]);
+      s.recordPayment(t, a, o, 1000, '2026-03-03');
+    });
+    expect(screen.getByText('All settled')).toBeTruthy();
+  });
+
+  it('falls back to You owe without a receiver when no payment names one', async () => {
+    const { service, repo, ui } = await setup();
+    const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
+    const owner = service.tourSummary(tour.id).members[0];
+    repo.saveExpense({ tourId: tour.id, title: 'Tea', category: 'Food', amount: 1000, payerId: null, shares: { [owner.id]: 1000 }, date: '2026-03-02' });
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    expect(screen.getByText('You owe ৳10')).toBeTruthy();
+  });
+});
+
+describe('Tab items', () => {
+  it('marks the active tab with a bold label and an indicator, not colour alone', async () => {
+    await render(
+      <>
+        <TabLabel title="Overview" focused color={colors.teal} />
+        <TabLabel title="Settle" focused={false} color={colors.muted} />
+        <TabIcon icon={Wallet} focused color={colors.teal} />
+        <TabIcon icon={Wallet} focused={false} color={colors.muted} />
+      </>,
+    );
+    expect(StyleSheet.flatten(screen.getByText('Overview').props.style)).toMatchObject({ fontFamily: fontFamily.bold, fontSize: 12 });
+    expect(StyleSheet.flatten(screen.getByText('Settle').props.style).fontFamily).toBe(fontFamily.semibold);
+    const [active, inactive] = screen.getAllByTestId('tab-indicator');
+    expect(StyleSheet.flatten(active.props.style).backgroundColor).toBe(colors.teal);
+    expect(StyleSheet.flatten(inactive.props.style).backgroundColor).toBe('transparent');
   });
 });
 

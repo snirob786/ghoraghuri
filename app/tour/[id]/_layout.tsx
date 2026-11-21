@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 import { Receipt, Scale, Users, Wallet } from 'lucide-react-native';
-import { colors, fontFamily } from '../../../src/theme/tokens';
-import { Icon } from '../../../src/ui/Icon';
+import { colors } from '../../../src/theme/tokens';
+import { TabIcon, TabLabel } from '../../../src/ui/TabItem';
 
 const tabs = [
   { name: 'index', title: 'Overview', icon: Wallet },
@@ -18,7 +18,6 @@ export default function TourLayout() {
         tabBarActiveTintColor: colors.teal,
         tabBarInactiveTintColor: colors.muted,
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.line },
-        tabBarLabelStyle: { fontFamily: fontFamily.semibold, fontSize: 11 },
       }}
     >
       {tabs.map((t) => (
@@ -27,7 +26,8 @@ export default function TourLayout() {
           name={t.name}
           options={{
             title: t.title,
-            tabBarIcon: ({ color }) => <Icon icon={t.icon} color={String(color)} />,
+            tabBarLabel: ({ focused, color }) => <TabLabel title={t.title} focused={focused} color={String(color)} />,
+            tabBarIcon: ({ focused, color }) => <TabIcon icon={t.icon} focused={focused} color={String(color)} />,
           }}
         />
       ))}
