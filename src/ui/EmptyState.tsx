@@ -8,7 +8,7 @@ type Props = { title: string; body: string; children?: ReactNode };
 export function EmptyState({ title, body, children }: Props) {
   return (
     <View style={styles.wrap}>
-      <Logo size={64} />
+      <Logo size={64} decorative />
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.body}>{body}</Text>
       {children}

@@ -228,4 +228,14 @@ describe('tourService', () => {
     svc.removeMember(tour.id, added[0].id);
     expect(svc.addMember(tour.id, 'M15', false).name).toBe('M15');
   });
+
+  it('exposes tours and activity from the repo', async () => {
+    const { svc } = await setup();
+    expect(svc.listTours()).toEqual([]);
+    expect(svc.getTour('nope')).toBeUndefined();
+    const tour = svc.startTour('Trip', 'Nirob', '2026-01-01');
+    expect(svc.listTours().map((t) => t.id)).toEqual([tour.id]);
+    expect(svc.getTour(tour.id)?.name).toBe('Trip');
+    expect(svc.listActivity(tour.id).length).toBeGreaterThan(0);
+  });
 });

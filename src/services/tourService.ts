@@ -1,10 +1,12 @@
-import type { Repo } from '../db/repo';
+import type { ActivityEntry, Repo } from '../db/repo';
 import { computeBalances, expensesNeedingPayer, potStatus } from '../money/balances';
 import { settlePayments } from '../money/settle';
 import type { Payment } from '../money/settle';
 import { checkCustomSplit, equalSplit } from '../money/split';
 import { formatTaka } from '../money/taka';
 import type { Expense, Member, Paisa, Tour, Transfer } from '../money/types';
+
+export type { ActivityEntry };
 
 export const MAX_MEMBERS = 15;
 
@@ -114,6 +116,18 @@ export function createTourService(repo: Repo) {
   }
 
   return {
+    listTours(): Tour[] {
+      return repo.listTours();
+    },
+
+    getTour(id: string): Tour | undefined {
+      return repo.getTour(id) ?? undefined;
+    },
+
+    listActivity(tourId: string): ActivityEntry[] {
+      return repo.listActivity(tourId);
+    },
+
     startTour(name: string, ownerName: string, startDate: string, endDate?: string): Tour {
       const tourName = name.trim();
       const owner = ownerName.trim();

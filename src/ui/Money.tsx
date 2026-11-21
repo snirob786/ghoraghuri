@@ -3,18 +3,20 @@ import { formatTaka } from '../money/taka';
 import type { Paisa } from '../money/types';
 import { colors, fontFamily, tabular } from '../theme/tokens';
 
-type Props = { value: Paisa; signed?: boolean; style?: StyleProp<TextStyle> };
+type Props = { value: Paisa; signed?: boolean; style?: StyleProp<TextStyle>; accessibilityLabel?: string };
 
-export function Money({ value, signed = false, style }: Props) {
+export function Money({ value, signed = false, style, accessibilityLabel }: Props) {
   const amount = formatTaka(Math.abs(value));
   if (!signed) {
-    return <Text style={[styles.base, style]}>{amount}</Text>;
+    return <Text accessibilityLabel={accessibilityLabel} style={[styles.base, style]}>{amount}</Text>;
   }
   const kind = value > 0 ? 'gets' : value < 0 ? 'owes' : 'settled';
   const sign = value > 0 ? '+' : value < 0 ? '−' : '';
   const color = value > 0 ? colors.gets : value < 0 ? colors.owes : colors.muted;
+  // Spoken form avoids reading the typographic minus (U+2212) oddly.
+  const spoken = value === 0 ? 'settled' : `${kind} ${amount.replace('৳', '')} taka`;
   return (
-    <Text style={[styles.base, { color }, style]}>
+    <Text accessibilityLabel={accessibilityLabel ?? spoken} style={[styles.base, { color }, style]}>
       {sign}
       {amount}
       <Text style={styles.word}> {kind}</Text>

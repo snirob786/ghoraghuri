@@ -2,11 +2,17 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fontFamily, minTap } from '../theme/tokens';
 
-type Props = { title: string; subtitle?: string; right?: ReactNode; onPress?: () => void };
+type Props = { title: string; subtitle?: string; right?: ReactNode; onPress?: () => void; accessibilityLabel?: string };
 
-export function ListRow({ title, subtitle, right, onPress }: Props) {
+export function ListRow({ title, subtitle, right, onPress, accessibilityLabel }: Props) {
   return (
-    <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={styles.row}>
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={accessibilityLabel}
+      disabled={!onPress}
+      onPress={onPress}
+      style={styles.row}
+    >
       <View style={styles.main}>
         <Text style={styles.title}>{title}</Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}

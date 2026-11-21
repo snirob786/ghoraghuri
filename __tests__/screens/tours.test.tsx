@@ -1,0 +1,152 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+import { migrate } from '../../src/db/migrations';
+import { createRepo } from '../../src/db/repo';
+import { ServiceProvider } from '../../src/providers/providers';
+import { createTourService } from '../../src/services/tourService';
+import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
+import { createTestDb } from '../helpers/testDb';
+import Tours from '../../app/index';
+import NewTour from '../../app/new-tour';
+
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  // Run the focus callback once on mount, like a screen gaining focus.
+  useFocusEffect: (cb: () => void) => require('react').useEffect(cb, []),
+}));
+
+async function setup() {
+  const db = await createTestDb();
+  migrate(db);
+  let n = 0;
+  let t = 0;
+  const repo = createRepo(
+    db,
+    () => `id-${++n}`,
+    () => `2026-02-01T00:00:${String(t++).padStart(2, '0')}.000Z`,
+  );
+  const service = createTourService(repo);
+  const ui = (el: ReactElement) => <ServiceProvider value={{ db, service }}>{el}</ServiceProvider>;
+  return { service, ui };
+}
+
+function seedBandarban(svc: ReturnType<typeof createTourService>) {
+  const tour = svc.startTour('Bandarban', 'Nirob', '2026-01-01');
+  const idMap: Record<string, string> = { [ids.nirob]: svc.tourSummary(tour.id).members[0].id };
+  for (const m of bandarbanMembers.filter((x) => !x.isOwner)) idMap[m.id] = svc.addMember(tour.id, m.name, m.isPotHolder).id;
+  for (const t of bandarbanTransfers) svc.recordContribution(tour.id, idMap[t.fromId], idMap[t.toId], t.amount, t.date, t.note);
+  for (const e of bandarbanExpenses) {
+    svc.addExpense({
+      tourId: tour.id, title: e.title, category: e.category, amount: e.amount,
+      payerId: e.payerId ? idMap[e.payerId] : '', sharedBy: Object.keys(e.shares).map((k) => idMap[k]),
+      customShares: Object.fromEntries(Object.entries(e.shares).map(([k, v]) => [idMap[k], v])), date: e.date,
+    });
+  }
+  return tour;
+}
+
+beforeEach(() => jest.clearAllMocks());
+
+describe('Tours list', () => {
+  it('shows the empty state with a New tour button', async () => {
+    const { ui } = await setup();
+    await render(ui(<Tours />));
+    expect(screen.getByText('No tours yet')).toBeTruthy();
+    await fireEvent.press(screen.getByText('New tour'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/new-tour');
+  });
+
+  it('shows the owner balance in words for the Bandarban tour', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    await render(ui(<Tours />));
+    expect(screen.getByText('Bandarban')).toBeTruthy();
+    expect(screen.getByText('You owe Sagar Da')).toBeTruthy();
+    expect(screen.getByText(/−৳1,056/)).toBeTruthy();
+    expect(screen.getByText(/owes/)).toBeTruthy();
+    expect(screen.getByText(/Across tours, you owe ৳1,056/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Bandarban'));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}`);
+  });
+
+  it('says all settled when the owner is level, and offers + New tour', async () => {
+    const { service, ui } = await setup();
+    service.startTour('Empty trip', 'Nirob', '2026-03-01');
+    await render(ui(<Tours />));
+    expect(screen.getByText('You are all settled')).toBeTruthy();
+    await fireEvent.press(screen.getByText('+ New tour'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/new-tour');
+  });
+
+  it('warns when an expense needs a payer', async () => {
+    const { service, ui } = await setup();
+    const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
+    const ayon = service.addMember(tour.id, 'Ayon', false);
+    service.addExpense({ tourId: tour.id, title: 'Tea', category: 'Food', amount: 1000, payerId: ayon.id, sharedBy: [ayon.id], date: '2026-03-02' });
+    service.removeMember(tour.id, ayon.id);
+    await render(ui(<Tours />));
+    expect(screen.getByText('Needs a payer')).toBeTruthy();
+    expect(screen.queryByText('Pot is short')).toBeNull();
+  });
+
+  it('warns when a pot is short', async () => {
+    const { service, ui } = await setup();
+    const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
+    const pot = service.addMember(tour.id, 'Sagar Da', true);
+    const owner = service.tourSummary(tour.id).members[0];
+    service.recordContribution(tour.id, owner.id, pot.id, 1000, '2026-03-02');
+    service.addExpense({ tourId: tour.id, title: 'Boat', category: 'Transport', amount: 5000, payerId: pot.id, sharedBy: [owner.id, pot.id], date: '2026-03-02' });
+    await render(ui(<Tours />));
+    expect(screen.getByText('Pot is short')).toBeTruthy();
+  });
+});
+
+describe('New tour', () => {
+  it('keeps Save disabled while names are blank', async () => {
+    const { ui } = await setup();
+    await render(ui(<NewTour />));
+    const save = () => screen.getByRole('button', { name: 'Save' });
+    expect(save().props.accessibilityState.disabled).toBe(true);
+    await fireEvent.changeText(screen.getByLabelText('Tour name'), '   ');
+    await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
+    expect(save().props.accessibilityState.disabled).toBe(true);
+    await fireEvent.changeText(screen.getByLabelText('Tour name'), 'Trip');
+    expect(save().props.accessibilityState.disabled).toBe(false);
+  });
+
+  it('creates the tour and opens its overview', async () => {
+    const { service, ui } = await setup();
+    await render(ui(<NewTour />));
+    await fireEvent.changeText(screen.getByLabelText('Tour name'), "Cox's Bazar Trip");
+    await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    const tours = service.listTours();
+    expect(tours.map((t) => t.name)).toEqual(["Cox's Bazar Trip"]);
+    expect(mockRouter.replace).toHaveBeenCalledWith(`/tour/${tours[0].id}`);
+  });
+
+  it('shows an inline error for a bad date and does not create', async () => {
+    const { service, ui } = await setup();
+    await render(ui(<NewTour />));
+    await fireEvent.changeText(screen.getByLabelText('Tour name'), 'Trip');
+    await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
+    await fireEvent.changeText(screen.getByLabelText('Start date'), '12/05/2026');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText(/YYYY-MM-DD/)).toBeTruthy();
+    expect(service.listTours()).toEqual([]);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
+  it('rejects an end date before the start date', async () => {
+    const { service, ui } = await setup();
+    await render(ui(<NewTour />));
+    await fireEvent.changeText(screen.getByLabelText('Tour name'), 'Trip');
+    await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
+    await fireEvent.changeText(screen.getByLabelText('Start date'), '2026-05-10');
+    await fireEvent.changeText(screen.getByLabelText('End date (optional)'), '2026-05-01');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText(/before the start/)).toBeTruthy();
+    expect(service.listTours()).toEqual([]);
+  });
+});

@@ -6,7 +6,7 @@ import { migrate } from '../db/migrations';
 import { createRepo } from '../db/repo';
 import { createTourService, type TourService } from '../services/tourService';
 
-type Services = { db: Db; service: TourService };
+export type Services = { db: Db; service: TourService };
 
 const ServicesContext = createContext<Services | null>(null);
 
@@ -24,6 +24,11 @@ function getServices(): Services {
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const value = useMemo(getServices, []);
+  return <ServicesContext.Provider value={value}>{children}</ServicesContext.Provider>;
+}
+
+/** Supplies a ready-made db and service, e.g. an in-memory one in tests. */
+export function ServiceProvider({ value, children }: { value: Services; children: ReactNode }) {
   return <ServicesContext.Provider value={value}>{children}</ServicesContext.Provider>;
 }
 

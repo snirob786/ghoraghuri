@@ -28,3 +28,20 @@ describe('Money', () => {
     expect(screen.getByText('৳23,080')).toBeTruthy();
   });
 });
+
+describe('Money accessibility', () => {
+  it('speaks signed amounts without the minus sign', async () => {
+    await render(<Money value={-105600} signed />);
+    expect(screen.getByLabelText('owes 1,056 taka')).toBeTruthy();
+  });
+  it('speaks gets and settled', async () => {
+    await render(<Money value={450400} signed />);
+    expect(screen.getByLabelText('gets 4,504 taka')).toBeTruthy();
+    await render(<Money value={0} signed />);
+    expect(screen.getByLabelText('settled')).toBeTruthy();
+  });
+  it('accepts an explicit label', async () => {
+    await render(<Money value={100} accessibilityLabel="one taka" />);
+    expect(screen.getByLabelText('one taka')).toBeTruthy();
+  });
+});

@@ -1,16 +1,114 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { formatTaka } from '../src/money/taka';
+import type { Paisa, Tour } from '../src/money/types';
+import { useTourService } from '../src/providers/providers';
+import { colors, fontFamily, radius, space, text } from '../src/theme/tokens';
+import { Button } from '../src/ui/Button';
+import { EmptyState } from '../src/ui/EmptyState';
+import { formatDate } from '../src/ui/formatDate';
+import { ListRow } from '../src/ui/ListRow';
 import { Logo } from '../src/ui/Logo';
-import { colors, text } from '../src/theme/tokens';
+import { Money } from '../src/ui/Money';
 
-export default function Home() {
+interface TourRow {
+  tour: Tour;
+  balance: Paisa;
+  subtitle: string;
+  warnings: string[];
+}
+
+export default function Tours() {
+  const router = useRouter();
+  const service = useTourService();
+  const [rows, setRows] = useState<TourRow[]>([]);
+
+  // Reload whenever the screen regains focus (e.g. back from a tour).
+  useFocusEffect(
+    useCallback(() => {
+      setRows(
+        service.listTours().map((tour) => {
+          const s = service.tourSummary(tour.id);
+          const owner = s.members.find((m) => m.isOwner);
+          const balance = owner ? (s.balances[owner.id] ?? 0) : 0;
+          const payment = owner ? s.payments.find((p) => p.fromId === owner.id) : undefined;
+          const receiver = payment && s.members.find((m) => m.id === payment.toId);
+          const people = s.members.filter((m) => !m.removed).length;
+          const warnings: string[] = [];
+          if (s.needsPayer.length > 0) warnings.push('Needs a payer');
+          if (Object.values(s.pots).some((p) => p < 0)) warnings.push('Pot is short');
+          if (!s.addsUp) warnings.push('Balances do not add up');
+          const subtitle =
+            receiver && balance < 0
+              ? `You owe ${receiver.name}`
+              : `${people} ${people === 1 ? 'person' : 'people'} · ${formatDate(tour.startDate)}`;
+          return { tour, balance, subtitle, warnings };
+        }),
+      );
+    }, [service]),
+  );
+
+  const total = rows.reduce((sum, r) => sum + r.balance, 0);
+  const sentence =
+    total < 0
+      ? `Across tours, you owe ${formatTaka(-total)}`
+      : total > 0
+        ? `Across tours, you are owed ${formatTaka(total)}`
+        : 'You are all settled';
+
   return (
-    <View style={styles.wrap}>
-      <Logo size={64} />
-      <Text style={text.title}>Ghoraghuri</Text>
+    <View style={styles.screen}>
+      <View style={styles.header}>
+        <Logo size={30} decorative />
+        <Text style={text.title}>Ghoraghuri</Text>
+      </View>
+      {rows.length === 0 ? (
+        <EmptyState title="No tours yet" body="Start a tour to split costs with your friends.">
+          <Button title="New tour" onPress={() => router.push('/new-tour')} />
+        </EmptyState>
+      ) : (
+        <>
+          <ScrollView contentContainerStyle={styles.list}>
+            <Text style={styles.say}>{sentence}</Text>
+            {rows.map(({ tour, balance, subtitle, warnings }) => (
+              <View key={tour.id} style={styles.card}>
+                <ListRow
+                  title={tour.name}
+                  subtitle={subtitle}
+                  right={<Money value={balance} signed />}
+                  onPress={() => router.push(`/tour/${tour.id}`)}
+                />
+                {warnings.map((w) => (
+                  <Text key={w} style={styles.warning}>
+                    {w}
+                  </Text>
+                ))}
+              </View>
+            ))}
+          </ScrollView>
+          <View style={styles.fab}>
+            <Button title="+ New tour" onPress={() => router.push('/new-tour')} />
+          </View>
+        </>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: colors.sand },
+  screen: { flex: 1, backgroundColor: colors.sand },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    paddingTop: 48,
+    paddingBottom: space.md,
+  },
+  list: { paddingHorizontal: space.lg, paddingBottom: 96, gap: space.md },
+  say: text.say,
+  card: { borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.surface },
+  warning: { fontFamily: fontFamily.semibold, fontSize: 12, color: colors.owes, paddingHorizontal: 18, paddingBottom: 8 },
+  fab: { position: 'absolute', right: space.lg, bottom: space.xl },
 });

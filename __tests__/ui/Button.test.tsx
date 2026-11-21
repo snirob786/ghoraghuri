@@ -23,3 +23,16 @@ describe('ListRow', () => {
     expect(onPress).toHaveBeenCalled();
   });
 });
+
+describe('accessibilityLabel props', () => {
+  it('Button and ListRow expose a custom label', async () => {
+    await render(
+      <>
+        <Button title="+" onPress={() => {}} accessibilityLabel="Add expense" />
+        <ListRow title="Row" onPress={() => {}} accessibilityLabel="Open Row" />
+      </>,
+    );
+    expect(screen.getByLabelText('Add expense')).toBeTruthy();
+    expect(screen.getByLabelText('Open Row')).toBeTruthy();
+  });
+});

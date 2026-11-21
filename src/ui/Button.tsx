@@ -2,12 +2,20 @@ import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'rea
 import { colors, fontFamily, minTap, radius } from '../theme/tokens';
 
 type Variant = 'primary' | 'teal' | 'outline';
-type Props = { title: string; onPress: () => void; variant?: Variant; disabled?: boolean; style?: StyleProp<ViewStyle> };
+type Props = {
+  title: string;
+  onPress: () => void;
+  variant?: Variant;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string;
+};
 
-export function Button({ title, onPress, variant = 'primary', disabled, style }: Props) {
+export function Button({ title, onPress, variant = 'primary', disabled, style, accessibilityLabel }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
