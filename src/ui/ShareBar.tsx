@@ -16,9 +16,11 @@ export function ShareBar({ getText }: Props) {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mounted = useRef(true);
 
   useEffect(
     () => () => {
+      mounted.current = false;
       if (timer.current) clearTimeout(timer.current);
     },
     [],
@@ -28,10 +30,12 @@ export function ShareBar({ getText }: Props) {
     setError(null);
     try {
       await Clipboard.setStringAsync(getText(mode));
+      if (!mounted.current) return;
       setCopied(true);
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => setCopied(false), CONFIRM_MS);
     } catch {
+      if (!mounted.current) return;
       setCopied(false);
       setError('Could not copy. Please try again.');
     }
@@ -39,6 +43,7 @@ export function ShareBar({ getText }: Props) {
 
   const share = async () => {
     setError(null);
+    setCopied(false);
     try {
       await Share.share({ message: getText('full') });
     } catch {

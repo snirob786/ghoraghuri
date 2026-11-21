@@ -106,4 +106,43 @@ describe('formatTourText', () => {
     expect(t).toContain('Total ৳7,000');
     expect(t).not.toContain('each');
   });
+
+  it('omits each for custom unequal shares across everyone', () => {
+    const e = bandarbanExpenses[0];
+    const unequal = { ...e, shares: Object.fromEntries(bandarbanMembers.map((m, i) => [m.id, i === 0 ? e.amount - 400 : 100])) };
+    const t = short(summarise(bandarbanMembers, [unequal], []));
+    expect(t).toContain('Total ৳7,000 (5 people)');
+    expect(t).not.toContain('each');
+  });
+
+  it('omits each when the total does not divide exactly', () => {
+    const e = { ...bandarbanExpenses[0], amount: 100, shares: { [ids.nirob]: 34, [ids.ayon]: 33, [ids.arif]: 33 } };
+    const members = bandarbanMembers.filter((m) => [ids.nirob, ids.ayon, ids.arif].includes(m.id));
+    const t = short(summarise(members, [e], []));
+    expect(t).toContain('Total ৳1 (3 people)');
+    expect(t).not.toContain('each');
+  });
+
+  it('keeps a title containing newlines and tabs on one line', () => {
+    const e = { ...bandarbanExpenses[0], title: 'Boat\n  ride\tfun' };
+    expect(full(summarise(bandarbanMembers, [e])).split('\n')).toContain('Boat ride fun ৳7,000 (Sagar Da)');
+  });
+
+  it('bounds short text for big groups with long names and never truncates full', () => {
+    const ms: Member[] = Array.from({ length: 15 }, (_, i) => ({
+      ...bandarbanMembers[1], id: `big-${i}`, name: `${String(i).padStart(2, '0')} ${'Longname'.repeat(4)}ab`, isOwner: i === 0, isPotHolder: false,
+    }));
+    const exps: Expense[] = ms.map((m, i) => ({
+      ...bandarbanExpenses[0], id: `bx-${i}`, title: `Item ${i}`, payerId: m.id, amount: (i + 1) * 1000,
+      shares: { [ms[(i + 1) % 15].id]: (i + 1) * 1000 },
+    }));
+    const s = summarise(ms, exps, []);
+    expect(s.payments.length).toBeGreaterThan(8);
+    const sh = short(s);
+    expect(sh.length).toBeLessThan(2000);
+    expect(sh).toMatch(/…and \d+ more \(copy full details to see all\)/);
+    const f = full(s);
+    expect(f).not.toContain('…and');
+    for (const p of s.payments) expect(f).toContain(`${ms.find((m) => m.id === p.fromId)!.name} → ${ms.find((m) => m.id === p.toId)!.name}`);
+  });
 });
