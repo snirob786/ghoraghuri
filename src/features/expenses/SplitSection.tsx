@@ -78,8 +78,9 @@ export function SplitSection(p: Props) {
                 value={p.customText[m.id] ?? ''}
                 onChangeText={(v) => p.onCustomText(m.id, v)}
                 keyboardType="decimal-pad"
+                selectTextOnFocus
                 placeholder="0"
-                placeholderTextColor={colors.muted}
+                placeholderTextColor={colors.grey}
                 style={styles.shareInput}
               />
             ) : (
@@ -132,6 +133,11 @@ const styles = StyleSheet.create({
   shareInput: {
     minWidth: 110,
     minHeight: 44,
+    paddingHorizontal: space.sm,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.button,
+    backgroundColor: colors.sand,
     textAlign: 'right',
     fontFamily: fontFamily.extrabold,
     fontSize: 15,

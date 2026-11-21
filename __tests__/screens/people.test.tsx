@@ -78,6 +78,19 @@ describe('People', () => {
     expect(screen.getByLabelText('Name').props.value).toBe('');
   });
 
+  it('adds a person from the keyboard Done key and keeps the field ready for the next name', async () => {
+    await open();
+    const input = screen.getByLabelText('Name');
+    expect(input.props.returnKeyType).toBe('done');
+    expect(input.props.submitBehavior).toBe('submit');
+    expect(input.props.autoCapitalize).toBe('words');
+    expect(input.props.autoCorrect).toBe(false);
+    await fireEvent.changeText(input, 'Snigdha');
+    await fireEvent(screen.getByLabelText('Name'), 'submitEditing');
+    expect(screen.getByText('Snigdha')).toBeTruthy();
+    expect(screen.getByLabelText('Name').props.value).toBe('');
+  });
+
   it('can add a pot holder', async () => {
     await open();
     await addPerson('Snigdha', true);

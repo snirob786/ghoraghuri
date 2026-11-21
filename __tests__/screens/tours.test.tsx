@@ -157,16 +157,56 @@ describe('Tours list extras', () => {
 });
 
 describe('New tour', () => {
-  it('keeps Save disabled while names are blank', async () => {
-    const { ui } = await setup();
+  it('asks for the names instead of saving while they are blank', async () => {
+    const { service, ui } = await setup();
     await render(ui(<NewTour />));
     const save = () => screen.getByRole('button', { name: 'Save' });
-    expect(save().props.accessibilityState.disabled).toBe(true);
-    await fireEvent.changeText(screen.getByLabelText('Tour name'), '   ');
-    await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
-    expect(save().props.accessibilityState.disabled).toBe(true);
-    await fireEvent.changeText(screen.getByLabelText('Tour name'), 'Trip');
     expect(save().props.accessibilityState.disabled).toBe(false);
+    await fireEvent.press(save());
+    expect(screen.getByText('Give the tour a name.')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Tour name'), '   ');
+    await fireEvent.press(save());
+    expect(screen.getByText('Give the tour a name.')).toBeTruthy();
+    expect(service.listTours()).toHaveLength(0);
+    await fireEvent.changeText(screen.getByLabelText('Tour name'), 'Trip');
+    expect(screen.queryByText('Give the tour a name.')).toBeNull();
+    await fireEvent.press(save());
+    expect(screen.getByText('Add your name.')).toBeTruthy();
+    expect(service.listTours()).toHaveLength(0);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
+    await fireEvent.press(save());
+    expect(service.listTours()).toHaveLength(1);
+  });
+
+  it('focuses the tour name, then Next moves to Your name; names start with capitals', async () => {
+    const { ui } = await setup();
+    await render(ui(<NewTour />));
+    const tourName = screen.getByLabelText('Tour name');
+    expect(tourName.props.autoFocus).toBe(true);
+    expect(tourName.props.returnKeyType).toBe('next');
+    for (const label of ['Tour name', 'Your name']) {
+      expect(screen.getByLabelText(label).props.autoCapitalize).toBe('words');
+      expect(screen.getByLabelText(label).props.autoCorrect).toBe(false);
+    }
+    expect(tourName.props.submitBehavior).toBe('submit');
+    expect(typeof tourName.props.onSubmitEditing).toBe('function');
+    await fireEvent(tourName, 'submitEditing');
+  });
+
+  it('fills Your name from the most recent tour', async () => {
+    const { service, ui } = await setup();
+    service.startTour('Old trip', 'Rafi', '2025-01-01');
+    service.startTour('Bandarban', 'Nirob', '2026-01-01');
+    await render(ui(<NewTour />));
+    expect(screen.getByLabelText('Your name').props.value).toBe('Nirob');
+  });
+
+  it('Cancel goes back', async () => {
+    const { ui } = await setup();
+    await render(ui(<NewTour />));
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
   it('creates the tour and opens its overview', async () => {

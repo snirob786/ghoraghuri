@@ -17,6 +17,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, []),
+  usePreventRemove: () => () => {},
 }));
 
 const mockOpenBkash = jest.fn(async () => {});
@@ -233,12 +234,16 @@ describe('Money in form', () => {
     const nirob = idOf(service, tour.id, 'Nirob');
     const sagar = idOf(service, tour.id, 'Sagar Da');
     const before = service.tourSummary(tour.id);
-    expect(saveDisabled()).toBe(true);
+    expect(saveDisabled()).toBe(false);
+    await fireEvent.press(saveButton());
+    expect(screen.getByText('Enter an amount greater than zero.')).toBeTruthy();
+    expect(service.tourSummary(tour.id).transfers).toHaveLength(before.transfers.length);
+    expect(mockRouter.back).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: 'Given by Nirob' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Held by Sagar Da' }));
     await fireEvent.changeText(screen.getByLabelText('Amount'), '3,560');
     await fireEvent.changeText(screen.getByLabelText('Note'), 'Second trip fund');
-    expect(saveDisabled()).toBe(false);
+    expect(screen.queryByText('Enter an amount greater than zero.')).toBeNull();
     await fireEvent.press(saveButton());
     const after = service.tourSummary(tour.id);
     expect(after.balances[nirob] - before.balances[nirob]).toBe(356000);
@@ -263,21 +268,68 @@ describe('Money in form', () => {
   });
 
   it('rejects an amount of zero', async () => {
-    await openMoneyIn();
+    const { service, tour } = await openMoneyIn();
+    const before = transfers(service, tour.id).length;
     await fireEvent.press(screen.getByRole('button', { name: 'Given by Nirob' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Held by Sagar Da' }));
     await fireEvent.changeText(screen.getByLabelText('Amount'), '0');
+    await fireEvent(screen.getByLabelText('Amount'), 'blur');
     expect(screen.getByText('Enter an amount greater than zero.')).toBeTruthy();
-    expect(saveDisabled()).toBe(true);
+    await fireEvent.press(saveButton());
+    expect(transfers(service, tour.id)).toHaveLength(before);
+    expect(mockRouter.back).not.toHaveBeenCalled();
   });
 
-  it('does not let the same person give and hold', async () => {
+  it('preselects the only pot holder and leaves them out of Who gave, so nobody gives to themselves', async () => {
     await openMoneyIn();
-    await fireEvent.press(screen.getByRole('button', { name: 'Given by Sagar Da' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Held by Sagar Da' }));
+    expect(screen.getByRole('button', { name: 'Held by Sagar Da' }).props.accessibilityState.selected).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Given by Sagar Da' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Given by Nirob' })).toBeTruthy();
+    expect(screen.queryByText('The giver and the holder must be different people.')).toBeNull();
+  });
+
+  it('with two pot holders, choosing the giver as holder clears the giver', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    service.setPotHolder(tour.id, idOf(service, tour.id, 'Ayon'), true);
+    mockParams = { id: tour.id };
+    await render(ui(<MoneyIn />));
+    expect(screen.getByRole('button', { name: 'Held by Sagar Da' }).props.accessibilityState.selected).toBe(false);
+    await fireEvent.press(screen.getByRole('button', { name: 'Given by Ayon' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Held by Ayon' }));
+    expect(screen.queryByRole('button', { name: 'Given by Ayon' })).toBeNull();
     await fireEvent.changeText(screen.getByLabelText('Amount'), '500');
-    expect(screen.getByText('The giver and the holder must be different people.')).toBeTruthy();
-    expect(saveDisabled()).toBe(true);
+    await fireEvent.press(saveButton());
+    expect(screen.getByText('Choose who gave the money.')).toBeTruthy();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it('asks who holds the money when there are two holders and none is chosen', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    service.setPotHolder(tour.id, idOf(service, tour.id, 'Ayon'), true);
+    mockParams = { id: tour.id };
+    await render(ui(<MoneyIn />));
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '500');
+    await fireEvent.press(saveButton());
+    expect(screen.getByText('Choose who holds the money.')).toBeTruthy();
+  });
+
+  it('finishes the note with Done', async () => {
+    await openMoneyIn();
+    expect(screen.getByLabelText('Note').props.returnKeyType).toBe('done');
+  });
+
+  it('asks before throwing away typed input', async () => {
+    await openMoneyIn();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '500');
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByText('Discard changes?')).toBeTruthy();
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Discard' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(2);
   });
 
   it('records the date picked from the calendar', async () => {
@@ -292,10 +344,15 @@ describe('Money in form', () => {
     expect(added[added.length - 1].date).toBe('2026-02-08');
   });
 
-  it('explains when nobody holds the pot and disables Save', async () => {
-    await openMoneyIn(false);
+  it('explains when nobody holds the pot, records nothing, and offers a way to People', async () => {
+    const { service, tour } = await openMoneyIn(false);
     expect(screen.getByText('Mark someone as holding the pot on the People tab first.')).toBeTruthy();
-    expect(saveDisabled()).toBe(true);
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '500');
+    await fireEvent.press(saveButton());
+    expect(transfers(service, tour.id)).toHaveLength(0);
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Go to People' }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/people`);
   });
 });
 

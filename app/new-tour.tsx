@@ -1,28 +1,52 @@
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useRef, useState, type Ref } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { todayIso } from '../src/features/expenses/dates';
+import { useFieldScroll } from '../src/features/forms/useFieldScroll';
 import { useTourService } from '../src/providers/providers';
+import type { TourService } from '../src/services/tourService';
 import { colors, fontFamily, fontSize, inset, minTap, radius, space, text } from '../src/theme/tokens';
 import { Button } from '../src/ui/Button';
 import { DateField } from '../src/ui/DateField';
+import { FieldMessage } from '../src/ui/FieldMessage';
+
+type Field = 'name' | 'owner';
+
+/** The owner of the most recent tour, so a regular organiser does not retype their name. */
+function lastOwnerName(service: TourService): string {
+  const [latest] = service.listTours();
+  if (!latest) return '';
+  return service.tourSummary(latest.id).members.find((m) => m.isOwner)?.name ?? '';
+}
 
 export default function NewTour() {
   const router = useRouter();
   const service = useTourService();
   const [name, setName] = useState('');
-  const [ownerName, setOwnerName] = useState('');
+  const [ownerName, setOwnerName] = useState(() => lastOwnerName(service));
   const [startDate, setStartDate] = useState(todayIso);
   const [endDate, setEndDate] = useState<string | null>(null);
   const [openDate, setOpenDate] = useState<'start' | 'end' | null>(null);
   const [ownerHoldsPot, setOwnerHoldsPot] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [shown, setShown] = useState<Field | null>(null);
   const busy = useRef(false);
+  const ownerRef = useRef<TextInputInstance>(null);
+  const fields = useFieldScroll<Field>();
 
-  const canSave = name.trim() !== '' && ownerName.trim() !== '';
+  const problems: { field: Field; message: string }[] = [];
+  if (name.trim() === '') problems.push({ field: 'name', message: 'Give the tour a name.' });
+  if (ownerName.trim() === '') problems.push({ field: 'owner', message: 'Add your name.' });
+  const messageFor = (field: Field) => (shown === field ? (problems.find((p) => p.field === field)?.message ?? null) : null);
 
   function save() {
     if (busy.current) return;
+    const first = problems[0];
+    if (first) {
+      setShown(first.field);
+      fields.scrollTo(first.field);
+      return;
+    }
     busy.current = true;
     try {
       const tour = service.startTour(name, ownerName, startDate, endDate ?? undefined, ownerHoldsPot);
@@ -35,70 +59,109 @@ export default function NewTour() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Text style={text.title}>New tour</Text>
-      <Field label="Tour name" value={name} onChangeText={setName} placeholder="e.g. Bandarban Tour" />
-      <Field label="Your name" value={ownerName} onChangeText={setOwnerName} placeholder="e.g. Nirob" />
-      <View style={styles.field}>
-        <Text style={styles.label}>Start date</Text>
-        <DateField
-          label="Start date"
-          value={startDate}
-          onChange={(v) => v && setStartDate(v)}
-          max={endDate ?? undefined}
-          open={openDate === 'start'}
-          onOpenChange={(o) => setOpenDate(o ? 'start' : null)}
-        />
+      <ScrollView
+        ref={fields.scrollRef}
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={text.title}>New tour</Text>
+        <View style={styles.field} onLayout={fields.at('name')}>
+          <NameField
+            label="Tour name"
+            value={name}
+            onChangeText={setName}
+            placeholder="e.g. Bandarban Tour"
+            autoFocus
+            returnKeyType="next"
+            onSubmitEditing={() => ownerRef.current?.focus()}
+          />
+          <FieldMessage message={messageFor('name')} />
+        </View>
+        <View style={styles.field} onLayout={fields.at('owner')}>
+          <NameField
+            label="Your name"
+            value={ownerName}
+            onChangeText={setOwnerName}
+            placeholder="e.g. Nirob"
+            inputRef={ownerRef}
+            returnKeyType="done"
+          />
+          <FieldMessage message={messageFor('owner')} />
+        </View>
+        <View style={styles.field}>
+          <Text style={styles.label}>Start date</Text>
+          <DateField
+            label="Start date"
+            value={startDate}
+            onChange={(v) => v && setStartDate(v)}
+            max={endDate ?? undefined}
+            open={openDate === 'start'}
+            onOpenChange={(o) => setOpenDate(o ? 'start' : null)}
+          />
+        </View>
+        <View style={styles.field}>
+          <Text style={styles.label}>End date (optional)</Text>
+          <DateField
+            label="End date"
+            value={endDate}
+            onChange={setEndDate}
+            min={startDate}
+            optional
+            emptyText="No end date"
+            open={openDate === 'end'}
+            onOpenChange={(o) => setOpenDate(o ? 'end' : null)}
+          />
+        </View>
+        <View style={styles.switchRow}>
+          <Text style={styles.switchText}>I hold the pot</Text>
+          <Switch
+            accessibilityLabel="I hold the pot"
+            value={ownerHoldsPot}
+            onValueChange={setOwnerHoldsPot}
+            trackColor={{ true: colors.teal, false: colors.lightGrey }}
+          />
+        </View>
+      </ScrollView>
+
+      <View style={styles.footer}>
+        <FieldMessage message={error} />
+        <View style={styles.footerRow}>
+          <Button title="Cancel" variant="outline" style={styles.footerButton} onPress={() => router.back()} />
+          <Button title="Save" style={styles.footerButton} onPress={save} />
+        </View>
       </View>
-      <View style={styles.field}>
-        <Text style={styles.label}>End date (optional)</Text>
-        <DateField
-          label="End date"
-          value={endDate}
-          onChange={setEndDate}
-          min={startDate}
-          optional
-          emptyText="No end date"
-          open={openDate === 'end'}
-          onOpenChange={(o) => setOpenDate(o ? 'end' : null)}
-        />
-      </View>
-      <View style={styles.switchRow}>
-        <Text style={styles.switchText}>I hold the pot</Text>
-        <Switch
-          accessibilityLabel="I hold the pot"
-          value={ownerHoldsPot}
-          onValueChange={setOwnerHoldsPot}
-          trackColor={{ true: colors.teal, false: colors.lightGrey }}
-        />
-      </View>
-      {error ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      ) : null}
-      <Button title="Save" onPress={save} disabled={!canSave} />
-      <Button title="Cancel" variant="outline" onPress={() => router.back()} />
-    </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-type FieldProps = { label: string; value: string; onChangeText: (v: string) => void; placeholder: string };
+type NameFieldProps = {
+  label: string;
+  value: string;
+  onChangeText: (v: string) => void;
+  placeholder: string;
+  inputRef?: Ref<TextInputInstance>;
+  autoFocus?: boolean;
+  returnKeyType: 'next' | 'done';
+  onSubmitEditing?: () => void;
+};
 
-function Field({ label, value, onChangeText, placeholder }: FieldProps) {
+function NameField({ label, inputRef, onSubmitEditing, ...rest }: NameFieldProps) {
   return (
-    <View style={styles.field}>
+    <>
       <Text style={styles.label}>{label}</Text>
       <TextInput
+        ref={inputRef}
         accessibilityLabel={label}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={colors.muted}
+        autoCapitalize="words"
+        autoCorrect={false}
+        submitBehavior={onSubmitEditing ? 'submit' : 'blurAndSubmit'}
+        onSubmitEditing={onSubmitEditing}
+        placeholderTextColor={colors.grey}
         style={styles.input}
+        {...rest}
       />
-    </View>
+    </>
   );
 }
 
@@ -120,5 +183,7 @@ const styles = StyleSheet.create({
   },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: minTap },
   switchText: { fontFamily: fontFamily.semibold, fontSize: fontSize.body, color: colors.forest },
-  error: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.owes },
+  footer: { padding: space.lg, gap: space.sm, backgroundColor: colors.sand, borderTopWidth: 1, borderTopColor: colors.line },
+  footerRow: { flexDirection: 'row', gap: space.sm },
+  footerButton: { flex: 1 },
 });

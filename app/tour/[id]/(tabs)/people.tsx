@@ -89,8 +89,16 @@ export default function People() {
             setName(v);
             setAddError('');
           }}
+          onSubmitEditing={() => {
+            if (!atCap) add();
+          }}
+          // Focus stays in the box so several people can be added in a row.
+          submitBehavior="submit"
+          returnKeyType="done"
+          autoCapitalize="words"
+          autoCorrect={false}
           placeholder="Name"
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={colors.grey}
           style={styles.input}
         />
         {addError ? <Text accessibilityRole="alert" style={styles.error}>{addError}</Text> : null}

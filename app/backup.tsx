@@ -86,7 +86,7 @@ export default function Backup() {
             setResult(null);
           }}
           placeholder="Paste backup text"
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={colors.grey}
           multiline
           autoCapitalize="none"
           autoCorrect={false}

@@ -4,14 +4,19 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { dayLabel, todayIso } from '../../../src/features/expenses/dates';
 import { PayerPicker } from '../../../src/features/expenses/pickers';
+import { DiscardPrompt, useLeaveGuard } from '../../../src/features/forms/leaveGuard';
+import { useFieldScroll } from '../../../src/features/forms/useFieldScroll';
 import { formatTaka, parseTaka } from '../../../src/money/taka';
 import type { Transfer } from '../../../src/money/types';
 import { useTourService } from '../../../src/providers/providers';
 import { colors, fontFamily, minTap, radius, space, text } from '../../../src/theme/tokens';
 import { Button } from '../../../src/ui/Button';
 import { DateField } from '../../../src/ui/DateField';
+import { FieldMessage } from '../../../src/ui/FieldMessage';
 import { Icon } from '../../../src/ui/Icon';
 import { ListRow } from '../../../src/ui/ListRow';
+
+type Field = 'amount' | 'holder' | 'giver';
 
 /** Contributions, newest first (the repo lists them oldest first). */
 const moneyIn = (transfers: Transfer[]) => transfers.filter((t) => t.kind === 'contribution').reverse();
@@ -28,29 +33,60 @@ export default function MoneyIn() {
   const deleting = useRef(false);
   const nameOf = (memberId: string) => service.tourSummary(id).members.find((m) => m.id === memberId)?.name ?? 'Someone';
 
-  const [fromId, setFromId] = useState('');
-  const [toId, setToId] = useState('');
   const [amountText, setAmountText] = useState('');
+  // With exactly one pot holder there is nothing to choose.
+  const [toId, setToId] = useState(() => (holders.length === 1 ? holders[0].id : ''));
+  const [fromId, setFromId] = useState('');
   const [date, setDate] = useState(todayIso());
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [amountLeft, setAmountLeft] = useState(false);
+  const [shown, setShown] = useState<Field | null>(null);
   const busy = useRef(false);
+
+  const snapshot = JSON.stringify([amountText, toId, fromId, date, note]);
+  const [initialSnapshot] = useState(snapshot);
+  const guard = useLeaveGuard(snapshot !== initialSnapshot);
+  const fields = useFieldScroll<Field>();
 
   useEffect(() => setError(''), [fromId, toId, amountText, date, note]);
 
   const amount = parseTaka(amountText);
-  const amountInvalid = amountText.trim() !== '' && amount === null;
-    const samePerson = fromId !== '' && fromId === toId;
-  const canSave = amount !== null && fromId !== '' && toId !== '' && !samePerson;
+  // The holder is left out of the givers, so nobody can give money to themselves.
+  const givers = members.filter((m) => m.id !== toId);
+
+  // In screen order; Save points at the first. With no pot holder at all, the note under
+  // "Who holds it?" already explains what to do, so it gets no second message.
+  const problems: { field: Field; message: string | null }[] = [];
+  if (amount === null) problems.push({ field: 'amount', message: 'Enter an amount greater than zero.' });
+  if (holders.length === 0) problems.push({ field: 'holder', message: null });
+  else if (toId === '') problems.push({ field: 'holder', message: 'Choose who holds the money.' });
+  if (fromId === '') problems.push({ field: 'giver', message: 'Choose who gave the money.' });
+  const messageFor = (field: Field) => (shown === field ? (problems.find((p) => p.field === field)?.message ?? null) : null);
+  const amountMessage =
+    amountLeft && amountText.trim() !== '' && amount === null ? 'Enter an amount greater than zero.' : messageFor('amount');
+
+  function pickHolder(holderId: string) {
+    setToId(holderId);
+    if (fromId === holderId) setFromId('');
+  }
 
   function save() {
-    if (amount === null || busy.current) return;
+    if (busy.current) return;
+    const first = problems[0];
+    if (first || amount === null) {
+      if (first) {
+        setShown(first.field);
+        fields.scrollTo(first.field);
+      }
+      return;
+    }
     busy.current = true;
     setSaving(true);
     try {
       service.recordContribution(id, fromId, toId, amount, date, note.trim());
-      router.back();
+      guard.leave(() => router.back());
     } catch (e) {
       busy.current = false;
       setSaving(false);
@@ -77,40 +113,59 @@ export default function MoneyIn() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={fields.scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.top}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.back}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={guard.back} style={styles.back}>
             <Icon icon={ArrowLeft} />
           </Pressable>
           <Text style={text.title}>Record money in</Text>
         </View>
 
-        <Text style={styles.label}>Who gave the money?</Text>
-        <PayerPicker people={members} payerId={fromId} onPick={setFromId} labelPrefix="Given by" />
+        {guard.asking ? <DiscardPrompt onKeep={guard.keepEditing} onDiscard={guard.discard} /> : null}
 
-        <Text style={styles.label}>Who holds it?</Text>
-        {holders.length === 0 ? (
-          <Text style={styles.error}>Mark someone as holding the pot on the People tab first.</Text>
-        ) : (
-          <PayerPicker people={holders} payerId={toId} onPick={setToId} labelPrefix="Held by" />
-        )}
-        {samePerson ? (
-          <Text accessibilityRole="alert" style={styles.error}>The giver and the holder must be different people.</Text>
-        ) : null}
-
-        <View style={styles.amountRow}>
+        <View style={styles.amountRow} onLayout={fields.at('amount')}>
           <Text style={styles.currency}>৳</Text>
           <TextInput
             accessibilityLabel="Amount"
             value={amountText}
-            onChangeText={setAmountText}
+            onChangeText={(v) => {
+              setAmountText(v);
+              setAmountLeft(false);
+              if (shown === 'amount') setShown(null);
+            }}
+            onBlur={() => setAmountLeft(true)}
+            selectTextOnFocus
             keyboardType="decimal-pad"
             placeholder="0"
-            placeholderTextColor={colors.muted}
+            placeholderTextColor={colors.grey}
             style={styles.amountInput}
           />
         </View>
-        {amountInvalid ? <Text accessibilityRole="alert" style={styles.error}>Enter an amount greater than zero.</Text> : null}
+        <FieldMessage message={amountMessage} />
+
+        <View style={styles.field} onLayout={fields.at('holder')}>
+          <Text style={styles.label}>Who holds it?</Text>
+          {holders.length === 0 ? (
+            <View style={styles.noHolder}>
+              <Text style={styles.error}>Mark someone as holding the pot on the People tab first.</Text>
+              <Button
+                title="Go to People"
+                variant="outline"
+                style={styles.small}
+                onPress={() => router.push(`/tour/${id}/people`)}
+              />
+            </View>
+          ) : (
+            <PayerPicker people={holders} payerId={toId} onPick={pickHolder} labelPrefix="Held by" />
+          )}
+          <FieldMessage message={messageFor('holder')} />
+        </View>
+
+        <View style={styles.field} onLayout={fields.at('giver')}>
+          <Text style={styles.label}>Who gave the money?</Text>
+          <PayerPicker people={givers} payerId={fromId} onPick={setFromId} labelPrefix="Given by" />
+          <FieldMessage message={messageFor('giver')} />
+        </View>
 
         <Text style={styles.label}>Date</Text>
         <DateField label="Date" value={date} onChange={(v) => v && setDate(v)} shortcuts={['today', 'yesterday']} />
@@ -120,8 +175,9 @@ export default function MoneyIn() {
           accessibilityLabel="Note"
           value={note}
           onChangeText={setNote}
+          returnKeyType="done"
           placeholder="e.g. First instalment"
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={colors.grey}
           style={styles.input}
         />
 
@@ -164,13 +220,7 @@ export default function MoneyIn() {
 
       <View style={styles.footer}>
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-        <Button
-          title="Save"
-          accessibilityLabel="Save money in"
-          variant="teal"
-          onPress={save}
-          disabled={!canSave || saving || holders.length === 0}
-        />
+        <Button title="Save" accessibilityLabel="Save money in" variant="teal" onPress={save} disabled={saving} />
       </View>
     </KeyboardAvoidingView>
   );
@@ -181,7 +231,8 @@ const styles = StyleSheet.create({
   content: { padding: space.lg, paddingBottom: space.xl, gap: space.sm },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingTop: 28 },
   back: { width: minTap, height: minTap, alignItems: 'center', justifyContent: 'center' },
-  amountRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.sm },
+  field: { gap: space.sm },
+  amountRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   currency: { fontFamily: fontFamily.extrabold, fontSize: 40, color: colors.forest },
   amountInput: { flex: 1, minHeight: 64, fontFamily: fontFamily.extrabold, fontSize: 40, color: colors.forest },
   label: { fontFamily: fontFamily.bold, fontSize: 13, color: colors.forest, marginTop: space.sm },
@@ -196,6 +247,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.forest,
   },
+  noHolder: { gap: space.sm, alignItems: 'flex-start' },
   list: { marginTop: space.lg, borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.surface },
   section: { fontFamily: fontFamily.extrabold, fontSize: 14, color: colors.forest, padding: space.md },
   small: { minHeight: minTap, paddingHorizontal: space.md },

@@ -22,8 +22,14 @@ export function CategoryPicker({
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
 
+  // An empty name keeps the box open; Cancel is the way out.
   function submit() {
-    if (draft.trim()) onAdd(draft.trim());
+    if (!draft.trim()) return;
+    onAdd(draft.trim());
+    close();
+  }
+
+  function close() {
     setDraft('');
     setAdding(false);
   }
@@ -42,11 +48,17 @@ export function CategoryPicker({
             accessibilityLabel="New category"
             value={draft}
             onChangeText={setDraft}
+            onSubmitEditing={submit}
+            submitBehavior="submit"
+            returnKeyType="done"
+            autoFocus
+            autoCapitalize="words"
             placeholder="Category name"
-            placeholderTextColor={colors.muted}
+            placeholderTextColor={colors.grey}
             style={styles.input}
           />
           <Button title="Add" accessibilityLabel="Add category" onPress={submit} />
+          <Button title="Cancel" variant="outline" accessibilityLabel="Cancel new category" onPress={close} />
         </View>
       ) : null}
     </View>
@@ -59,6 +71,7 @@ export function PayerPicker({
   onPick,
   labelPrefix = 'Paid by',
 }: {
+  /** One person is chosen, like a radio group: tapping the chosen person keeps them chosen. */
   people: PersonOption[];
   payerId: string;
   onPick: (id: string) => void;
@@ -75,7 +88,7 @@ export function PayerPicker({
             accessibilityRole="button"
             accessibilityLabel={`${labelPrefix} ${p.name}`}
             accessibilityState={{ selected }}
-            onPress={() => onPick(selected ? '' : p.id)}
+            onPress={() => onPick(p.id)}
             style={styles.payer}
           >
             <View style={[styles.avatar, selected && styles.avatarSelected]}>
@@ -99,9 +112,10 @@ export function PayerPicker({
 const styles = StyleSheet.create({
   block: { gap: space.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  addRow: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
+  addRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
   input: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 160,
     minHeight: minTap,
     borderRadius: radius.button,
     borderWidth: 1,
