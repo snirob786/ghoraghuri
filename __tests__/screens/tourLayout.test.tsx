@@ -1,11 +1,15 @@
-import { hiddenRoutes, tabs } from '../../app/tour/[id]/_layout';
+import * as tabsLayout from '../../app/tour/[id]/(tabs)/_layout';
 
-jest.mock('expo-router', () => ({ Tabs: Object.assign(() => null, { Screen: () => null }) }));
+jest.mock('expo-router', () => ({
+  Tabs: Object.assign(() => null, { Screen: () => null }),
+  Stack: () => null,
+}));
 
 describe('Tour tab layout', () => {
-  it('shows exactly four tabs and hides the form routes', () => {
+  it('shows exactly four tabs and no hidden routes', () => {
+    const { tabs } = tabsLayout;
     expect(tabs.map((t) => t.title)).toEqual(['Overview', 'Expenses', 'Settle', 'People']);
-    expect([...hiddenRoutes]).toEqual(['expense-form', 'money-in', 'activity']);
-    expect(tabs.map((t) => t.name)).not.toContain('money-in');
+    expect(tabs.map((t) => t.name)).toEqual(['index', 'expenses', 'settle', 'people']);
+    expect('hiddenRoutes' in tabsLayout).toBe(false);
   });
 });

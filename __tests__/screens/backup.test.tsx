@@ -4,7 +4,7 @@ import { Share } from 'react-native';
 import { exportAll } from '../../src/backup/backup';
 import { seedBandarban, setupApp } from '../helpers/appDb';
 import Backup from '../../app/backup';
-import Overview from '../../app/tour/[id]/index';
+import Overview from '../../app/tour/[id]/(tabs)/index';
 import Tours from '../../app/index';
 
 let mockParams: { id: string } = { id: '' };

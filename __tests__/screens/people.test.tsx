@@ -6,7 +6,7 @@ import { ServiceProvider } from '../../src/providers/providers';
 import { createTourService } from '../../src/services/tourService';
 import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
 import { createTestDb } from '../helpers/testDb';
-import People from '../../app/tour/[id]/people';
+import People from '../../app/tour/[id]/(tabs)/people';
 
 let mockParams: { id: string } = { id: '' };
 jest.mock('expo-router', () => ({

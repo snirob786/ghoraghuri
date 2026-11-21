@@ -1,12 +1,12 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { formatTaka } from '../../../src/money/taka';
-import { useTourService } from '../../../src/providers/providers';
-import { MAX_MEMBERS, MemberHasBalanceError, type TourSummary } from '../../../src/services/tourService';
-import { colors, fontFamily, minTap, radius, space, text } from '../../../src/theme/tokens';
-import { Button } from '../../../src/ui/Button';
-import { Money } from '../../../src/ui/Money';
+import { formatTaka } from '../../../../src/money/taka';
+import { useTourService } from '../../../../src/providers/providers';
+import { MAX_MEMBERS, MemberHasBalanceError, type TourSummary } from '../../../../src/services/tourService';
+import { colors, fontFamily, minTap, radius, space, text } from '../../../../src/theme/tokens';
+import { Button } from '../../../../src/ui/Button';
+import { Money } from '../../../../src/ui/Money';
 
 type Member = TourSummary['members'][number];
 

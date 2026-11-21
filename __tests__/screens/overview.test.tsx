@@ -14,7 +14,7 @@ import { formatDateRange } from '../../src/ui/formatDate';
 import { colors, fontFamily } from '../../src/theme/tokens';
 import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
 import { createTestDb } from '../helpers/testDb';
-import Overview from '../../app/tour/[id]/index';
+import Overview from '../../app/tour/[id]/(tabs)/index';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 let mockParams: { id: string } = { id: '' };

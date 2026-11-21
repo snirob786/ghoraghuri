@@ -8,7 +8,7 @@ import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '..
 import { createTestDb } from '../helpers/testDb';
 import { setClock } from '../../src/features/expenses/dates';
 import ExpenseForm from '../../app/tour/[id]/expense-form';
-import Expenses from '../../app/tour/[id]/expenses';
+import Expenses from '../../app/tour/[id]/(tabs)/expenses';
 
 let mockParams: { id: string; expenseId?: string } = { id: '' };
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };

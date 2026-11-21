@@ -9,7 +9,7 @@ import { createTourService } from '../../src/services/tourService';
 import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
 import { createTestDb } from '../helpers/testDb';
 import MoneyIn from '../../app/tour/[id]/money-in';
-import Settle from '../../app/tour/[id]/settle';
+import Settle from '../../app/tour/[id]/(tabs)/settle';
 
 let mockParams: { id: string } = { id: '' };
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };

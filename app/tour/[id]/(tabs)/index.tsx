@@ -1,19 +1,21 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { categoryTotals } from '../../../src/money/categories';
-import { formatTaka } from '../../../src/money/taka';
-import { useTourService } from '../../../src/providers/providers';
-import type { TourSummary } from '../../../src/services/tourService';
-import { formatTourText, type TextMode } from '../../../src/summary/format';
-import { colors, fontFamily, radius, space, text } from '../../../src/theme/tokens';
-import { Button } from '../../../src/ui/Button';
-import { CategoryBar } from '../../../src/ui/CategoryBar';
-import { EmptyState } from '../../../src/ui/EmptyState';
-import { formatDateRange } from '../../../src/ui/formatDate';
-import { ListRow } from '../../../src/ui/ListRow';
-import { Money } from '../../../src/ui/Money';
-import { ShareBar } from '../../../src/ui/ShareBar';
+import { ChevronLeft } from 'lucide-react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { categoryTotals } from '../../../../src/money/categories';
+import { formatTaka } from '../../../../src/money/taka';
+import { useTourService } from '../../../../src/providers/providers';
+import type { TourSummary } from '../../../../src/services/tourService';
+import { formatTourText, type TextMode } from '../../../../src/summary/format';
+import { colors, fontFamily, minTap, radius, space, text } from '../../../../src/theme/tokens';
+import { Button } from '../../../../src/ui/Button';
+import { CategoryBar } from '../../../../src/ui/CategoryBar';
+import { EmptyState } from '../../../../src/ui/EmptyState';
+import { Icon } from '../../../../src/ui/Icon';
+import { formatDateRange } from '../../../../src/ui/formatDate';
+import { ListRow } from '../../../../src/ui/ListRow';
+import { Money } from '../../../../src/ui/Money';
+import { ShareBar } from '../../../../src/ui/ShareBar';
 
 export default function Overview() {
   const router = useRouter();
@@ -38,6 +40,22 @@ export default function Overview() {
 
   const { members, expenses, balances, addsUp, pots, needsPayer, payments, settled, reopened } = summary;
 
+  // Headers are hidden and iPhones have no back button, so the tour always offers a way out.
+  const titleBlock = (
+    <View style={styles.titleBlock}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Back to tours"
+        onPress={() => router.replace('/')}
+        style={styles.back}
+      >
+        <Icon icon={ChevronLeft} color={colors.teal} />
+        <Text style={styles.backText}>Tours</Text>
+      </Pressable>
+      <Text style={text.title}>{name}</Text>
+    </View>
+  );
+
   const activityRow = (
     <View style={styles.linkCard}>
       <ListRow
@@ -52,7 +70,7 @@ export default function Overview() {
   if (expenses.length === 0) {
     return (
       <View style={styles.screen}>
-        <Text style={styles.title}>{name}</Text>
+        <View style={styles.emptyTitle}>{titleBlock}</View>
         <EmptyState title="No expenses yet" body="Add the first expense to see who owes whom.">
           <Button title="Add first expense" onPress={() => router.push(`/tour/${id}/expenses`)} />
         </EmptyState>
@@ -81,7 +99,7 @@ export default function Overview() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{name}</Text>
+      {titleBlock}
       <Text style={text.say}>{sentence}</Text>
       <View style={styles.actions}>
         <Button title="Settle up" style={styles.action} onPress={() => router.push(`/tour/${id}/settle`)} />
@@ -128,7 +146,10 @@ export default function Overview() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
   content: { padding: space.lg, paddingBottom: space.xl, gap: space.md },
-  title: { ...text.title, paddingHorizontal: space.lg, paddingTop: 36 },
+  titleBlock: { paddingTop: space.lg, gap: space.xs },
+  emptyTitle: { paddingHorizontal: space.lg },
+  back: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: minTap, paddingRight: space.md, gap: space.xs },
+  backText: { fontFamily: fontFamily.bold, fontSize: 15, color: colors.teal },
   actions: { flexDirection: 'row', gap: space.sm },
   action: { flex: 1 },
   linkCard: { borderRadius: radius.card, overflow: 'hidden' },
