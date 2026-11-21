@@ -1,0 +1,168 @@
+import type { Expense, Member, Tour, Transfer } from '../money/types';
+import type { Db } from './db';
+
+export type ActivityAction = 'create' | 'edit' | 'delete';
+export type EntityType = 'tour' | 'member' | 'expense' | 'transfer';
+
+export interface ActivityEntry {
+  id: string;
+  tourId: string;
+  action: ActivityAction;
+  entityType: EntityType;
+  entityId: string;
+  oldValue: string | null;
+  newValue: string | null;
+  at: string;
+}
+
+type NewTour = Omit<Tour, 'id' | 'updatedAt'>;
+type NewMember = Omit<Member, 'id' | 'updatedAt'>;
+type ExpenseInput = Omit<Expense, 'id' | 'updatedAt'> & { id?: string };
+type TransferInput = Omit<Transfer, 'id' | 'updatedAt'> & { id?: string };
+
+interface MemberRow extends Omit<Member, 'isPotHolder' | 'isOwner' | 'removed'> {
+  isPotHolder: number;
+  isOwner: number;
+  removed: number;
+}
+interface ExpenseRow extends Omit<Expense, 'shares'> {
+  shares: string;
+}
+
+const toMember = (r: MemberRow): Member => ({ ...r, isPotHolder: !!r.isPotHolder, isOwner: !!r.isOwner, removed: !!r.removed });
+const toExpense = (r: ExpenseRow): Expense => ({ ...r, shares: JSON.parse(r.shares) });
+
+export function createRepo(db: Db, newId: () => string, now: () => string) {
+  function log(tourId: string, action: ActivityAction, entityType: EntityType, entityId: string, oldValue: unknown, newValue: unknown) {
+    db.run(
+      'INSERT INTO activity (id, tourId, action, entityType, entityId, oldValue, newValue, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        newId(), tourId, action, entityType, entityId,
+        oldValue === null ? null : JSON.stringify(oldValue),
+        newValue === null ? null : JSON.stringify(newValue),
+        now(),
+      ],
+    );
+  }
+
+  const getTour = (id: string): Tour | null => db.all<Tour>('SELECT * FROM tours WHERE id = ?', [id])[0] ?? null;
+  const getMember = (id: string): Member | null => {
+    const r = db.all<MemberRow>('SELECT * FROM members WHERE id = ?', [id])[0];
+    return r ? toMember(r) : null;
+  };
+  const getExpense = (id: string): Expense | null => {
+    const r = db.all<ExpenseRow>('SELECT * FROM expenses WHERE id = ?', [id])[0];
+    return r ? toExpense(r) : null;
+  };
+  const getTransfer = (id: string): Transfer | null => db.all<Transfer>('SELECT * FROM transfers WHERE id = ?', [id])[0] ?? null;
+
+  return {
+    getTour,
+
+    listTours: (): Tour[] => db.all<Tour>('SELECT * FROM tours ORDER BY startDate DESC, rowid DESC'),
+
+    createTour(input: NewTour): Tour {
+      const tour: Tour = { ...input, id: newId(), updatedAt: now() };
+      return db.transaction(() => {
+        db.run('INSERT INTO tours (id, name, startDate, endDate, ownerMemberId, updatedAt) VALUES (?, ?, ?, ?, ?, ?)', [
+          tour.id, tour.name, tour.startDate, tour.endDate, tour.ownerMemberId, tour.updatedAt,
+        ]);
+        log(tour.id, 'create', 'tour', tour.id, null, tour);
+        return tour;
+      });
+    },
+
+    addMember(input: NewMember): Member {
+      const member: Member = { ...input, id: newId(), updatedAt: now() };
+      return db.transaction(() => {
+        db.run('INSERT INTO members (id, tourId, name, isPotHolder, isOwner, removed, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+          member.id, member.tourId, member.name, +member.isPotHolder, +member.isOwner, +member.removed, member.updatedAt,
+        ]);
+        log(member.tourId, 'create', 'member', member.id, null, member);
+        return member;
+      });
+    },
+
+    updateMember(input: Member): Member {
+      return db.transaction(() => {
+        const old = getMember(input.id);
+        if (!old) throw new Error(`Member not found: ${input.id}`);
+        const member: Member = { ...input, updatedAt: now() };
+        db.run('UPDATE members SET name = ?, isPotHolder = ?, isOwner = ?, removed = ?, updatedAt = ? WHERE id = ?', [
+          member.name, +member.isPotHolder, +member.isOwner, +member.removed, member.updatedAt, member.id,
+        ]);
+        log(member.tourId, 'edit', 'member', member.id, old, member);
+        return member;
+      });
+    },
+
+    listMembers: (tourId: string): Member[] =>
+      db.all<MemberRow>('SELECT * FROM members WHERE tourId = ? ORDER BY rowid', [tourId]).map(toMember),
+
+    saveExpense(input: ExpenseInput): Expense {
+      return db.transaction(() => {
+        const old = input.id ? getExpense(input.id) : null;
+        const e: Expense = { ...input, id: input.id ?? newId(), updatedAt: now() };
+        const shares = JSON.stringify(e.shares);
+        if (old) {
+          db.run('UPDATE expenses SET title = ?, category = ?, amount = ?, payerId = ?, shares = ?, date = ?, updatedAt = ? WHERE id = ?', [
+            e.title, e.category, e.amount, e.payerId, shares, e.date, e.updatedAt, e.id,
+          ]);
+        } else {
+          db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, date, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+            e.id, e.tourId, e.title, e.category, e.amount, e.payerId, shares, e.date, e.updatedAt,
+          ]);
+        }
+        log(e.tourId, old ? 'edit' : 'create', 'expense', e.id, old, e);
+        return e;
+      });
+    },
+
+    deleteExpense(id: string): void {
+      db.transaction(() => {
+        const old = getExpense(id);
+        if (!old) throw new Error(`Expense not found: ${id}`);
+        db.run('DELETE FROM expenses WHERE id = ?', [id]);
+        log(old.tourId, 'delete', 'expense', id, old, null);
+      });
+    },
+
+    listExpenses: (tourId: string): Expense[] =>
+      db.all<ExpenseRow>('SELECT * FROM expenses WHERE tourId = ? ORDER BY date, rowid', [tourId]).map(toExpense),
+
+    saveTransfer(input: TransferInput): Transfer {
+      return db.transaction(() => {
+        const old = input.id ? getTransfer(input.id) : null;
+        const t: Transfer = { ...input, id: input.id ?? newId(), updatedAt: now() };
+        if (old) {
+          db.run('UPDATE transfers SET fromId = ?, toId = ?, amount = ?, kind = ?, date = ?, note = ?, updatedAt = ? WHERE id = ?', [
+            t.fromId, t.toId, t.amount, t.kind, t.date, t.note, t.updatedAt, t.id,
+          ]);
+        } else {
+          db.run('INSERT INTO transfers (id, tourId, fromId, toId, amount, kind, date, note, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+            t.id, t.tourId, t.fromId, t.toId, t.amount, t.kind, t.date, t.note, t.updatedAt,
+          ]);
+        }
+        log(t.tourId, old ? 'edit' : 'create', 'transfer', t.id, old, t);
+        return t;
+      });
+    },
+
+    deleteTransfer(id: string): void {
+      db.transaction(() => {
+        const old = getTransfer(id);
+        if (!old) throw new Error(`Transfer not found: ${id}`);
+        db.run('DELETE FROM transfers WHERE id = ?', [id]);
+        log(old.tourId, 'delete', 'transfer', id, old, null);
+      });
+    },
+
+    listTransfers: (tourId: string): Transfer[] =>
+      db.all<Transfer>('SELECT * FROM transfers WHERE tourId = ? ORDER BY date, rowid', [tourId]),
+
+    listActivity: (tourId: string): ActivityEntry[] =>
+      db.all<ActivityEntry>('SELECT * FROM activity WHERE tourId = ? ORDER BY at, rowid', [tourId]),
+  };
+}
+
+export type Repo = ReturnType<typeof createRepo>;
