@@ -5,11 +5,14 @@ import { categoryTotals } from '../../../src/money/categories';
 import { formatTaka } from '../../../src/money/taka';
 import { useTourService } from '../../../src/providers/providers';
 import type { TourSummary } from '../../../src/services/tourService';
+import { formatTourText, type TextMode } from '../../../src/summary/format';
 import { colors, fontFamily, radius, space, text } from '../../../src/theme/tokens';
 import { Button } from '../../../src/ui/Button';
 import { CategoryBar } from '../../../src/ui/CategoryBar';
 import { EmptyState } from '../../../src/ui/EmptyState';
+import { formatDateRange } from '../../../src/ui/formatDate';
 import { Money } from '../../../src/ui/Money';
+import { ShareBar } from '../../../src/ui/ShareBar';
 
 export default function Overview() {
   const router = useRouter();
@@ -24,6 +27,11 @@ export default function Overview() {
       setName(service.getTour(id)?.name ?? '');
     }, [service, id]),
   );
+
+  const getText = (mode: TextMode) => {
+    const tour = service.getTour(id);
+    return formatTourText(service.tourSummary(id), tour?.name ?? name, tour ? formatDateRange(tour.startDate, tour.endDate) : '', mode);
+  };
 
   if (!summary) return <View style={styles.screen} />;
 
@@ -97,6 +105,8 @@ export default function Overview() {
           </Text>
         );
       })}
+
+      <ShareBar getText={getText} />
     </ScrollView>
   );
 }

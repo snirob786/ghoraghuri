@@ -1,0 +1,70 @@
+import * as Clipboard from 'expo-clipboard';
+import { useEffect, useRef, useState } from 'react';
+import { Share, StyleSheet, Text, View } from 'react-native';
+import type { TextMode } from '../summary/format';
+import { colors, fontFamily, space } from '../theme/tokens';
+import { Button } from './Button';
+
+type Props = {
+  /** Called on every press so the text always reflects fresh data. */
+  getText: (mode: TextMode) => string;
+};
+
+const CONFIRM_MS = 2000;
+
+export function ShareBar({ getText }: Props) {
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const copy = async (mode: TextMode) => {
+    setError(null);
+    try {
+      await Clipboard.setStringAsync(getText(mode));
+      setCopied(true);
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => setCopied(false), CONFIRM_MS);
+    } catch {
+      setCopied(false);
+      setError('Could not copy. Please try again.');
+    }
+  };
+
+  const share = async () => {
+    setError(null);
+    try {
+      await Share.share({ message: getText('full') });
+    } catch {
+      setError('Could not open share. Please try again.');
+    }
+  };
+
+  return (
+    <View style={styles.wrap}>
+      <View style={styles.row}>
+        <Button title="Copy details" variant="outline" style={styles.btn} onPress={() => copy('full')} />
+        <Button title="Copy short version" variant="outline" style={styles.btn} onPress={() => copy('short')} />
+        <Button title="Share" variant="outline" style={styles.btn} onPress={share} />
+      </View>
+      <View accessibilityLiveRegion="polite">
+        {copied && <Text style={styles.copied}>Copied</Text>}
+        {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: space.sm },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  btn: { flexGrow: 1 },
+  copied: { fontFamily: fontFamily.semibold, fontSize: 13, color: colors.gets },
+  error: { fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes },
+});

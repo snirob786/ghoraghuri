@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import * as Clipboard from 'expo-clipboard';
 import type { ReactElement } from 'react';
 import { migrate } from '../../src/db/migrations';
 import { createRepo } from '../../src/db/repo';
@@ -7,7 +8,9 @@ import { createTourService } from '../../src/services/tourService';
 import { CategoryBar } from '../../src/ui/CategoryBar';
 import { TabIcon, TabLabel } from '../../src/ui/TabItem';
 import { Wallet } from 'lucide-react-native';
-import { StyleSheet } from 'react-native';
+import { Share, StyleSheet } from 'react-native';
+import { formatTourText } from '../../src/summary/format';
+import { formatDateRange } from '../../src/ui/formatDate';
 import { colors, fontFamily } from '../../src/theme/tokens';
 import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
 import { createTestDb } from '../helpers/testDb';
@@ -20,6 +23,8 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, []),
 }));
+
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn().mockResolvedValue(true) }));
 
 async function setup() {
   const db = await createTestDb();
@@ -139,6 +144,56 @@ describe('Overview', () => {
     expect(screen.queryByText(/NaN|Infinity/)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Add first expense' }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/expenses`);
+  });
+});
+
+describe('Share bar', () => {
+  async function shown() {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    const text = (mode: 'short' | 'full') =>
+      formatTourText(service.tourSummary(tour.id), 'Bandarban', formatDateRange(tour.startDate, tour.endDate), mode);
+    return { text };
+  }
+
+  it('copies the full text and shows Copied, which disappears after a moment', async () => {
+    jest.useFakeTimers();
+    try {
+      const { text } = await shown();
+      await fireEvent.press(screen.getByRole('button', { name: 'Copy details' }));
+      expect(Clipboard.setStringAsync).toHaveBeenCalledWith(text('full'));
+      expect(Clipboard.setStringAsync).toHaveBeenCalledWith(expect.stringContaining('Expenses'));
+      expect(screen.getByText('Copied')).toBeTruthy();
+      await act(async () => { jest.advanceTimersByTime(2100); });
+      expect(screen.queryByText('Copied')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('copies the short version', async () => {
+    const { text } = await shown();
+    await fireEvent.press(screen.getByRole('button', { name: 'Copy short version' }));
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith(text('short'));
+    expect(text('short')).not.toContain('Expenses');
+  });
+
+  it('shares the full text', async () => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    const { text } = await shown();
+    await fireEvent.press(screen.getByRole('button', { name: 'Share' }));
+    expect(share).toHaveBeenCalledWith({ message: text('full') });
+    share.mockRestore();
+  });
+
+  it('shows a readable error when the clipboard rejects', async () => {
+    (Clipboard.setStringAsync as jest.Mock).mockRejectedValueOnce(new Error('denied'));
+    await shown();
+    await fireEvent.press(screen.getByRole('button', { name: 'Copy details' }));
+    expect(screen.getByText('Could not copy. Please try again.')).toBeTruthy();
+    expect(screen.queryByText('Copied')).toBeNull();
   });
 });
 
