@@ -280,14 +280,16 @@ describe('Money in form', () => {
     expect(saveDisabled()).toBe(true);
   });
 
-  it('rejects a bad date', async () => {
-    await openMoneyIn();
+  it('records the date picked from the calendar', async () => {
+    const { service, tour } = await openMoneyIn();
     await fireEvent.press(screen.getByRole('button', { name: 'Given by Nirob' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Held by Sagar Da' }));
     await fireEvent.changeText(screen.getByLabelText('Amount'), '500');
-    await fireEvent.changeText(screen.getByLabelText('Date'), '2026-13-40');
-    expect(screen.getByText('Date must look like YYYY-MM-DD.')).toBeTruthy();
-    expect(saveDisabled()).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: /^Date, / }));
+    await fireEvent.press(screen.getByLabelText('Sunday 8 February 2026'));
+    await fireEvent.press(saveButton());
+    const added = service.tourSummary(tour.id).transfers.filter((t) => t.kind === 'contribution' && t.amount === 50000);
+    expect(added[added.length - 1].date).toBe('2026-02-08');
   });
 
   it('explains when nobody holds the pot and disables Save', async () => {
@@ -310,7 +312,8 @@ describe('Money in list', () => {
     expect(rows).toHaveLength(5);
     expect(rows[0]).toBe('Nirob → Sagar Da ৳200');
     expect(screen.getByText('Ayon → Sagar Da ৳3,500')).toBeTruthy();
-    expect(screen.getByText('Yesterday')).toBeTruthy();
+    // One in the list row, one on the date field's Yesterday shortcut chip.
+    expect(screen.getAllByText('Yesterday')).toHaveLength(2);
   });
 
   it('asks before deleting, and Cancel keeps the money in', async () => {

@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { dayLabel, isRealDate, todayIso } from '../../../src/features/expenses/dates';
+import { todayIso } from '../../../src/features/expenses/dates';
 import { CategoryPicker, PayerPicker } from '../../../src/features/expenses/pickers';
 import { SplitSection } from '../../../src/features/expenses/SplitSection';
 import { DEFAULT_CATEGORIES } from '../../../src/money/categories';
@@ -12,6 +12,7 @@ import type { Paisa } from '../../../src/money/types';
 import { useTourService } from '../../../src/providers/providers';
 import { colors, fontFamily, minTap, radius, space, text } from '../../../src/theme/tokens';
 import { Button } from '../../../src/ui/Button';
+import { DateField } from '../../../src/ui/DateField';
 import { Icon } from '../../../src/ui/Icon';
 
 /** A custom share box may be left blank or 0 (counts as 0); anything unreadable is null. */
@@ -81,8 +82,7 @@ export default function ExpenseForm() {
   ];
   const amount = parseTaka(amountText);
   const amountInvalid = amountText.trim() !== '' && amount === null;
-  const dateOk = isRealDate(date.trim());
-  const sharers = people.filter((p) => sharedIds.includes(p.id));
+    const sharers = people.filter((p) => sharedIds.includes(p.id));
 
   const equal = !custom && amount !== null && sharers.length > 0 ? equalSplit(amount, sharers.map((p) => p.id)) : null;
   const parsed = sharers.map((p) => parseShare(customText[p.id] ?? ''));
@@ -92,7 +92,7 @@ export default function ExpenseForm() {
   const customCheck = custom && amount !== null ? checkCustomSplit(amount, customShares) : null;
   const splitOk = custom ? !!customCheck?.ok && !invalidShare : equal !== null;
 
-  const canSave = amount !== null && title.trim() !== '' && payerId !== '' && sharers.length > 0 && dateOk && splitOk;
+  const canSave = amount !== null && title.trim() !== '' && payerId !== '' && sharers.length > 0 && splitOk;
 
   function toggleShared(personId: string) {
     setSharedIds((ids) => (ids.includes(personId) ? ids.filter((x) => x !== personId) : [...ids, personId]));
@@ -122,7 +122,7 @@ export default function ExpenseForm() {
       payerId,
       sharedBy: sharers.map((p) => p.id),
       customShares: custom ? customShares : undefined,
-      date: date.trim(),
+      date,
     };
     try {
       if (existing) service.updateExpense(existing.id, input);
@@ -189,6 +189,9 @@ export default function ExpenseForm() {
           style={styles.input}
         />
 
+        <Text style={styles.label}>Date</Text>
+        <DateField label="Date" value={date} onChange={(v) => v && setDate(v)} shortcuts={['today', 'yesterday']} />
+
         <Text style={styles.label}>Category</Text>
         <CategoryPicker categories={categories} value={category} onPick={setCategory} onAdd={addCategory} />
 
@@ -208,17 +211,6 @@ export default function ExpenseForm() {
           invalidShare={invalidShare}
           total={amount}
         />
-
-        <Text style={styles.label}>Date</Text>
-        <TextInput
-          accessibilityLabel="Date"
-          value={date}
-          onChangeText={setDate}
-          placeholder="YYYY-MM-DD"
-          placeholderTextColor={colors.muted}
-          style={styles.input}
-        />
-        {dateOk ? <Text style={text.small}>{dayLabel(date.trim())}</Text> : <Text style={styles.error}>Date must look like YYYY-MM-DD.</Text>}
 
         {existing ? (
           confirmDelete ? (

@@ -2,13 +2,14 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { dayLabel, isRealDate, todayIso } from '../../../src/features/expenses/dates';
+import { dayLabel, todayIso } from '../../../src/features/expenses/dates';
 import { PayerPicker } from '../../../src/features/expenses/pickers';
 import { formatTaka, parseTaka } from '../../../src/money/taka';
 import type { Transfer } from '../../../src/money/types';
 import { useTourService } from '../../../src/providers/providers';
 import { colors, fontFamily, minTap, radius, space, text } from '../../../src/theme/tokens';
 import { Button } from '../../../src/ui/Button';
+import { DateField } from '../../../src/ui/DateField';
 import { Icon } from '../../../src/ui/Icon';
 import { ListRow } from '../../../src/ui/ListRow';
 
@@ -40,16 +41,15 @@ export default function MoneyIn() {
 
   const amount = parseTaka(amountText);
   const amountInvalid = amountText.trim() !== '' && amount === null;
-  const dateOk = isRealDate(date.trim());
-  const samePerson = fromId !== '' && fromId === toId;
-  const canSave = amount !== null && fromId !== '' && toId !== '' && !samePerson && dateOk;
+    const samePerson = fromId !== '' && fromId === toId;
+  const canSave = amount !== null && fromId !== '' && toId !== '' && !samePerson;
 
   function save() {
     if (amount === null || busy.current) return;
     busy.current = true;
     setSaving(true);
     try {
-      service.recordContribution(id, fromId, toId, amount, date.trim(), note.trim());
+      service.recordContribution(id, fromId, toId, amount, date, note.trim());
       router.back();
     } catch (e) {
       busy.current = false;
@@ -113,15 +113,7 @@ export default function MoneyIn() {
         {amountInvalid ? <Text accessibilityRole="alert" style={styles.error}>Enter an amount greater than zero.</Text> : null}
 
         <Text style={styles.label}>Date</Text>
-        <TextInput
-          accessibilityLabel="Date"
-          value={date}
-          onChangeText={setDate}
-          placeholder="YYYY-MM-DD"
-          placeholderTextColor={colors.muted}
-          style={styles.input}
-        />
-        {dateOk ? <Text style={text.small}>{dayLabel(date.trim())}</Text> : <Text style={styles.error}>Date must look like YYYY-MM-DD.</Text>}
+        <DateField label="Date" value={date} onChange={(v) => v && setDate(v)} shortcuts={['today', 'yesterday']} />
 
         <Text style={styles.label}>Note (optional)</Text>
         <TextInput

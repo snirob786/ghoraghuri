@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { migrate } from '../../src/db/migrations';
 import { createRepo } from '../../src/db/repo';
+import { setClock } from '../../src/features/expenses/dates';
 import { ServiceProvider } from '../../src/providers/providers';
 import { createTourService } from '../../src/services/tourService';
 import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
@@ -179,29 +180,46 @@ describe('New tour', () => {
     expect(mockRouter.replace).toHaveBeenCalledWith(`/tour/${tours[0].id}`);
   });
 
-  it('shows an inline error for a bad date and does not create', async () => {
+  it('saves the start and end dates picked from the calendar', async () => {
+    setClock(() => new Date(2026, 4, 20, 12));
     const { service, ui } = await setup();
     await render(ui(<NewTour />));
     await fireEvent.changeText(screen.getByLabelText('Tour name'), 'Trip');
     await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
-    await fireEvent.changeText(screen.getByLabelText('Start date'), '12/05/2026');
+    await fireEvent.press(screen.getByRole('button', { name: /^Start date, / }));
+    await fireEvent.press(screen.getByLabelText('Sunday 10 May 2026'));
+    await fireEvent.press(screen.getByRole('button', { name: /^End date, / }));
+    await fireEvent.press(screen.getByLabelText('Thursday 14 May 2026'));
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-    expect(screen.getByText(/YYYY-MM-DD/)).toBeTruthy();
-    expect(service.listTours()).toEqual([]);
-    expect(mockRouter.replace).not.toHaveBeenCalled();
+    const [tour] = service.listTours();
+    expect([tour.startDate, tour.endDate]).toEqual(['2026-05-10', '2026-05-14']);
+    setClock();
   });
 
-  it('rejects an end date before the start date', async () => {
+  it('cannot pick an end date before the start date', async () => {
+    setClock(() => new Date(2026, 4, 20, 12));
     const { service, ui } = await setup();
     await render(ui(<NewTour />));
     await fireEvent.changeText(screen.getByLabelText('Tour name'), 'Trip');
     await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
-    await fireEvent.changeText(screen.getByLabelText('Start date'), '2026-05-10');
-    await fireEvent.changeText(screen.getByLabelText('End date (optional)'), '2026-05-01');
+    await fireEvent.press(screen.getByRole('button', { name: /^End date, / }));
+    const early = screen.getByLabelText('Friday 15 May 2026');
+    expect(early.props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(early);
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-    expect(screen.getByText(/before the start/)).toBeTruthy();
-    expect(service.listTours()).toEqual([]);
+    expect(service.listTours()[0].endDate).toBeNull();
+    setClock();
   });
+
+  it('keeps only one date field open at a time', async () => {
+    const { ui } = await setup();
+    await render(ui(<NewTour />));
+    await fireEvent.press(screen.getByRole('button', { name: /^Start date, / }));
+    await fireEvent.press(screen.getByRole('button', { name: /^End date, / }));
+    expect(screen.getByRole('button', { name: /^Start date, / }).props.accessibilityState.expanded).toBe(false);
+    expect(screen.getByRole('button', { name: /^End date, / }).props.accessibilityState.expanded).toBe(true);
+  });
+
   it('creates one tour when Save is tapped twice quickly', async () => {
     const { service, ui } = await setup();
     await render(ui(<NewTour />));

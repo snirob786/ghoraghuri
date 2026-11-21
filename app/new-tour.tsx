@@ -1,21 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { todayIso } from '../src/features/expenses/dates';
 import { useTourService } from '../src/providers/providers';
 import { colors, fontFamily, fontSize, inset, minTap, radius, space, text } from '../src/theme/tokens';
 import { Button } from '../src/ui/Button';
-
-function isRealDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const d = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
-}
-
-function todayIso(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
+import { DateField } from '../src/ui/DateField';
 
 export default function NewTour() {
   const router = useRouter();
@@ -23,7 +13,8 @@ export default function NewTour() {
   const [name, setName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [startDate, setStartDate] = useState(todayIso);
-  const [endDate, setEndDate] = useState('');
+  const [endDate, setEndDate] = useState<string | null>(null);
+  const [openDate, setOpenDate] = useState<'start' | 'end' | null>(null);
   const [ownerHoldsPot, setOwnerHoldsPot] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
@@ -32,14 +23,9 @@ export default function NewTour() {
 
   function save() {
     if (busy.current) return;
-    const start = startDate.trim();
-    const end = endDate.trim();
-    if (!isRealDate(start)) return setError('Start date must look like YYYY-MM-DD.');
-    if (end && !isRealDate(end)) return setError('End date must look like YYYY-MM-DD, or be left empty.');
-    if (end && end < start) return setError('End date cannot be before the start date.');
     busy.current = true;
     try {
-      const tour = service.startTour(name, ownerName, start, end || undefined, ownerHoldsPot);
+      const tour = service.startTour(name, ownerName, startDate, endDate ?? undefined, ownerHoldsPot);
       router.replace(`/tour/${tour.id}`);
     } catch (e) {
       busy.current = false;
@@ -53,8 +39,30 @@ export default function NewTour() {
       <Text style={text.title}>New tour</Text>
       <Field label="Tour name" value={name} onChangeText={setName} placeholder="e.g. Bandarban Tour" />
       <Field label="Your name" value={ownerName} onChangeText={setOwnerName} placeholder="e.g. Nirob" />
-      <Field label="Start date" value={startDate} onChangeText={setStartDate} placeholder="YYYY-MM-DD" />
-      <Field label="End date (optional)" value={endDate} onChangeText={setEndDate} placeholder="YYYY-MM-DD" />
+      <View style={styles.field}>
+        <Text style={styles.label}>Start date</Text>
+        <DateField
+          label="Start date"
+          value={startDate}
+          onChange={(v) => v && setStartDate(v)}
+          max={endDate ?? undefined}
+          open={openDate === 'start'}
+          onOpenChange={(o) => setOpenDate(o ? 'start' : null)}
+        />
+      </View>
+      <View style={styles.field}>
+        <Text style={styles.label}>End date (optional)</Text>
+        <DateField
+          label="End date"
+          value={endDate}
+          onChange={setEndDate}
+          min={startDate}
+          optional
+          emptyText="No end date"
+          open={openDate === 'end'}
+          onOpenChange={(o) => setOpenDate(o ? 'end' : null)}
+        />
+      </View>
       <View style={styles.switchRow}>
         <Text style={styles.switchText}>I hold the pot</Text>
         <Switch

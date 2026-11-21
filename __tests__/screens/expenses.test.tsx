@@ -185,12 +185,17 @@ describe('Expense form', () => {
     expect(service.tourSummary(tour.id).expenses.find((e) => e.title === 'Guide fee')!.category).toBe('Souvenirs');
   });
 
-  it('rejects an impossible date', async () => {
-    await openForm();
+  it('picks the date from the calendar and cannot enter an impossible one', async () => {
+    setClock(() => new Date(2026, 0, 20, 12));
+    const { service, tour } = await openForm();
     await fillBasics('300');
-    await fireEvent.changeText(screen.getByLabelText('Date'), '2026-02-31');
-    expect(screen.getByText('Date must look like YYYY-MM-DD.')).toBeTruthy();
-    expect(saveDisabled()).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: /^Date, / }));
+    expect(screen.queryByLabelText('Saturday 31 January 2026')).toBeTruthy();
+    expect(screen.queryByLabelText('Sunday 31 February 2026')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Saturday 31 January 2026'));
+    expect(saveDisabled()).toBe(false);
+    await fireEvent.press(saveButton());
+    expect(service.tourSummary(tour.id).expenses.find((e) => e.title === 'Guide fee')!.date).toBe('2026-01-31');
   });
 
   it('shows a service error inline instead of leaving', async () => {
