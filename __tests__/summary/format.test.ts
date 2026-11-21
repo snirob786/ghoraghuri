@@ -1,4 +1,4 @@
-import { formatTourText } from '../../src/summary/format';
+import { formatTourText, ownerSentence, ownerSentenceText, perPersonFigure, visiblePots } from '../../src/summary/format';
 import { computeBalances, potStatus } from '../../src/money/balances';
 import { settlePayments } from '../../src/money/settle';
 import type { Expense, Member } from '../../src/money/types';
@@ -82,9 +82,9 @@ describe('formatTourText', () => {
     for (let i = 0; i < 200; i++) expect(f).toContain(`Expense number ${i} ৳`);
   });
 
-  it('says No expenses yet for an empty tour', () => {
+  it('says No expenses or money yet for an empty tour', () => {
     const t = short(summarise(bandarbanMembers.slice(0, 2), [], []));
-    expect(t).toContain('No expenses yet');
+    expect(t).toContain('No expenses or money yet');
     expect(t).not.toMatch(/NaN|undefined|Infinity/);
   });
 
@@ -144,5 +144,98 @@ describe('formatTourText', () => {
     const f = full(s);
     expect(f).not.toContain('…and');
     for (const p of s.payments) expect(f).toContain(`${ms.find((m) => m.id === p.fromId)!.name} → ${ms.find((m) => m.id === p.toId)!.name}`);
+  });
+});
+
+const member = (id: string, name: string, extra: Partial<Member> = {}): Member => ({
+  id, tourId: 'x', name, isPotHolder: false, isOwner: false, removed: false, updatedAt: '', ...extra,
+});
+const expense = (id: string, payerId: string, amount: number, shares: Record<string, number>): Expense => ({
+  id, tourId: 'x', title: id, category: 'Food', amount, payerId, shares, date: '2026-01-02', updatedAt: '',
+});
+
+describe('contributions before any expense', () => {
+  const members = [member('n', 'Nirob', { isOwner: true }), member('s', 'Sagar Da', { isPotHolder: true }), member('a', 'Ayon')];
+  const transfers = [{ ...bandarbanTransfers[0], fromId: 'a', toId: 's', amount: 50000 }];
+  const s = () => summarise(members, [], transfers);
+
+  it('shows balances, payments and the pot instead of an empty tour', () => {
+    const t = short(s());
+    expect(t).not.toContain('No expenses');
+    for (const l of ['Ayon: gets ৳500', 'Sagar Da: owes ৳500', 'Sagar Da → Ayon ৳500', 'Pot (Sagar Da): ৳500 left']) {
+      expect(t.split('\n')).toContain(l);
+    }
+    expect(t).toContain('Total ৳0 (3 people)');
+    expect(t).not.toMatch(/NaN|undefined|Infinity|each/);
+  });
+});
+
+describe('perPersonFigure', () => {
+  it('gives ৳4,616 each for Bandarban', () => {
+    expect(perPersonFigure(bandarban())).toEqual({ activeCount: 5, each: 461600 });
+  });
+
+  it('gives no each figure once a 6th person joins who shares nothing', () => {
+    const six = [...bandarbanMembers, member('m-new', 'Snigdha')];
+    const sum = summarise(six, bandarbanExpenses);
+    expect(perPersonFigure(sum)).toEqual({ activeCount: 6, each: null });
+    const t = short(sum);
+    expect(t).toContain('Total ৳23,080 (6 people)');
+    expect(t).not.toContain('each');
+  });
+
+  it('gives no each figure without expenses', () => {
+    expect(perPersonFigure(summarise(bandarbanMembers, [], []))).toEqual({ activeCount: 5, each: null });
+  });
+});
+
+describe('ownerSentence', () => {
+  const three = [member('n', 'Nirob', { isOwner: true }), member('a', 'Ayon'), member('b', 'Bithi')];
+  const twoReceivers = () =>
+    summarise(three, [expense('e1', 'a', 50000, { n: 25000, a: 25000 }), expense('e2', 'b', 30000, { n: 15000, b: 15000 })], []);
+
+  it('names nobody when the owner pays two people', () => {
+    const sum = twoReceivers();
+    expect(sum.payments).toHaveLength(2);
+    expect(ownerSentence(sum, 'n')).toEqual({ kind: 'owe', amount: 40000 });
+    expect(ownerSentenceText(ownerSentence(sum, 'n'))).toBe('You owe ৳400');
+  });
+
+  it('names the receiver when one payment covers the whole balance', () => {
+    const o = ownerSentence(bandarban(), ids.nirob);
+    expect(o).toEqual({ kind: 'owe', amount: 105600, to: 'Sagar Da' });
+    expect(ownerSentenceText(o)).toBe('You owe Sagar Da ৳1,056');
+  });
+
+  it('says owed, even and settled', () => {
+    const owed = summarise(three, [expense('e1', 'n', 20000, { n: 10000, a: 10000 })], []);
+    expect(ownerSentenceText(ownerSentence(owed, 'n'))).toBe('You are owed ৳100');
+    const even = summarise(three, [expense('e1', 'n', 20000, { n: 20000 })], []);
+    expect(ownerSentenceText(ownerSentence(even, 'n'))).toBe('You are even');
+    expect(ownerSentenceText(ownerSentence({ ...even, settled: true }, 'n'))).toBe('All settled');
+  });
+
+  it('is even when there is no owner', () => {
+    expect(ownerSentence(bandarban(), undefined)).toEqual({ kind: 'even', amount: 0 });
+  });
+});
+
+describe('pot lines', () => {
+  it('are hidden once the tour is settled', () => {
+    const sum = { ...bandarban(), settled: true };
+    expect(visiblePots(sum)).toEqual([]);
+    expect(short(sum)).not.toContain('Pot (');
+    expect(full(sum)).not.toContain('Pot (');
+  });
+
+  it('show before settling', () => {
+    expect(visiblePots(bandarban()).map((p) => [p.member.name, p.pot])).toEqual([['Sagar Da', -912000]]);
+  });
+
+  it('are never shown for a removed pot holder', () => {
+    const members = bandarbanMembers.map((m) => (m.id === ids.sagar ? { ...m, removed: true } : m));
+    const sum = summarise(members, bandarbanExpenses);
+    expect(visiblePots(sum)).toEqual([]);
+    expect(short(sum)).not.toContain('Pot (');
   });
 });

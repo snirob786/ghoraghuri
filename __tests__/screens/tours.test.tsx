@@ -102,6 +102,37 @@ describe('Tours list', () => {
   });
 });
 
+describe('Tours list: owner sentence and pot warnings', () => {
+  it('does not warn that the pot is short once the tour is settled', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    for (const p of service.tourSummary(tour.id).payments) service.recordPayment(tour.id, p.fromId, p.toId, p.amount, '2026-02-02');
+    await render(ui(<Tours />));
+    expect(screen.getByText('Bandarban')).toBeTruthy();
+    expect(screen.queryByText('Pot is short')).toBeNull();
+  });
+
+  it('still warns before settling', async () => {
+    const { service, ui } = await setup();
+    seedBandarban(service);
+    await render(ui(<Tours />));
+    expect(screen.getByText('Pot is short')).toBeTruthy();
+  });
+
+  it('names nobody when the owner owes two people', async () => {
+    const { service, ui } = await setup();
+    const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
+    const o = service.tourSummary(tour.id).members[0].id;
+    const a = service.addMember(tour.id, 'Ayon', false).id;
+    const b = service.addMember(tour.id, 'Bithi', false).id;
+    service.addExpense({ tourId: tour.id, title: 'Boat', category: 'Transport', amount: 50000, payerId: a, sharedBy: [o, a], date: '2026-03-02' });
+    service.addExpense({ tourId: tour.id, title: 'Tea', category: 'Food', amount: 30000, payerId: b, sharedBy: [o, b], date: '2026-03-02' });
+    await render(ui(<Tours />));
+    expect(screen.getByText('3 people · 1 Mar 2026')).toBeTruthy();
+    expect(screen.queryByText(/You owe Ayon|You owe Bithi/)).toBeNull();
+  });
+});
+
 describe('Tours list extras', () => {
   it('shows nothing, not the empty state, until the first load has run', async () => {
     const { ui } = await setup();

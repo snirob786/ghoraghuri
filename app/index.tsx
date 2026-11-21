@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { formatTaka } from '../src/money/taka';
 import type { Paisa, Tour } from '../src/money/types';
 import { useTourService } from '../src/providers/providers';
+import { ownerSentence, visiblePots } from '../src/summary/format';
 import { colors, fontFamily, fontSize, inset, radius, space, text } from '../src/theme/tokens';
 import { Button } from '../src/ui/Button';
 import { EmptyState } from '../src/ui/EmptyState';
@@ -33,16 +34,15 @@ export default function Tours() {
           const s = service.tourSummary(tour.id);
           const owner = s.members.find((m) => m.isOwner);
           const balance = owner ? (s.balances[owner.id] ?? 0) : 0;
-          const payment = owner ? s.payments.find((p) => p.fromId === owner.id) : undefined;
-          const receiver = payment && s.members.find((m) => m.id === payment.toId);
+          const position = ownerSentence(s, owner?.id);
           const people = s.members.filter((m) => !m.removed).length;
           const warnings: string[] = [];
           if (s.needsPayer.length > 0) warnings.push('Needs a payer');
-          if (Object.values(s.pots).some((p) => p < 0)) warnings.push('Pot is short');
+          if (visiblePots(s).some(({ pot }) => pot < 0)) warnings.push('Pot is short');
           if (!s.addsUp) warnings.push('Balances do not add up');
           const subtitle =
-            receiver && balance < 0
-              ? `You owe ${receiver.name} · ${formatDate(tour.startDate)}`
+            position.kind === 'owe' && position.to
+              ? `You owe ${position.to} · ${formatDate(tour.startDate)}`
               : `${people} ${people === 1 ? 'person' : 'people'} · ${formatDate(tour.startDate)}`;
           return { tour, balance, subtitle, warnings };
         }),

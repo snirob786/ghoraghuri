@@ -140,10 +140,71 @@ describe('Overview', () => {
     const tour = service.startTour('Empty trip', 'Nirob', '2026-03-01');
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    expect(screen.getByText('No expenses yet')).toBeTruthy();
+    expect(screen.getByText('No expenses or money yet')).toBeTruthy();
     expect(screen.queryByText(/NaN|Infinity/)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Add first expense' }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/expenses`);
+    await fireEvent.press(screen.getByRole('button', { name: 'Record money in' }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/money-in`);
+  });
+
+  it('shows balances and the pot when money came in before any expense', async () => {
+    const { service, ui } = await setup();
+    const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
+    const sagar = service.addMember(tour.id, 'Sagar Da', true);
+    const ayon = service.addMember(tour.id, 'Ayon', false);
+    service.recordContribution(tour.id, ayon.id, sagar.id, 50000, '2026-03-02');
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    expect(screen.queryByText(/No expenses/)).toBeNull();
+    expect(screen.getByText('Total ৳0')).toBeTruthy();
+    expect(screen.getByText(/\+৳500/)).toBeTruthy();
+    expect(screen.getByText(/−৳500/)).toBeTruthy();
+    expect(screen.getByText('Sagar Da: Pot: ৳500 left')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Record money in' })).toBeTruthy();
+  });
+
+  it('keeps showing balances when every expense is deleted but money in remains', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    for (const e of service.tourSummary(tour.id).expenses) service.deleteExpense(e.id);
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    expect(screen.queryByText(/No expenses/)).toBeNull();
+    expect(screen.getByText('You are owed ৳3,560')).toBeTruthy();
+    expect(screen.getByText('Sagar Da: Pot: ৳13,960 left')).toBeTruthy();
+  });
+
+  it('shows no each figure once a 6th person joins', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    service.addMember(tour.id, 'Snigdha', false);
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    expect(screen.getByText('Total ৳23,080')).toBeTruthy();
+    expect(screen.queryByText(/each/)).toBeNull();
+  });
+
+  it('shows no pot line once the tour is settled', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    for (const p of service.tourSummary(tour.id).payments) service.recordPayment(tour.id, p.fromId, p.toId, p.amount, '2026-02-02');
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    expect(screen.getByText('All settled')).toBeTruthy();
+    expect(screen.queryByText(/Pot/)).toBeNull();
+  });
+
+  it('shows no pot line for a removed pot holder', async () => {
+    const { service, ui } = await setup();
+    const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
+    const owner = service.tourSummary(tour.id).members[0];
+    const pot = service.addMember(tour.id, 'Sagar Da', true);
+    service.addExpense({ tourId: tour.id, title: 'Tea', category: 'Food', amount: 1000, payerId: owner.id, sharedBy: [owner.id], date: '2026-03-02' });
+    service.removeMember(tour.id, pot.id);
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    expect(screen.queryByText(/Pot/)).toBeNull();
   });
 });
 
@@ -226,6 +287,19 @@ describe('Overview sentence', () => {
       s.recordPayment(t, a, o, 1000, '2026-03-03');
     });
     expect(screen.getByText('All settled')).toBeTruthy();
+  });
+
+  it('names nobody when the owner owes two people', async () => {
+    const { service, ui } = await setup();
+    const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
+    const o = service.tourSummary(tour.id).members[0].id;
+    const a = service.addMember(tour.id, 'Ayon', false).id;
+    const b = service.addMember(tour.id, 'Bithi', false).id;
+    service.addExpense({ tourId: tour.id, title: 'Boat', category: 'Transport', amount: 50000, payerId: a, sharedBy: [o, a], date: '2026-03-02' });
+    service.addExpense({ tourId: tour.id, title: 'Tea', category: 'Food', amount: 30000, payerId: b, sharedBy: [o, b], date: '2026-03-02' });
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    expect(screen.getByText('You owe ৳400')).toBeTruthy();
   });
 
   it('falls back to You owe without a receiver when no payment names one', async () => {

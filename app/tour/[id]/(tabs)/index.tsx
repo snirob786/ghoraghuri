@@ -6,7 +6,15 @@ import { categoryTotals } from '../../../../src/money/categories';
 import { formatTaka } from '../../../../src/money/taka';
 import { useTourService } from '../../../../src/providers/providers';
 import type { TourSummary } from '../../../../src/services/tourService';
-import { formatTourText, type TextMode } from '../../../../src/summary/format';
+import {
+  formatTourText,
+  isEmptyTour,
+  ownerSentence,
+  ownerSentenceText,
+  perPersonFigure,
+  visiblePots,
+  type TextMode,
+} from '../../../../src/summary/format';
 import { colors, fontFamily, minTap, radius, space, text } from '../../../../src/theme/tokens';
 import { Button } from '../../../../src/ui/Button';
 import { CategoryBar } from '../../../../src/ui/CategoryBar';
@@ -38,7 +46,7 @@ export default function Overview() {
 
   if (!summary) return <View style={styles.screen} />;
 
-  const { members, expenses, balances, addsUp, pots, needsPayer, payments, settled, reopened } = summary;
+  const { members, expenses, balances, addsUp, needsPayer, reopened } = summary;
 
   // Headers are hidden and iPhones have no back button, so the tour always offers a way out.
   const titleBlock = (
@@ -67,35 +75,29 @@ export default function Overview() {
     </View>
   );
 
-  if (expenses.length === 0) {
+  const openMoneyIn = () => router.push(`/tour/${id}/money-in`);
+
+  // Empty only when nothing has happened: money handed to the pot holder already makes balances.
+  if (isEmptyTour(summary)) {
     return (
       <View style={styles.screen}>
         <View style={styles.emptyTitle}>{titleBlock}</View>
-        <EmptyState title="No expenses yet" body="Add the first expense to see who owes whom.">
+        <EmptyState title="No expenses or money yet" body="Add the first expense or record money in to see who owes whom.">
           <Button title="Add first expense" onPress={() => router.push(`/tour/${id}/expenses`)} />
+          <Button title="Record money in" variant="outline" onPress={openMoneyIn} />
         </EmptyState>
         <View style={styles.emptyLink}>{activityRow}</View>
       </View>
     );
   }
 
-  const owner = members.find((m) => m.isOwner);
-  const ownerBalance = owner ? (balances[owner.id] ?? 0) : 0;
-  const payment = owner ? payments.find((p) => p.fromId === owner.id) : undefined;
-  const receiver = payment && members.find((m) => m.id === payment.toId);
-  let sentence: string;
-  if (ownerBalance < 0) sentence = `You owe ${receiver ? `${receiver.name} ` : ''}${formatTaka(-ownerBalance)}`;
-  else if (ownerBalance > 0) sentence = `You are owed ${formatTaka(ownerBalance)}`;
-  else sentence = settled ? 'All settled' : 'You are even';
-
+  const sentence = ownerSentenceText(ownerSentence(summary, members.find((m) => m.isOwner)?.id));
   const total = expenses.reduce((sum, e) => sum + e.amount, 0);
-  const people = members.filter((m) => !m.removed).length;
-  const each = people > 0 ? Math.round(total / people) : 0;
+  const { each } = perPersonFigure(summary);
   const imbalance = Math.abs(Object.values(balances).reduce((sum, b) => sum + b, 0));
   const rows = members
     .filter((m) => !m.removed || (balances[m.id] ?? 0) !== 0)
     .sort((a, b) => Math.abs(balances[b.id] ?? 0) - Math.abs(balances[a.id] ?? 0));
-  const potHolders = members.filter((m) => m.isPotHolder);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -103,9 +105,9 @@ export default function Overview() {
       <Text style={text.say}>{sentence}</Text>
       <View style={styles.actions}>
         <Button title="Settle up" style={styles.action} onPress={() => router.push(`/tour/${id}/settle`)} />
-        <Button title="Record money in" variant="outline" style={styles.action} onPress={() => router.push(`/tour/${id}/money-in`)} />
+        <Button title="Record money in" variant="outline" style={styles.action} onPress={openMoneyIn} />
       </View>
-      <Text style={text.body}>{`Total ${formatTaka(total)} · ${formatTaka(each)} each`}</Text>
+      <Text style={text.body}>{each !== null ? `Total ${formatTaka(total)} · ${formatTaka(each)} each` : `Total ${formatTaka(total)}`}</Text>
       <CategoryBar data={categoryTotals(expenses)} />
 
       {!addsUp && <Text accessibilityRole="alert" style={styles.banner}>{`Balances do not add up by ${formatTaka(imbalance)}`}</Text>}
@@ -128,14 +130,11 @@ export default function Overview() {
         ))}
       </View>
 
-      {potHolders.map((m) => {
-        const pot = pots[m.id] ?? 0;
-        return (
-          <Text key={m.id} style={[text.small, pot < 0 && styles.short]}>
-            {`${m.name}: ${pot < 0 ? `Pot is short ${formatTaka(-pot)}` : `Pot: ${formatTaka(pot)} left`}`}
-          </Text>
-        );
-      })}
+      {visiblePots(summary).map(({ member: m, pot }) => (
+        <Text key={m.id} style={[text.small, pot < 0 && styles.short]}>
+          {`${m.name}: ${pot < 0 ? `Pot is short ${formatTaka(-pot)}` : `Pot: ${formatTaka(pot)} left`}`}
+        </Text>
+      ))}
 
       <ShareBar getText={getText} />
       {activityRow}

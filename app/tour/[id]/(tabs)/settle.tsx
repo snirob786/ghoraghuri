@@ -7,6 +7,7 @@ import { formatTaka } from '../../../../src/money/taka';
 import { openBkash } from '../../../../src/platform/bkash';
 import { useTourService } from '../../../../src/providers/providers';
 import type { TourSummary } from '../../../../src/services/tourService';
+import { isEmptyTour } from '../../../../src/summary/format';
 import { colors, fontFamily, minTap, radius, space, text } from '../../../../src/theme/tokens';
 import { Button } from '../../../../src/ui/Button';
 import { EmptyState } from '../../../../src/ui/EmptyState';
@@ -32,13 +33,13 @@ export default function Settle() {
 
   if (!summary) return <View style={styles.screen} />;
 
-  const { members, expenses, transfers, balances, addsUp, payments, reopened } = summary;
+  const { members, transfers, balances, addsUp, payments, reopened } = summary;
   const name = (memberId: string) => members.find((m) => m.id === memberId)?.name ?? 'Someone';
 
-  if (expenses.length === 0) {
+  if (isEmptyTour(summary)) {
     return (
       <View style={styles.screen}>
-        <EmptyState title="Nothing to settle yet" body="Add some expenses first, then come back to even everyone out." />
+        <EmptyState title="Nothing to settle yet" body="Add an expense or record money in first, then come back to even everyone out." />
       </View>
     );
   }

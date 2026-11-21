@@ -175,6 +175,21 @@ describe('Settle up screen', () => {
     expect(screen.queryByText("Everyone's balances add up to ৳0")).toBeNull();
   });
 
+  it('settles money that came in before any expense', async () => {
+    const { service, ui } = await setup();
+    const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
+    const sagar = service.addMember(tour.id, 'Sagar Da', true);
+    const ayon = service.addMember(tour.id, 'Ayon', false);
+    service.recordContribution(tour.id, ayon.id, sagar.id, 50000, '2026-03-02');
+    mockParams = { id: tour.id };
+    await render(ui(<Settle />));
+    expect(screen.queryByText('Nothing to settle yet')).toBeNull();
+    expect(screen.getByText('A few payments left to even everyone out')).toBeTruthy();
+    expect(screen.getByText('Sagar Da pays Ayon')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, Sagar Da to Ayon' }));
+    expect(screen.getByText('Everyone is settled')).toBeTruthy();
+  });
+
   it('shows a friendly empty state for a tour with no expenses', async () => {
     const { service, ui } = await setup();
     mockParams = { id: service.startTour('Trip', 'Nirob', '2026-03-01').id };

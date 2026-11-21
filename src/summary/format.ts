@@ -1,5 +1,6 @@
 import { categoryTotals } from '../money/categories';
 import { formatTaka } from '../money/taka';
+import type { Member, Paisa } from '../money/types';
 import type { TourSummary } from '../services/tourService';
 
 export type TextMode = 'short' | 'full';
@@ -10,17 +11,15 @@ const HARD_LIMIT = 1990;
 /** Collapse newlines, tabs and runs of spaces so one pasted line is never split. */
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 
-/** Plain text (no Markdown or HTML) that pastes cleanly into chat apps. */
-export function formatTourText(summary: TourSummary, tourName: string, dateLabel: string, mode: TextMode): string {
-  const { members, expenses, balances, addsUp, pots, payments, settled } = summary;
-  const nameOf = (id: string | null) => clean(members.find((m) => m.id === id)?.name ?? 'Unknown');
-  const head: string[] = [`${clean(tourName)} · ${dateLabel}`];
+/** A tour with neither expenses nor money in or out has nothing to show yet. */
+export const isEmptyTour = (s: Pick<TourSummary, 'expenses' | 'transfers'>) => s.expenses.length === 0 && s.transfers.length === 0;
 
-  if (expenses.length === 0) {
-    head.push('No expenses yet');
-    return head.join('\n\n');
-  }
-
+/**
+ * The "each" figure, shown only when it is exactly true for everyone: every expense is shared by every
+ * active member, shares differ by at most 1 paisa, and the total divides exactly.
+ */
+export function perPersonFigure(summary: Pick<TourSummary, 'members' | 'expenses'>): { activeCount: number; each: Paisa | null } {
+  const { members, expenses } = summary;
   const active = members.filter((m) => !m.removed);
   const total = expenses.reduce((sum, e) => sum + e.amount, 0);
   const evenlyShared = (e: TourSummary['expenses'][number]) => {
@@ -28,11 +27,67 @@ export function formatTourText(summary: TourSummary, tourName: string, dateLabel
     const vals = active.map((m) => e.shares[m.id]);
     return Math.max(...vals) - Math.min(...vals) <= 1;
   };
-  const showEach = active.length > 0 && total % active.length === 0 && expenses.every(evenlyShared);
-  const peoplePart = active.length > 0 ? ` (${active.length} people)` : '';
+  const show = active.length > 0 && expenses.length > 0 && total % active.length === 0 && expenses.every(evenlyShared);
+  return { activeCount: active.length, each: show ? total / active.length : null };
+}
+
+export type OwnerSentence = { kind: 'owe' | 'owed' | 'settled' | 'even'; amount: Paisa; to?: string };
+
+/**
+ * The owner's position. A receiver is named only when exactly one payment leaves the owner and it
+ * covers the owner's whole balance; otherwise naming one person would misstate who gets the money.
+ */
+export function ownerSentence(
+  summary: Pick<TourSummary, 'members' | 'balances' | 'payments' | 'settled'>,
+  ownerId: string | undefined,
+): OwnerSentence {
+  const balance = ownerId ? (summary.balances[ownerId] ?? 0) : 0;
+  if (balance > 0) return { kind: 'owed', amount: balance };
+  if (balance === 0) return { kind: summary.settled ? 'settled' : 'even', amount: 0 };
+  const out = summary.payments.filter((p) => p.fromId === ownerId);
+  const receiver = out.length === 1 && out[0].amount === -balance ? summary.members.find((m) => m.id === out[0].toId) : undefined;
+  return receiver ? { kind: 'owe', amount: -balance, to: receiver.name } : { kind: 'owe', amount: -balance };
+}
+
+export function ownerSentenceText(o: OwnerSentence): string {
+  switch (o.kind) {
+    case 'owe':
+      return `You owe ${o.to ? `${o.to} ` : ''}${formatTaka(o.amount)}`;
+    case 'owed':
+      return `You are owed ${formatTaka(o.amount)}`;
+    case 'settled':
+      return 'All settled';
+    default:
+      return 'You are even';
+  }
+}
+
+/**
+ * Pot lines worth showing. Once settled a holder's pot is only minus their own share, which is not a
+ * real shortfall, so none are shown; a removed holder's pot is never shown.
+ */
+export function visiblePots(summary: Pick<TourSummary, 'members' | 'pots' | 'settled'>): { member: Member; pot: Paisa }[] {
+  if (summary.settled) return [];
+  return summary.members.filter((m) => m.isPotHolder && !m.removed).map((member) => ({ member, pot: summary.pots[member.id] ?? 0 }));
+}
+
+/** Plain text (no Markdown or HTML) that pastes cleanly into chat apps. */
+export function formatTourText(summary: TourSummary, tourName: string, dateLabel: string, mode: TextMode): string {
+  const { members, expenses, balances, addsUp, payments, settled } = summary;
+  const nameOf = (id: string | null) => clean(members.find((m) => m.id === id)?.name ?? 'Unknown');
+  const head: string[] = [`${clean(tourName)} · ${dateLabel}`];
+
+  if (isEmptyTour(summary)) {
+    head.push('No expenses or money yet');
+    return head.join('\n\n');
+  }
+
+  const total = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const { activeCount, each } = perPersonFigure(summary);
+  const peoplePart = activeCount > 0 ? ` (${activeCount} people)` : '';
   head.push(
-    showEach
-      ? `Total ${formatTaka(total)} · ${formatTaka(total / active.length)} each${peoplePart}`
+    each !== null
+      ? `Total ${formatTaka(total)} · ${formatTaka(each)} each${peoplePart}`
       : `Total ${formatTaka(total)}${peoplePart}`,
   );
 
@@ -55,13 +110,10 @@ export function formatTourText(summary: TourSummary, tourName: string, dateLabel
   });
   const paymentLines = payments.map((p) => `${nameOf(p.fromId)} → ${nameOf(p.toId)} ${formatTaka(p.amount)}`);
 
-  const potLines = members
-    .filter((m) => m.isPotHolder)
-    .map((m) => {
-      const pot = pots[m.id] ?? 0;
-      const n = clean(m.name);
-      return pot < 0 ? `Pot (${n}): short ${formatTaka(-pot)}` : `Pot (${n}): ${formatTaka(pot)} left`;
-    });
+  const potLines = visiblePots(summary).map(({ member, pot }) => {
+    const n = clean(member.name);
+    return pot < 0 ? `Pot (${n}): short ${formatTaka(-pot)}` : `Pot (${n}): ${formatTaka(pot)} left`;
+  });
 
   const more = (n: number) => `…and ${n} more (copy full details to see all)`;
   const build = (nBal: number, nPay: number): string => {
