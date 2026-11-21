@@ -142,6 +142,16 @@ describe('tourService', () => {
     expect(s.balances[zed.id]).toBe(0);
   });
 
+  it('addMember: a removed name can be added again, an active duplicate is still refused', async () => {
+    const { svc, tour } = await seedBandarban();
+    const zed = svc.addMember(tour.id, 'Zed', false);
+    expect(() => svc.addMember(tour.id, 'zED', false)).toThrow(/already on this tour/);
+    svc.removeMember(tour.id, zed.id);
+    const again = svc.addMember(tour.id, 'Zed', false);
+    expect(again.id).not.toBe(zed.id);
+    expect(svc.tourSummary(tour.id).members.filter((m) => m.name === 'Zed' && !m.removed)).toHaveLength(1);
+  });
+
   it('startTour logs exactly the tour and owner creation', async () => {
     const { svc, repo } = await setup();
     const tour = svc.startTour('Trip', 'Nirob', '2026-01-01');

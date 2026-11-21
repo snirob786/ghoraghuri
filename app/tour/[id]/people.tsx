@@ -1,6 +1,7 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { formatTaka } from '../../../src/money/taka';
 import { useTourService } from '../../../src/providers/providers';
 import { MAX_MEMBERS, MemberHasBalanceError, type TourSummary } from '../../../src/services/tourService';
 import { colors, fontFamily, minTap, radius, space, text } from '../../../src/theme/tokens';
@@ -19,10 +20,13 @@ export default function People() {
   const [isPotHolder, setIsPotHolder] = useState(false);
   const [addError, setAddError] = useState('');
   const [removeError, setRemoveError] = useState<{ memberId: string; message: string } | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       setSummary(service.tourSummary(id));
+      setRemoveError(null);
+      setConfirmId(null);
     }, [service, id]),
   );
 
@@ -38,6 +42,8 @@ export default function People() {
       setName('');
       setIsPotHolder(false);
       setAddError('');
+      setRemoveError(null);
+      setConfirmId(null);
       setSummary(service.tourSummary(id));
     } catch (e) {
       setAddError(errorMessage(e));
@@ -45,18 +51,23 @@ export default function People() {
   }
 
   function remove(member: Member) {
+    setConfirmId(null);
     try {
       service.removeMember(id, member.id);
       setRemoveError(null);
       setSummary(service.tourSummary(id));
     } catch (e) {
-      const message = e instanceof MemberHasBalanceError ? `Settle up first: ${e.message}` : errorMessage(e);
+      const message =
+        e instanceof MemberHasBalanceError
+          ? `Settle up first: ${e.memberName} ${e.balance > 0 ? 'is still owed' : 'still owes'} ${formatTaka(Math.abs(e.balance))}.`
+          : errorMessage(e);
       setRemoveError({ memberId: member.id, message });
     }
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>People</Text>
 
       <View style={styles.form}>
@@ -103,16 +114,37 @@ export default function People() {
                 ) : null}
               </View>
               <Money value={summary.balances[m.id] ?? 0} signed />
-              {!m.isOwner ? (
+              {!m.isOwner && confirmId !== m.id ? (
                 <Button
                   title="Remove"
                   variant="outline"
                   accessibilityLabel={`Remove ${m.name}`}
-                  onPress={() => remove(m)}
+                  onPress={() => {
+                    setRemoveError(null);
+                    setConfirmId(m.id);
+                  }}
                   style={styles.removeButton}
                 />
               ) : null}
             </View>
+            {confirmId === m.id ? (
+              <View style={styles.confirm}>
+                <Text style={[text.body, styles.confirmText]}>{`Remove ${m.name}?`}</Text>
+                <Button
+                  title="Cancel"
+                  variant="outline"
+                  accessibilityLabel={`Cancel remove ${m.name}`}
+                  onPress={() => setConfirmId(null)}
+                  style={styles.removeButton}
+                />
+                <Button
+                  title="Yes, remove"
+                  accessibilityLabel={`Confirm remove ${m.name}`}
+                  onPress={() => remove(m)}
+                  style={styles.removeButton}
+                />
+              </View>
+            ) : null}
             {removeError?.memberId === m.id ? (
               <Text accessibilityRole="alert" style={styles.rowError}>{removeError.message}</Text>
             ) : null}
@@ -134,6 +166,7 @@ export default function People() {
         </View>
       ) : null}
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -164,7 +197,7 @@ const styles = StyleSheet.create({
   tags: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
   tag: {
     fontFamily: fontFamily.bold,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.forest,
     backgroundColor: colors.warnTint,
     borderRadius: radius.chip,
@@ -173,9 +206,11 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.teal, alignItems: 'center', justifyContent: 'center' },
-  avatarRemoved: { backgroundColor: colors.grey },
+  avatarRemoved: { backgroundColor: colors.muted },
   avatarLetter: { fontFamily: fontFamily.extrabold, fontSize: 15, color: colors.surface },
   removeButton: { minHeight: 44, paddingHorizontal: space.md },
   rowError: { fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes, paddingHorizontal: space.lg, paddingBottom: 10 },
+  confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: 10 },
+  confirmText: { flex: 1 },
   removedName: { color: colors.muted },
 });

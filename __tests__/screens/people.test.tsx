@@ -99,7 +99,9 @@ describe('People', () => {
   it('keeps a member with a balance and says to settle up first', async () => {
     await open();
     await fireEvent.press(screen.getByRole('button', { name: 'Remove Ayon' }));
-    expect(screen.getByText('Settle up first: Ayon still owes ৳1,116. Settle up before removing them.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Confirm remove Ayon' }));
+    expect(screen.getByText('Settle up first: Ayon still owes ৳1,116.')).toBeTruthy();
+    expect(screen.queryByText('Remove Ayon?')).toBeNull();
     expect(screen.getByText('Ayon')).toBeTruthy();
     expect(screen.queryByText('Removed')).toBeNull();
   });
@@ -108,9 +110,31 @@ describe('People', () => {
     await open();
     await addPerson('Snigdha');
     await fireEvent.press(screen.getByRole('button', { name: 'Remove Snigdha' }));
+    expect(screen.getByText('Remove Snigdha?')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Confirm remove Snigdha' }));
     expect(screen.getByText('Removed')).toBeTruthy();
     expect(screen.getByText('Snigdha')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Remove Snigdha' })).toBeNull();
+  });
+
+  it('removes nothing when the confirmation is cancelled', async () => {
+    await open();
+    await addPerson('Snigdha');
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove Snigdha' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel remove Snigdha' }));
+    expect(screen.queryByText('Remove Snigdha?')).toBeNull();
+    expect(screen.queryByText('Removed')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove Snigdha' })).toBeTruthy();
+  });
+
+  it('lets a removed person be added again', async () => {
+    await open();
+    await addPerson('Snigdha');
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove Snigdha' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Confirm remove Snigdha' }));
+    await addPerson('Snigdha');
+    expect(screen.queryByText(/already on this tour/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove Snigdha' })).toBeTruthy();
   });
 
   it('gives the owner no Remove action', async () => {

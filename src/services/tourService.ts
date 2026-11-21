@@ -141,7 +141,7 @@ export function createTourService(repo: Repo) {
       const trimmed = name.trim();
       if (!trimmed) throw new ValidationError('Member name is required.');
       const existing = repo.listMembers(tourId);
-      if (existing.some((m) => m.name.toLowerCase() === trimmed.toLowerCase())) {
+      if (existing.some((m) => !m.removed && m.name.toLowerCase() === trimmed.toLowerCase())) {
         throw new ValidationError(`${trimmed} is already on this tour.`);
       }
       if (existing.filter((m) => !m.removed).length >= MAX_MEMBERS) {
