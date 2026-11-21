@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { formatTaka } from '../src/money/taka';
 import type { Paisa, Tour } from '../src/money/types';
 import { useTourService } from '../src/providers/providers';
-import { colors, fontFamily, radius, space, text } from '../src/theme/tokens';
+import { colors, fontFamily, fontSize, inset, radius, space, text } from '../src/theme/tokens';
 import { Button } from '../src/ui/Button';
 import { EmptyState } from '../src/ui/EmptyState';
 import { formatDate } from '../src/ui/formatDate';
@@ -23,6 +23,7 @@ export default function Tours() {
   const router = useRouter();
   const service = useTourService();
   const [rows, setRows] = useState<TourRow[]>([]);
+  const [loaded, setLoaded] = useState(false);
 
   // Reload whenever the screen regains focus (e.g. back from a tour).
   useFocusEffect(
@@ -41,11 +42,12 @@ export default function Tours() {
           if (!s.addsUp) warnings.push('Balances do not add up');
           const subtitle =
             receiver && balance < 0
-              ? `You owe ${receiver.name}`
+              ? `You owe ${receiver.name} · ${formatDate(tour.startDate)}`
               : `${people} ${people === 1 ? 'person' : 'people'} · ${formatDate(tour.startDate)}`;
           return { tour, balance, subtitle, warnings };
         }),
       );
+      setLoaded(true);
     }, [service]),
   );
 
@@ -74,7 +76,7 @@ export default function Tours() {
         <Logo size={30} decorative />
         <Text style={text.title}>Ghoraghuri</Text>
       </View>
-      {rows.length === 0 ? (
+      {!loaded ? null : rows.length === 0 ? (
         <ScrollView contentContainerStyle={styles.list}>
           <EmptyState title="No tours yet" body="Start a tour to split costs with your friends.">
             <Button title="New tour" onPress={() => router.push('/new-tour')} />
@@ -118,12 +120,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
     paddingHorizontal: space.lg,
-    paddingTop: 48,
+    paddingTop: inset.headerTop,
     paddingBottom: space.md,
   },
-  list: { paddingHorizontal: space.lg, paddingBottom: 96, gap: space.md },
+  list: { paddingHorizontal: space.lg, paddingBottom: inset.listBottom, gap: space.md },
   say: text.say,
   card: { borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.surface },
-  warning: { fontFamily: fontFamily.semibold, fontSize: 12, color: colors.owes, paddingHorizontal: 18, paddingBottom: 8 },
+  warning: { fontFamily: fontFamily.semibold, fontSize: fontSize.small, color: colors.owes, paddingHorizontal: space.lg, paddingBottom: space.sm },
   fab: { position: 'absolute', right: space.lg, bottom: space.xl },
 });

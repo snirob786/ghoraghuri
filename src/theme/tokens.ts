@@ -18,6 +18,9 @@ export const colors = {
 
 export const radius = { button: 14, chip: 20, card: 18 } as const;
 export const space = { xs: 4, sm: 8, md: 14, lg: 18, xl: 24 } as const;
+export const fontSize = { small: 12, label: 13, body: 15 } as const;
+/** Top/bottom screen insets: below the status bar, and clear of the floating button. */
+export const inset = { headerTop: 48, formTop: 56, listBottom: 96 } as const;
 export const minTap = 48;
 export const ICON_STROKE = 1.9;
 

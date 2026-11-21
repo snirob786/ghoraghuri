@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTourService } from '../src/providers/providers';
-import { colors, fontFamily, minTap, radius, space, text } from '../src/theme/tokens';
+import { colors, fontFamily, fontSize, inset, minTap, radius, space, text } from '../src/theme/tokens';
 import { Button } from '../src/ui/Button';
 
 function isRealDate(value: string): boolean {
@@ -80,19 +80,19 @@ function Field({ label, value, onChangeText, placeholder }: FieldProps) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { padding: space.lg, paddingTop: 56, gap: space.md },
+  content: { padding: space.lg, paddingTop: inset.formTop, gap: space.md },
   field: { gap: space.xs },
-  label: { fontFamily: fontFamily.bold, fontSize: 13, color: colors.forest },
+  label: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest },
   input: {
     minHeight: minTap,
     borderRadius: radius.button,
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.surface,
-    paddingHorizontal: 14,
+    paddingHorizontal: space.md,
     fontFamily: fontFamily.medium,
-    fontSize: 15,
+    fontSize: fontSize.body,
     color: colors.forest,
   },
-  error: { fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes },
+  error: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.owes },
 });

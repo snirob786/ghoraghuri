@@ -62,7 +62,7 @@ describe('Tours list', () => {
     const tour = seedBandarban(service);
     await render(ui(<Tours />));
     expect(screen.getByText('Bandarban')).toBeTruthy();
-    expect(screen.getByText('You owe Sagar Da')).toBeTruthy();
+    expect(screen.getByText('You owe Sagar Da · 1 Jan 2026')).toBeTruthy();
     expect(screen.getByText(/−৳1,056/)).toBeTruthy();
     expect(screen.getByText(/owes/)).toBeTruthy();
     expect(screen.getByText(/Across tours, you owe ৳1,056/)).toBeTruthy();
@@ -99,6 +99,28 @@ describe('Tours list', () => {
     service.addExpense({ tourId: tour.id, title: 'Boat', category: 'Transport', amount: 5000, payerId: pot.id, sharedBy: [owner.id, pot.id], date: '2026-03-02' });
     await render(ui(<Tours />));
     expect(screen.getByText('Pot is short')).toBeTruthy();
+  });
+});
+
+describe('Tours list extras', () => {
+  it('shows nothing, not the empty state, until the first load has run', async () => {
+    const { ui } = await setup();
+    // A focus effect that never fires models the moment before data is read.
+    jest.spyOn(require('react'), 'useEffect').mockImplementationOnce(() => {});
+    await render(ui(<Tours />));
+    expect(screen.queryByText('No tours yet')).toBeNull();
+    expect(screen.queryByText('You are all settled')).toBeNull();
+    jest.restoreAllMocks();
+  });
+
+  it('warns when balances do not add up', async () => {
+    const { service, ui } = await setup();
+    service.startTour('Trip', 'Nirob', '2026-03-01');
+    const real = service.tourSummary;
+    jest.spyOn(service, 'tourSummary').mockImplementation((id: string) => ({ ...real(id), addsUp: false }));
+    await render(ui(<Tours />));
+    expect(screen.getByText('Balances do not add up')).toBeTruthy();
+    jest.restoreAllMocks();
   });
 });
 

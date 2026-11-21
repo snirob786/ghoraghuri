@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, fontFamily, minTap, radius } from '../theme/tokens';
+import { colors, fontFamily, fontSize, minTap, radius, space } from '../theme/tokens';
 
 type Variant = 'primary' | 'teal' | 'outline';
 type Props = {
@@ -28,7 +28,7 @@ export function Button({ title, onPress, variant = 'primary', disabled, style, a
 
 const labelColor: Record<Variant, string> = {
   primary: colors.onMarigold,
-  teal: '#FFFFFF',
+  teal: colors.surface,
   outline: colors.teal,
 };
 
@@ -42,11 +42,11 @@ const styles = StyleSheet.create({
   base: {
     minHeight: minTap,
     borderRadius: radius.button,
-    paddingHorizontal: 18,
+    paddingHorizontal: space.lg,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
   },
-  label: { fontFamily: fontFamily.extrabold, fontSize: 15 },
+  label: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body },
   disabled: { opacity: 0.5 },
 });
