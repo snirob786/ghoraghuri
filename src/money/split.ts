@@ -20,7 +20,10 @@ export function checkCustomSplit(
   shares: Record<string, Paisa>,
 ): { ok: true } | { ok: false; difference: Paisa } {
   const values = Object.values(shares);
+  if (!Number.isSafeInteger(amount) || values.some((v) => !Number.isSafeInteger(v) || v < 0)) {
+    const valid = Number.isSafeInteger(amount) && values.every((v) => Number.isSafeInteger(v));
+    return { ok: false, difference: valid ? amount - values.reduce((sum, v) => sum + v, 0) : 0 };
+  }
   const difference = amount - values.reduce((sum, v) => sum + v, 0);
-  if (difference !== 0 || values.some((v) => v < 0)) return { ok: false, difference };
-  return { ok: true };
+  return difference === 0 ? { ok: true } : { ok: false, difference };
 }

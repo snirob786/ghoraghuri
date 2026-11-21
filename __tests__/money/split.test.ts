@@ -26,6 +26,11 @@ describe('equalSplit', () => {
     expect(() => equalSplit(10.5, ['a'])).toThrow(/integer/i);
   });
 
+  it('gives 2 paisa across 5 ids as 1,1,0,0,0', () => {
+    const r = equalSplit(2, ['a', 'b', 'c', 'd', 'e']);
+    expect(Object.values(r)).toEqual([1, 1, 0, 0, 0]);
+  });
+
   it('throws on duplicate ids', () => {
     expect(() => equalSplit(100, ['a', 'a'])).toThrow(/duplicate/i);
   });
@@ -40,5 +45,20 @@ describe('checkCustomSplit', () => {
   });
   it('rejects negative share', () => {
     expect(checkCustomSplit(1000, { a: 1100, b: -100 }).ok).toBe(false);
+  });
+  it('rejects non-integer shares', () => {
+    expect(checkCustomSplit(1000, { a: 500.5, b: 499.5 }).ok).toBe(false);
+  });
+  it('rejects NaN share with a finite difference', () => {
+    const r = checkCustomSplit(1000, { a: NaN, b: 500 });
+    expect(r.ok).toBe(false);
+    expect(Number.isFinite((r as { difference: number }).difference)).toBe(true);
+  });
+  it('rejects NaN or non-integer amount with a finite difference', () => {
+    for (const amt of [NaN, 10.5]) {
+      const r = checkCustomSplit(amt, { a: 5 });
+      expect(r.ok).toBe(false);
+      expect((r as { difference: number }).difference).toBe(0);
+    }
   });
 });
