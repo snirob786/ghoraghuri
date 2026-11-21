@@ -16,7 +16,6 @@ export default function Backup() {
   const [result, setResult] = useState<Result | null>(null);
   const [copied, setCopied] = useState(false);
   const [exportError, setExportError] = useState('');
-  const busy = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => () => {
@@ -46,16 +45,15 @@ export default function Backup() {
     }
   }
 
+  // Restore is synchronous (one db transaction), so a second tap cannot overlap the first and needs no guard.
   function restore() {
-    if (busy.current || !pasted.trim()) return;
-    busy.current = true;
+    if (!pasted.trim()) return;
     try {
       const { tours, skipped } = importAll(db, pasted);
       setResult({ kind: 'ok', tours, skipped });
+      if (tours > 0) setPasted('');
     } catch (e) {
       setResult({ kind: 'error', message: e instanceof BackupError ? e.message : 'Could not restore this backup. Nothing was changed.' });
-    } finally {
-      busy.current = false;
     }
   }
 

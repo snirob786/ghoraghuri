@@ -83,6 +83,8 @@ describe('Backup screen', () => {
     await render(target.ui(<Backup />));
     await fireEvent.changeText(pasteBox(), json);
     await fireEvent.press(restoreButton());
+    expect(pasteBox().props.value).toBe('');
+    await fireEvent.changeText(pasteBox(), json);
     await fireEvent.press(restoreButton());
     expect(screen.getByText('Restored 0 tour(s)')).toBeTruthy();
     expect(screen.getByText('1 already on this phone were skipped')).toBeTruthy();

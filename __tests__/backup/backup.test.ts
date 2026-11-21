@@ -74,19 +74,64 @@ describe('backup export and import', () => {
   });
 
   it.each([
-    ['a non-integer amount', (d: any) => { d.expenses[1].amount = 10.5; }],
-    ['a missing id', (d: any) => { delete d.members[2].id; }],
-    ['an unknown transfer kind', (d: any) => { d.transfers[0].kind = 'gift'; }],
-    ['an expense for an unknown tour', (d: any) => { d.expenses[0].tourId = 'nope'; }],
-    ['a share that is not an integer', (d: any) => { d.expenses[0].shares = { x: 1.5 }; }],
-    ['a non-boolean flag', (d: any) => { d.members[0].isOwner = 'yes'; }],
-  ])('writes nothing when a record has %s', async (_name, tamper) => {
+    ['a non-integer amount', (d: any) => { d.expenses[1].amount = 10.5; }, /whole number of paisa/],
+    ['a missing id', (d: any) => { delete d.members[2].id; }, /person #3 has no valid "id"/],
+    ['an unknown transfer kind', (d: any) => { d.transfers[0].kind = 'gift'; }, /transfer #1 has an unknown "kind"/],
+    ['an expense for an unknown tour', (d: any) => { d.expenses[0].tourId = 'nope'; }, /expense #1 belongs to a tour that is not in the backup/],
+    ['a share that is not an integer', (d: any) => { d.expenses[0].shares = { x: 1.5 }; }, /share that is not a whole number of paisa/],
+    ['a non-boolean flag', (d: any) => { d.members[0].isOwner = 'yes'; }, /person #1 has no valid "isOwner"/],
+    ['a negative expense amount', (d: any) => { d.expenses[0].amount = -100; }, /Expense "Resort" .* greater than zero/],
+    ['a zero transfer amount', (d: any) => { d.transfers[0].amount = 0; }, /Transfer .* greater than zero/],
+    ['shares that do not add up', (d: any) => { d.expenses[0].amount += 100000; }, /Expense "Resort" has shares that add up to ৳7,000 but the amount is ৳8,000/],
+    ['a negative share', (d: any) => { const k = Object.keys(d.expenses[0].shares); d.expenses[0].shares[k[0]] -= 10000000; d.expenses[0].shares[k[1]] += 10000000; }, /negative share/],
+    ['a share for someone not on the tour', (d: any) => { const k = Object.keys(d.expenses[0].shares)[0]; d.expenses[0].shares.ghost = d.expenses[0].shares[k]; delete d.expenses[0].shares[k]; }, /Expense "Resort" .* not on its tour/],
+    ['a payer from another tour', (d: any) => { d.expenses[0].payerId = d.tours.find((t: any) => t.name === 'Other').ownerMemberId; }, /Expense "Resort" .* not on its tour/],
+    ['a transfer to the same person', (d: any) => { d.transfers[0].toId = d.transfers[0].fromId; }, /same person/],
+    ['a transfer to someone unknown', (d: any) => { d.transfers[0].toId = 'ghost'; }, /Transfer .* not on its tour/],
+    ['a tour owner who is not a person of that tour', (d: any) => { d.tours[1].ownerMemberId = 'ghost'; }, /Tour "Bandarban" has an owner/],
+    ['a duplicate expense id', (d: any) => { d.expenses[1].id = d.expenses[0].id; }, /expenses list has the id ".*" more than once/],
+    ['a duplicate member id', (d: any) => { d.members[1].id = d.members[0].id; }, /people list has the id/],
+  ])('writes nothing when a record has %s', async (_name, tamper, message) => {
     const { a, b } = await twoDbs();
     a.service.startTour('Other', 'Nirob', '2025-01-01');
     seedBandarban(a.service);
     const doc = JSON.parse(exportAll(a.db));
     tamper(doc);
-    expect(() => importAll(b.db, JSON.stringify(doc))).toThrow(BackupError);
+    const attempt = () => importAll(b.db, JSON.stringify(doc));
+    expect(attempt).toThrow(BackupError);
+    expect(attempt).toThrow(message);
+    expect(counts(b)).toEqual([0, 0, 0, 0, 0]);
+  });
+
+  it('rolls everything back when a write fails inside the transaction', async () => {
+    const { a, b } = await twoDbs();
+    seedBandarban(a.service);
+    // A different tour already on the target owns an activity row with an id the backup also uses.
+    const other = { id: 'existing-tour' };
+    b.db.run("INSERT INTO tours (id, name, startDate, endDate, ownerMemberId, updatedAt) VALUES ('existing-tour', 'Existing', '2025-01-01', NULL, 'nobody', '')");
+    const doc = JSON.parse(exportAll(a.db));
+    b.db.run("INSERT INTO activity (id, tourId, action, entityType, entityId, oldValue, newValue, at) VALUES ('clash-id', ?, 'create', 'tour', ?, NULL, NULL, '2025-01-01T00:00:00.000Z')", [other.id, other.id]);
+    doc.activity[doc.activity.length - 1].id = 'clash-id';
+    const before = counts(b);
+    const attempt = () => importAll(b.db, JSON.stringify(doc));
+    expect(attempt).toThrow(BackupError);
+    expect(attempt).toThrow(/log entries clash with ones already on this phone/);
+    expect(counts(b)).toEqual(before);
+    expect(b.repo.listTours().map((t) => t.id)).toEqual([other.id]);
+  });
+
+  it('reports other write failures honestly and changes nothing', async () => {
+    const { a, b } = await twoDbs();
+    seedBandarban(a.service);
+    let runs = 0;
+    const failing = {
+      ...b.db,
+      run: (sql: string, params?: unknown[]) => {
+        if (++runs === 5) throw new Error('disk is full');
+        b.db.run(sql, params);
+      },
+    };
+    expect(() => importAll(failing, exportAll(a.db))).toThrow(/The backup could not be restored: disk is full/);
     expect(counts(b)).toEqual([0, 0, 0, 0, 0]);
   });
 

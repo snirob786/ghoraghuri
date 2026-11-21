@@ -1,4 +1,5 @@
 import type { Db } from '../db/db';
+import { formatTaka } from '../money/taka';
 import type { Expense, Member, Tour, Transfer } from '../money/types';
 
 export const BACKUP_VERSION = 1;
@@ -93,6 +94,52 @@ const oneOf = <T extends string>(r: Rec, k: string, allowed: readonly T[], what:
   return r[k] as T;
 };
 
+/** Meaning checks: amounts, splits and references must make sense so restored balances always add up. */
+function checkMeaning(b: Pick<Backup, 'tours' | 'members' | 'expenses' | 'transfers' | 'activity'>): void {
+  const unique = (table: string, rows: { id: string }[]) => {
+    const seen = new Set<string>();
+    for (const r of rows) {
+      if (seen.has(r.id)) throw new BackupError(`This backup looks damaged: the ${table} list has the id "${r.id}" more than once.`);
+      seen.add(r.id);
+    }
+  };
+  unique('tours', b.tours);
+  unique('people', b.members);
+  unique('expenses', b.expenses);
+  unique('transfers', b.transfers);
+  unique('log entries', b.activity);
+
+  const memberTour = new Map(b.members.map((m) => [m.id, m.tourId]));
+  for (const t of b.tours) {
+    if (memberTour.get(t.ownerMemberId) !== t.id) {
+      throw new BackupError(`Tour "${t.name}" has an owner who is not one of its people.`);
+    }
+  }
+  for (const e of b.expenses) {
+    if (!Number.isSafeInteger(e.amount) || e.amount <= 0) {
+      throw new BackupError(`Expense "${e.title}" (${e.id}) must have an amount greater than zero.`);
+    }
+    const sum = Object.values(e.shares).reduce((a, v) => a + v, 0);
+    if (Object.values(e.shares).some((v) => v < 0)) throw new BackupError(`Expense "${e.title}" (${e.id}) has a negative share.`);
+    if (sum !== e.amount) {
+      throw new BackupError(`Expense "${e.title}" has shares that add up to ${formatTaka(sum)} but the amount is ${formatTaka(e.amount)}.`);
+    }
+    const refs = [...Object.keys(e.shares), ...(e.payerId === null ? [] : [e.payerId])];
+    if (refs.some((m) => memberTour.get(m) !== e.tourId)) {
+      throw new BackupError(`Expense "${e.title}" (${e.id}) refers to someone who is not on its tour.`);
+    }
+  }
+  for (const t of b.transfers) {
+    if (!Number.isSafeInteger(t.amount) || t.amount <= 0) {
+      throw new BackupError(`Transfer ${t.id} must have an amount greater than zero.`);
+    }
+    if (t.fromId === t.toId) throw new BackupError(`Transfer ${t.id} is from and to the same person.`);
+    if (memberTour.get(t.fromId) !== t.tourId || memberTour.get(t.toId) !== t.tourId) {
+      throw new BackupError(`Transfer ${t.id} refers to someone who is not on its tour.`);
+    }
+  }
+}
+
 function parseBackup(json: string): Backup {
   let doc: unknown;
   try {
@@ -153,6 +200,8 @@ function parseBackup(json: string): Backup {
     newValue: strOrNull(r, 'newValue', 'log entry', i), at: str(r, 'at', 'log entry', i),
   }));
 
+  checkMeaning({ tours, members, expenses, transfers, activity });
+
   return { version: BACKUP_VERSION, exportedAt: typeof d.exportedAt === 'string' ? d.exportedAt : '', tours, members, expenses, transfers, activity };
 }
 
@@ -162,6 +211,7 @@ function parseBackup(json: string): Backup {
  */
 export function importAll(db: Db, json: string): { tours: number; skipped: number } {
   const backup = parseBackup(json);
+  let table = 'tours';
   try {
     return db.transaction(() => {
       const existing = new Set(db.all<{ id: string }>('SELECT id FROM tours').map((t) => t.id));
@@ -173,21 +223,25 @@ export function importAll(db: Db, json: string): { tours: number; skipped: numbe
           t.id, t.name, t.startDate, t.endDate, t.ownerMemberId, t.updatedAt,
         ]);
       }
+      table = 'people';
       for (const m of mine(backup.members)) {
         db.run('INSERT INTO members (id, tourId, name, isPotHolder, isOwner, removed, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?)', [
           m.id, m.tourId, m.name, +m.isPotHolder, +m.isOwner, +m.removed, m.updatedAt,
         ]);
       }
+      table = 'expenses';
       for (const e of mine(backup.expenses)) {
         db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, date, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
           e.id, e.tourId, e.title, e.category, e.amount, e.payerId, JSON.stringify(e.shares), e.date, e.updatedAt,
         ]);
       }
+      table = 'transfers';
       for (const t of mine(backup.transfers)) {
         db.run('INSERT INTO transfers (id, tourId, fromId, toId, amount, kind, date, note, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
           t.id, t.tourId, t.fromId, t.toId, t.amount, t.kind, t.date, t.note, t.updatedAt,
         ]);
       }
+      table = 'log entries';
       for (const a of mine(backup.activity)) {
         db.run('INSERT INTO activity (id, tourId, action, entityType, entityId, oldValue, newValue, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
           a.id, a.tourId, a.action, a.entityType, a.entityId, a.oldValue, a.newValue, a.at,
@@ -195,8 +249,12 @@ export function importAll(db: Db, json: string): { tours: number; skipped: numbe
       }
       return { tours: fresh.size, skipped: backup.tours.length - fresh.size };
     });
-  } catch {
-    // The transaction has rolled back; the usual cause is a record id that already belongs to another tour.
-    throw new BackupError('This backup could not be restored because some records clash with ones already on this phone. Nothing was changed.');
+  } catch (e) {
+    // The transaction has rolled back, so nothing was changed.
+    const reason = e instanceof Error ? e.message : String(e);
+    if (/constraint|unique/i.test(reason)) {
+      throw new BackupError(`This backup could not be restored because some ${table} clash with ones already on this phone. Nothing was changed.`);
+    }
+    throw new BackupError(`The backup could not be restored: ${reason}. Nothing was changed.`);
   }
 }
