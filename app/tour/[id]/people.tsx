@@ -1,15 +1,181 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { colors, text } from '../../../src/theme/tokens';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useTourService } from '../../../src/providers/providers';
+import { MAX_MEMBERS, MemberHasBalanceError, type TourSummary } from '../../../src/services/tourService';
+import { colors, fontFamily, minTap, radius, space, text } from '../../../src/theme/tokens';
+import { Button } from '../../../src/ui/Button';
+import { Money } from '../../../src/ui/Money';
 
-// Placeholder: replaced by a later task.
+type Member = TourSummary['members'][number];
+
+const errorMessage = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Please try again.');
+
 export default function People() {
+  const service = useTourService();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [summary, setSummary] = useState<TourSummary | null>(null);
+  const [name, setName] = useState('');
+  const [isPotHolder, setIsPotHolder] = useState(false);
+  const [addError, setAddError] = useState('');
+  const [removeError, setRemoveError] = useState<{ memberId: string; message: string } | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      setSummary(service.tourSummary(id));
+    }, [service, id]),
+  );
+
+  if (!summary) return <View style={styles.screen} />;
+
+  const active = summary.members.filter((m) => !m.removed);
+  const removed = summary.members.filter((m) => m.removed);
+  const atCap = active.length >= MAX_MEMBERS;
+
+  function add() {
+    try {
+      service.addMember(id, name, isPotHolder);
+      setName('');
+      setIsPotHolder(false);
+      setAddError('');
+      setSummary(service.tourSummary(id));
+    } catch (e) {
+      setAddError(errorMessage(e));
+    }
+  }
+
+  function remove(member: Member) {
+    try {
+      service.removeMember(id, member.id);
+      setRemoveError(null);
+      setSummary(service.tourSummary(id));
+    } catch (e) {
+      const message = e instanceof MemberHasBalanceError ? `Settle up first: ${e.message}` : errorMessage(e);
+      setRemoveError({ memberId: member.id, message });
+    }
+  }
+
   return (
-    <View style={styles.screen}>
-      <Text style={text.title}>People</Text>
-    </View>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <Text style={styles.title}>People</Text>
+
+      <View style={styles.form}>
+        <Text style={styles.label}>Add person</Text>
+        <TextInput
+          accessibilityLabel="Name"
+          value={name}
+          onChangeText={(v) => {
+            setName(v);
+            setAddError('');
+          }}
+          placeholder="Name"
+          placeholderTextColor={colors.muted}
+          style={styles.input}
+        />
+        {addError ? <Text accessibilityRole="alert" style={styles.error}>{addError}</Text> : null}
+        <View style={styles.switchRow}>
+          <Text style={text.body}>This person holds the pot</Text>
+          <Switch
+            accessibilityLabel="Holds the pot"
+            value={isPotHolder}
+            onValueChange={setIsPotHolder}
+            trackColor={{ true: colors.teal, false: colors.lightGrey }}
+          />
+        </View>
+        {atCap ? <Text style={styles.error}>{`A tour can have up to ${MAX_MEMBERS} people.`}</Text> : null}
+        <Button title="Add" onPress={add} disabled={atCap} />
+      </View>
+
+      <View style={styles.list}>
+        {active.map((m) => (
+          <View key={m.id} style={styles.item}>
+            <View style={styles.row}>
+              <View style={styles.avatar}>
+                <Text style={styles.avatarLetter}>{m.name.charAt(0).toUpperCase()}</Text>
+              </View>
+              <View style={styles.main}>
+                <Text style={text.body}>{m.name}</Text>
+                {m.isOwner || m.isPotHolder ? (
+                  <View style={styles.tags}>
+                    {m.isOwner ? <Text style={styles.tag}>Owner</Text> : null}
+                    {m.isPotHolder ? <Text style={styles.tag}>Holds the pot</Text> : null}
+                  </View>
+                ) : null}
+              </View>
+              <Money value={summary.balances[m.id] ?? 0} signed />
+              {!m.isOwner ? (
+                <Button
+                  title="Remove"
+                  variant="outline"
+                  accessibilityLabel={`Remove ${m.name}`}
+                  onPress={() => remove(m)}
+                  style={styles.removeButton}
+                />
+              ) : null}
+            </View>
+            {removeError?.memberId === m.id ? (
+              <Text accessibilityRole="alert" style={styles.rowError}>{removeError.message}</Text>
+            ) : null}
+          </View>
+        ))}
+      </View>
+
+      {removed.length > 0 ? (
+        <View style={styles.list}>
+          <Text style={[styles.label, styles.sectionLabel]}>Removed</Text>
+          {removed.map((m) => (
+            <View key={m.id} style={styles.row}>
+              <View style={[styles.avatar, styles.avatarRemoved]}>
+                <Text style={styles.avatarLetter}>{m.name.charAt(0).toUpperCase()}</Text>
+              </View>
+              <Text style={[text.body, styles.removedName]}>{m.name}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: 24, paddingTop: 48, backgroundColor: colors.sand },
+  screen: { flex: 1, backgroundColor: colors.sand },
+  content: { padding: space.lg, paddingBottom: space.xl, gap: space.md },
+  title: { ...text.title, paddingTop: 36 },
+  form: { backgroundColor: colors.surface, borderRadius: radius.card, padding: space.lg, gap: space.sm },
+  label: { fontFamily: fontFamily.bold, fontSize: 13, color: colors.forest },
+  sectionLabel: { paddingHorizontal: space.lg, paddingTop: space.md },
+  input: {
+    minHeight: minTap,
+    borderRadius: radius.button,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 14,
+    fontFamily: fontFamily.medium,
+    fontSize: 15,
+    color: colors.forest,
+  },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: minTap },
+  error: { fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes },
+  list: { backgroundColor: colors.surface, borderRadius: radius.card, overflow: 'hidden' },
+  item: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: 10 },
+  main: { flex: 1, gap: space.xs },
+  tags: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
+  tag: {
+    fontFamily: fontFamily.bold,
+    fontSize: 11,
+    color: colors.forest,
+    backgroundColor: colors.warnTint,
+    borderRadius: radius.chip,
+    paddingHorizontal: space.sm,
+    paddingVertical: 2,
+    overflow: 'hidden',
+  },
+  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.teal, alignItems: 'center', justifyContent: 'center' },
+  avatarRemoved: { backgroundColor: colors.grey },
+  avatarLetter: { fontFamily: fontFamily.extrabold, fontSize: 15, color: colors.surface },
+  removeButton: { minHeight: 44, paddingHorizontal: space.md },
+  rowError: { fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes, paddingHorizontal: space.lg, paddingBottom: 10 },
+  removedName: { color: colors.muted },
 });
