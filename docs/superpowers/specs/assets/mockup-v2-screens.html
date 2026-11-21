@@ -1,0 +1,158 @@
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+.m{--ink:#0B2F2E;--teal:#0F766E;--mari:#F5A623;--sand:#FAF6EE;--line:#E7E0D2;--owe:#B42328;--get:#0A6B45;--mut:#4A5B5A;font-family:'Plus Jakarta Sans','Segoe UI','Nirmala UI',sans-serif;font-variant-numeric:tabular-nums}
+.m .phones{display:flex;gap:20px;flex-wrap:wrap;justify-content:center}
+.m .cap{text-align:center;font-weight:700;margin:4px 0 6px}
+.m .ph{width:268px;height:560px;border:7px solid #111;border-radius:36px;background:var(--sand);color:var(--ink);overflow:hidden;position:relative;font-size:13px;line-height:1.35}
+.m .sb{height:24px;display:flex;justify-content:space-between;align-items:center;padding:6px 18px 0;font-size:12px;font-weight:700}
+.m .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.m .top{display:flex;align-items:center;gap:6px;padding:8px 14px 6px;min-height:44px}
+.m .top h4{margin:0;font-size:19px;letter-spacing:-.4px;font-weight:800}
+.m .sub{padding:0 18px;color:var(--mut);display:flex;gap:6px;align-items:center;font-size:12.5px}
+.m .sub .ic{width:14px;height:14px;color:var(--get)}
+.m .say{padding:14px 18px 6px;font-size:24px;line-height:1.15;font-weight:800;letter-spacing:-.8px}
+.m .say .neg{color:var(--owe)}.m .say .pos{color:var(--get)}
+.m .list{background:#fff;margin:10px 0 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.m .row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 18px;min-height:48px}
+.m .row + .row{border-top:1px solid var(--line)}
+.m .row small{display:block;color:var(--mut);font-size:12px}
+.m .amt{font-weight:800;white-space:nowrap}
+.m .neg{color:var(--owe)}.m .pos{color:var(--get)}
+.m .av{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;color:#fff;margin-right:10px;flex:none}
+.m .who{display:flex;align-items:center}
+.m .h5{padding:14px 18px 4px;font-weight:800;font-size:13px;color:var(--mut)}
+.m .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:14px;font-weight:800;background:var(--mari);color:#241500}
+.m .btn.t{background:var(--teal);color:#fff}
+.m .btn.o{background:transparent;border:1.5px solid var(--teal);color:var(--teal)}
+.m .pad{padding:0 14px}
+.m .tab{position:absolute;left:0;right:0;bottom:0;height:62px;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;font-size:11.5px;font-weight:600;color:var(--mut)}
+.m .tab span{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:60px;min-height:48px;justify-content:center}
+.m .tab .on{color:var(--teal);font-weight:800}
+.m .fab{position:absolute;right:14px;bottom:74px;background:var(--mari);color:#241500;font-weight:800;border-radius:18px;padding:0 16px;min-height:48px;display:flex;align-items:center;gap:6px}
+.m .seg{display:flex;height:10px;border-radius:6px;overflow:hidden;margin:0 18px;gap:2px}
+.m .legend{display:flex;flex-wrap:wrap;gap:4px 12px;padding:8px 18px;font-size:12px;color:var(--mut)}
+.m .legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+.m .chips{display:flex;gap:6px;padding:4px 18px 8px}
+.m .chip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:0 12px;min-height:34px;display:flex;align-items:center;font-weight:700;font-size:12.5px}
+.m .chip.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.m .edit{font-size:11.5px;color:#7A4B00;background:#FFF1D6;border-radius:6px;padding:1px 6px;font-weight:700;margin-left:4px}
+.m .ok{display:flex;align-items:center;gap:6px;color:var(--get);font-weight:700;font-size:12.5px;padding:8px 18px}
+.m .ok .ic{width:16px;height:16px}
+.m .warn{display:flex;gap:8px;align-items:flex-start;background:#FFF1D6;color:#5C3900;padding:8px 18px;font-size:12.5px;font-weight:600}
+.m .amount{padding:6px 18px 2px;font-size:40px;font-weight:800;letter-spacing:-1.5px}
+.m .field{padding:8px 18px;border-bottom:1px solid var(--line);background:#fff;font-weight:700}
+.m .field small{display:block;font-weight:500;color:var(--mut);font-size:12px}
+.m .payers{display:flex;gap:8px;padding:4px 18px 8px}
+.m .payers .av{margin:0;width:38px;height:38px}
+.m .sel{outline:3px solid var(--mari);outline-offset:2px}
+.m .empty{text-align:center;padding:34px 22px 0}
+.m .empty h5{margin:14px 0 6px;font-size:19px;font-weight:800;letter-spacing:-.4px}
+.m .empty p{margin:0 0 18px;color:var(--mut)}
+.m .done{opacity:1}
+.m h2{margin-top:0}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+<symbol id="i-sync" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+<symbol id="i-rec" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 8h11l-3-3M17 16H6l3 3"/></symbol>
+<symbol id="i-ppl" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.5 0 4 2 4 5"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+<symbol id="gB" viewBox="0 0 96 96"><rect width="96" height="96" rx="24" fill="#0F766E"/><path d="M48 83C48 83 23 59 23 41a25 25 0 0 1 50 0c0 18-25 42-25 42Z" fill="#fff"/><circle cx="48" cy="41" r="16" fill="#F5A623"/><text x="48" y="49" text-anchor="middle" font-size="22" font-weight="800" fill="#0B2F2E" font-family="'Nirmala UI','Noto Sans Bengali',sans-serif">৳</text></symbol>
+</defs></svg>
+
+<div class="m">
+<h2>Ghoraghuri v2: answer first, less chrome</h2>
+<p class="subtitle">Rebuilt after a design review. The first thing each screen says is what <b>you</b> owe or are owed, in words. Same Bandarban data.</p>
+<div class="phones">
+
+<div><div class="cap">1 · Tours</div>
+<div class="ph"><div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+<div class="top"><svg width="30" height="30"><use href="#gB"/></svg><h4>Tours</h4></div>
+<div class="say">Across tours, you owe <span class="neg">৳1,056</span></div>
+<div class="list">
+ <div class="row"><div><b>Bandarban Tour</b><small>You owe Sagar Da · 11 Dec</small></div><span class="amt neg">−৳1,056</span></div>
+ <div class="row"><div><b>Couple Rangamati</b><small>25 Dec · 2 people</small></div><span class="amt" style="color:#7A4B00">Needs a payer</span></div>
+ <div class="row" style="background:#FFF9EC"><div><b>Cox's Bazar Trip</b><small>Arif Vai invited you</small></div><span class="chip on" style="min-height:40px">Join</span></div>
+</div>
+<div class="warn" style="margin-top:10px"><svg class="ic" style="width:18px;height:18px"><use href="#i-warn"/></svg><span>Rangamati: ৳230 of expenses has no one marked as paying.</span></div>
+<div class="fab"><svg class="ic"><use href="#i-plus"/></svg>New tour</div>
+<div class="tab"><span class="on"><svg class="ic"><use href="#i-pin"/></svg>Tours</span><span><svg class="ic"><use href="#i-rec"/></svg>Activity</span><span><svg class="ic"><use href="#i-ppl"/></svg>Friends</span></div></div></div>
+
+<div><div class="cap">2 · Tour (balance first)</div>
+<div class="ph"><div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+<div class="top"><svg class="ic"><use href="#i-back"/></svg><h4>Bandarban Tour</h4></div>
+<div class="sub"><svg class="ic"><use href="#i-sync"/></svg>Synced just now · 11 Dec · 5 people</div>
+<div class="say">You owe Sagar Da <span class="neg">৳1,056</span></div>
+<div class="pad" style="margin-top:6px"><div class="btn">Settle up</div></div>
+<div class="h5">Total ৳23,080 · ৳4,616 each</div>
+<div class="seg"><i style="flex:38;background:#0F766E"></i><i style="flex:31;background:#0B2F2E"></i><i style="flex:27;background:#F5A623"></i><i style="flex:4;background:#7DD3C8"></i></div>
+<div class="legend"><span><i style="background:#0F766E"></i>Food</span><span><i style="background:#0B2F2E"></i>Stay</span><span><i style="background:#F5A623"></i>Transport</span><span><i style="background:#7DD3C8"></i>Other</span></div>
+<div class="list">
+ <div class="row"><div class="who"><span class="av" style="background:#0B2F2E">S</span><div>Sagar Da<small>paid ৳9,120</small></div></div><span class="amt pos">+৳4,504</span></div>
+ <div class="row"><div class="who"><span class="av" style="background:#0F766E">N</span><div>You<small>paid ৳3,560</small></div></div><span class="amt neg">−৳1,056</span></div>
+ <div class="row"><div class="who"><span class="av" style="background:#5B6470">D</span><div>Dip Da<small>paid ৳3,000</small></div></div><span class="amt neg">−৳1,616</span></div>
+</div>
+<div class="tab"><span class="on"><svg class="ic"><use href="#i-pin"/></svg>Overview</span><span><svg class="ic"><use href="#i-rec"/></svg>Expenses</span><span><svg class="ic"><use href="#i-swap"/></svg>Settle</span><span><svg class="ic"><use href="#i-ppl"/></svg>People</span></div></div></div>
+
+<div><div class="cap">3 · Expenses</div>
+<div class="ph"><div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+<div class="top"><svg class="ic"><use href="#i-back"/></svg><h4>Expenses</h4></div>
+<div class="chips"><span class="chip on">All</span><span class="chip">Food</span><span class="chip">Stay</span></div>
+<div class="h5">Today</div>
+<div class="list">
+ <div class="row"><div>Debotakhum guide fee<small>Sagar Da paid · split 5</small></div><span class="amt">৳1,100</span></div>
+ <div class="row"><div>Lunch <span class="edit">edited by Ayon</span><small>Ayon Vai paid · split 5 · was ৳2,000</small></div><span class="amt">৳2,100</span></div>
+</div>
+<div class="h5">Yesterday</div>
+<div class="list">
+ <div class="row"><div>Resort<small>Sagar Da paid · split 5</small></div><span class="amt">৳7,000</span></div>
+ <div class="row"><div>Sangu boat<small>Arif Vai paid · split 5</small></div><span class="amt">৳1,600</span></div>
+</div>
+<div class="fab"><svg class="ic"><use href="#i-plus"/></svg>Expense</div>
+<div class="tab"><span><svg class="ic"><use href="#i-pin"/></svg>Overview</span><span class="on"><svg class="ic"><use href="#i-rec"/></svg>Expenses</span><span><svg class="ic"><use href="#i-swap"/></svg>Settle</span><span><svg class="ic"><use href="#i-ppl"/></svg>People</span></div></div></div>
+
+<div><div class="cap">4 · Add expense</div>
+<div class="ph"><div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+<div class="top"><svg class="ic"><use href="#i-back"/></svg><h4>New expense</h4></div>
+<div class="amount">৳1,100</div>
+<div class="field">Debotakhum guide fee<small>What for</small></div>
+<div class="h5">Who paid?</div>
+<div class="payers"><span class="av sel" style="background:#0B2F2E">S</span><span class="av" style="background:#0F766E">N</span><span class="av" style="background:#7A5606">A</span><span class="av" style="background:#5B6470">D</span><span class="av" style="background:#7A4B8F">R</span></div>
+<div class="h5">Split equally between 5</div>
+<div class="list">
+ <div class="row" style="min-height:40px;padding:6px 18px"><span>Sagar Da</span><span class="amt">৳220</span></div>
+ <div class="row" style="min-height:40px;padding:6px 18px"><span>You</span><span class="amt">৳220</span></div>
+ <div class="row" style="min-height:40px;padding:6px 18px"><span>+ 3 others</span><span class="amt">৳660</span></div>
+</div>
+<div class="ok"><svg class="ic"><use href="#i-check"/></svg>Shares add up to ৳1,100</div>
+<div style="position:absolute;left:14px;right:14px;bottom:14px"><div class="btn t">Save expense</div></div></div></div>
+
+<div><div class="cap">5 · Settle up</div>
+<div class="ph"><div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+<div class="top"><svg class="ic"><use href="#i-back"/></svg><h4>Settle up</h4></div>
+<div class="say" style="font-size:20px">3 payments left to even everyone out</div>
+<div class="list">
+ <div class="row" style="flex-direction:column;align-items:stretch;gap:8px;padding:12px 18px"><div class="row" style="padding:0;min-height:0"><div>You pay Sagar Da</div><span class="amt">৳1,056</span></div><div style="display:flex;gap:8px"><div class="btn t" style="flex:1;min-height:44px">Pay with bKash</div><div class="btn o" style="flex:1;min-height:44px">Paid cash</div></div></div>
+ <div class="row done"><div>Dip Da pays Sagar Da<small>waiting for Dip</small></div><span class="amt">৳1,616</span></div>
+ <div class="row done"><div>Ayon Vai pays Sagar Da<small>waiting for Ayon</small></div><span class="amt">৳1,116</span></div>
+ <div class="row done"><div class="who"><svg class="ic" style="color:var(--get);margin-right:8px"><use href="#i-check"/></svg><div>Arif Vai paid Sagar Da<small>Sagar confirmed</small></div></div><span class="amt">৳716</span></div>
+</div>
+<div class="ok"><svg class="ic"><use href="#i-check"/></svg>Everyone's balances add up to ৳0</div>
+<div class="tab"><span><svg class="ic"><use href="#i-pin"/></svg>Overview</span><span><svg class="ic"><use href="#i-rec"/></svg>Expenses</span><span class="on"><svg class="ic"><use href="#i-swap"/></svg>Settle</span><span><svg class="ic"><use href="#i-ppl"/></svg>People</span></div></div></div>
+
+<div><div class="cap">6 · New tour, empty</div>
+<div class="ph"><div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+<div class="top"><svg class="ic"><use href="#i-back"/></svg><h4>Cox's Bazar Trip</h4></div>
+<div class="empty"><svg width="64" height="64"><use href="#gB"/></svg>
+<h5>No expenses yet</h5>
+<p>Add the first one. We only need the amount, who paid, and who shares it. Everyone's balance updates for all 5 of you.</p>
+<div class="btn" style="margin-bottom:10px"><svg class="ic"><use href="#i-plus"/></svg>Add first expense</div>
+<div class="btn o">Invite friends · 1 of 5 joined</div></div>
+<div class="tab"><span class="on"><svg class="ic"><use href="#i-pin"/></svg>Overview</span><span><svg class="ic"><use href="#i-rec"/></svg>Expenses</span><span><svg class="ic"><use href="#i-swap"/></svg>Settle</span><span><svg class="ic"><use href="#i-ppl"/></svg>People</span></div></div></div>
+
+</div></div>
