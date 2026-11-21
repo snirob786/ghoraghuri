@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { dayLabel, todayIso } from '../../../../src/features/expenses/dates';
@@ -13,13 +13,16 @@ import { Button } from '../../../../src/ui/Button';
 import { EmptyState } from '../../../../src/ui/EmptyState';
 import { ListRow } from '../../../../src/ui/ListRow';
 import { Money } from '../../../../src/ui/Money';
+import { ScreenHeader } from '../../../../src/ui/ScreenHeader';
 
 const keyOf = (p: Payment) => `${p.fromId}:${p.toId}:${p.amount}`;
 
 export default function Settle() {
+  const router = useRouter();
   const service = useTourService();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [summary, setSummary] = useState<TourSummary | null>(null);
+  const [tourName, setTourName] = useState('');
   const [error, setError] = useState('');
   const [confirmUndoId, setConfirmUndoId] = useState<string | null>(null);
   const undoing = useRef(false);
@@ -27,6 +30,7 @@ export default function Settle() {
   useFocusEffect(
     useCallback(() => {
       setSummary(service.tourSummary(id));
+      setTourName(service.getTour(id)?.name ?? '');
       setConfirmUndoId(null);
     }, [service, id]),
   );
@@ -35,11 +39,15 @@ export default function Settle() {
 
   const { members, transfers, balances, addsUp, payments, reopened } = summary;
   const name = (memberId: string) => members.find((m) => m.id === memberId)?.name ?? 'Someone';
+  const header = <ScreenHeader eyebrow={tourName} title="Settle up" />;
 
   if (isEmptyTour(summary)) {
     return (
       <View style={styles.screen}>
-        <EmptyState title="Nothing to settle yet" body="Add an expense or record money in first, then come back to even everyone out." />
+        <View style={styles.emptyHeader}>{header}</View>
+        <EmptyState title="Nothing to settle yet" body="Add an expense or record money in first, then come back to even everyone out.">
+          <Button title="Add expense" onPress={() => router.push(`/tour/${id}/expense-form`)} />
+        </EmptyState>
       </View>
     );
   }
@@ -79,7 +87,7 @@ export default function Settle() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Settle up</Text>
+      {header}
       {addsUp ? (
         <Text style={text.say}>
           {payments.length === 0 && allEven ? 'Everyone is settled' : 'A few payments left to even everyone out'}
@@ -160,8 +168,8 @@ export default function Settle() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { padding: space.lg, paddingBottom: space.xl, gap: space.md },
-  title: { ...text.title, paddingTop: 36 },
+  content: { padding: space.lg, paddingTop: 0, paddingBottom: space.xl, gap: space.md },
+  emptyHeader: { paddingHorizontal: space.lg },
   card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: space.lg, gap: space.md },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm },
   who: { flex: 1, fontFamily: fontFamily.bold, fontSize: 16, color: colors.forest },

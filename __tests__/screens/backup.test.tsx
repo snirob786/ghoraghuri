@@ -34,6 +34,15 @@ describe('Backup screen', () => {
     expect(screen.getByText(/stored only on this phone/)).toBeTruthy();
   });
 
+  it('has a Backup header and a Back arrow', async () => {
+    const { ui } = await setupApp();
+    await render(ui(<Backup />));
+    expect(screen.getByRole('header', { name: 'Backup' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Restore from backup' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
   it('copies the exported JSON and shows Copied', async () => {
     const app = await setupApp();
     seedBandarban(app.service);

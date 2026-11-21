@@ -7,6 +7,7 @@ import { MAX_MEMBERS, MemberHasBalanceError, type TourSummary } from '../../../.
 import { colors, fontFamily, minTap, radius, space, text } from '../../../../src/theme/tokens';
 import { Button } from '../../../../src/ui/Button';
 import { Money } from '../../../../src/ui/Money';
+import { ScreenHeader } from '../../../../src/ui/ScreenHeader';
 
 type Member = TourSummary['members'][number];
 
@@ -16,6 +17,7 @@ export default function People() {
   const service = useTourService();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [summary, setSummary] = useState<TourSummary | null>(null);
+  const [tourName, setTourName] = useState('');
   const [name, setName] = useState('');
   const [isPotHolder, setIsPotHolder] = useState(false);
   const [addError, setAddError] = useState('');
@@ -25,6 +27,7 @@ export default function People() {
   useFocusEffect(
     useCallback(() => {
       setSummary(service.tourSummary(id));
+      setTourName(service.getTour(id)?.name ?? '');
       setRemoveError(null);
       setConfirmId(null);
     }, [service, id]),
@@ -78,7 +81,7 @@ export default function People() {
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Text style={styles.title}>People</Text>
+      <ScreenHeader eyebrow={tourName} title="People" />
 
       <View style={styles.form}>
         <Text style={styles.label}>Add person</Text>
@@ -198,8 +201,7 @@ export default function People() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { padding: space.lg, paddingBottom: space.xl, gap: space.md },
-  title: { ...text.title, paddingTop: 36 },
+  content: { padding: space.lg, paddingTop: 0, paddingBottom: space.xl, gap: space.md },
   form: { backgroundColor: colors.surface, borderRadius: radius.card, padding: space.lg, gap: space.sm },
   label: { fontFamily: fontFamily.bold, fontSize: 13, color: colors.forest },
   sectionLabel: { paddingHorizontal: space.lg, paddingTop: space.md },

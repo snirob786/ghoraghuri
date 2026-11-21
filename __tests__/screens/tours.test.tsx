@@ -9,6 +9,9 @@ import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '..
 import { createTestDb } from '../helpers/testDb';
 import Tours from '../../app/index';
 import NewTour from '../../app/new-tour';
+import { StyleSheet } from 'react-native';
+import { space } from '../../src/theme/tokens';
+import { testInsets, withInsets } from '../helpers/safeArea';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 jest.mock('expo-router', () => ({
@@ -69,6 +72,15 @@ describe('Tours list', () => {
     expect(screen.getByText(/Across tours, you owe ৳1,056/)).toBeTruthy();
     await fireEvent.press(screen.getByText('Bandarban'));
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}`);
+  });
+
+  it('keeps the header below the status bar and + New tour above the gesture bar', async () => {
+    const { service, ui } = await setup();
+    service.startTour('Trip', 'Nirob', '2026-03-01');
+    await render(withInsets(ui(<Tours />)));
+    expect(StyleSheet.flatten(screen.getByTestId('tours-header').props.style).paddingTop).toBe(testInsets.top + space.md);
+    expect(StyleSheet.flatten(screen.getByTestId('tours-fab').props.style).bottom).toBe(testInsets.bottom + space.lg);
+    expect(screen.getByRole('header', { name: 'Ghoraghuri' })).toBeTruthy();
   });
 
   it('says all settled when the owner is level, and offers + New tour', async () => {
@@ -202,11 +214,14 @@ describe('New tour', () => {
     expect(screen.getByLabelText('Your name').props.value).toBe('Nirob');
   });
 
-  it('Cancel goes back', async () => {
+  it('Cancel and the Back arrow go back', async () => {
     const { ui } = await setup();
-    await render(ui(<NewTour />));
+    await render(withInsets(ui(<NewTour />)));
+    expect(screen.getByRole('header', { name: 'New tour' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(2);
+    expect(StyleSheet.flatten(screen.getByTestId('form-footer').props.style).paddingBottom).toBe(testInsets.bottom + space.lg);
   });
 
   it('creates the tour and opens its overview', async () => {

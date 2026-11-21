@@ -1,0 +1,78 @@
+import { ArrowLeft, ChevronLeft } from 'lucide-react-native';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, fontFamily, fontSize, minTap, space, text } from '../theme/tokens';
+import { Icon } from './Icon';
+
+type Props = {
+  title: string;
+  /** Small line above the title, e.g. the tour name on a tab. */
+  eyebrow?: string;
+  /** Small line below the title, e.g. dates and people. */
+  subtitle?: string;
+  /** Shows a back control when given. */
+  onBack?: () => void;
+  /** Spoken label of the back control. */
+  backLabel?: string;
+  /** Shows a text link ("< Tours") on its own line instead of the arrow. */
+  backText?: string;
+  right?: ReactNode;
+};
+
+/** The one screen header: below the status bar, title as a header, optional back control. */
+export function ScreenHeader({ title, eyebrow, subtitle, onBack, backLabel = 'Back', backText, right }: Props) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View testID="screen-header" style={[styles.wrap, { paddingTop: insets.top + space.md }]}>
+      {onBack && backText ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={backLabel}
+          onPress={onBack}
+          android_ripple={{ color: colors.ripple }}
+          style={({ pressed }) => [styles.backLink, pressed && styles.pressed]}
+        >
+          <Icon icon={ChevronLeft} color={colors.teal} />
+          <Text style={styles.backText}>{backText}</Text>
+        </Pressable>
+      ) : null}
+      <View style={styles.row}>
+        {onBack && !backText ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={backLabel}
+            onPress={onBack}
+            android_ripple={{ color: colors.ripple, borderless: true }}
+            style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+          >
+            <Icon icon={ArrowLeft} />
+          </Pressable>
+        ) : null}
+        <View style={styles.titles}>
+          {eyebrow ? (
+            <Text style={styles.eyebrow} numberOfLines={1}>
+              {eyebrow}
+            </Text>
+          ) : null}
+          <Text accessibilityRole="header" style={text.title}>
+            {title}
+          </Text>
+          {subtitle ? <Text style={text.small}>{subtitle}</Text> : null}
+        </View>
+        {right}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { paddingBottom: space.sm, gap: space.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  back: { minWidth: minTap, minHeight: minTap, alignItems: 'center', justifyContent: 'center', marginLeft: -space.md },
+  backLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: minTap, paddingRight: space.md, gap: space.xs },
+  backText: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.teal },
+  pressed: { opacity: 0.85 },
+  titles: { flex: 1, gap: 2 },
+  eyebrow: { fontFamily: fontFamily.bold, fontSize: fontSize.small, color: colors.muted },
+});

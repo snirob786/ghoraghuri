@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
-import { Linking, Platform } from 'react-native';
+import { Linking, Platform, StyleSheet } from 'react-native';
+import { space } from '../../src/theme/tokens';
+import { testInsets, withInsets } from '../helpers/safeArea';
 import { migrate } from '../../src/db/migrations';
 import { createRepo } from '../../src/db/repo';
 import { setClock } from '../../src/features/expenses/dates';
@@ -196,6 +198,32 @@ describe('Settle up screen', () => {
     mockParams = { id: service.startTour('Trip', 'Nirob', '2026-03-01').id };
     await render(ui(<Settle />));
     expect(screen.getByText('Nothing to settle yet')).toBeTruthy();
+  });
+
+  it('offers Add expense from the empty state', async () => {
+    const { service, ui } = await setup();
+    const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
+    mockParams = { id: tour.id };
+    await render(ui(<Settle />));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add expense' }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/expense-form`);
+  });
+
+  it('shows the tour name above the Settle up title', async () => {
+    await openSettle();
+    expect(screen.getByText('Bandarban')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Settle up' })).toBeTruthy();
+  });
+});
+
+describe('Forms sit inside the safe area', () => {
+  it('pads the money in footer above the gesture bar and the header below the status bar', async () => {
+    const { service, ui } = await setup();
+    mockParams = { id: seedBandarban(service).id };
+    await render(withInsets(ui(<MoneyIn />)));
+    expect(StyleSheet.flatten(screen.getByTestId('form-footer').props.style).paddingBottom).toBe(testInsets.bottom + space.lg);
+    expect(StyleSheet.flatten(screen.getByTestId('screen-header').props.style).paddingTop).toBe(testInsets.top + space.md);
+    expect(screen.getByRole('header', { name: 'Record money in' })).toBeTruthy();
   });
 });
 

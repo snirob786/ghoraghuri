@@ -11,6 +11,7 @@ import { Wallet } from 'lucide-react-native';
 import { Share, StyleSheet } from 'react-native';
 import { formatTourText } from '../../src/summary/format';
 import { formatDateRange } from '../../src/ui/formatDate';
+import { formatTaka } from '../../src/money/taka';
 import { colors, fontFamily } from '../../src/theme/tokens';
 import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
 import { createTestDb } from '../helpers/testDb';
@@ -135,17 +136,67 @@ describe('Overview', () => {
     expect(screen.getByText(/Payments were recorded, but balances changed/)).toBeTruthy();
   });
 
-  it('shows an empty state with no NaN for a tour without expenses', async () => {
+  it('shows a getting-started checklist with no NaN for a tour without expenses', async () => {
     const { service, ui } = await setup();
     const tour = service.startTour('Empty trip', 'Nirob', '2026-03-01');
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
     expect(screen.getByText('No expenses or money yet')).toBeTruthy();
     expect(screen.queryByText(/NaN|Infinity/)).toBeNull();
+    expect(screen.getByText('1. Add people')).toBeTruthy();
+    expect(screen.getByText('0 added')).toBeTruthy();
+    expect(screen.getByText('2. Add first expense')).toBeTruthy();
+    expect(screen.getByText('3. Record money in (optional)')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add people' }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/people`);
+    // The first expense opens the form itself, not the Expenses tab.
     await fireEvent.press(screen.getByRole('button', { name: 'Add first expense' }));
-    expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/expenses`);
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/expense-form`);
     await fireEvent.press(screen.getByRole('button', { name: 'Record money in' }));
-    expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/money-in`);
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/money-in`);
+  });
+
+  it('counts the people already added in the checklist', async () => {
+    const { service, ui } = await setup();
+    const tour = service.startTour('Empty trip', 'Nirob', '2026-03-01');
+    service.addMember(tour.id, 'Ayon', false);
+    service.addMember(tour.id, 'Dip', false);
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    expect(screen.getByText('2 added')).toBeTruthy();
+  });
+
+  it('shows the tour dates and people count under the name', async () => {
+    const { service, ui } = await setup();
+    const tour = service.startTour('Sajek', 'Nirob', '2025-12-11', '2025-12-14');
+    for (const name of ['Ayon', 'Arif', 'Dip', 'Sagar Da']) service.addMember(tour.id, name, false);
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    expect(screen.getByRole('header', { name: 'Sajek' })).toBeTruthy();
+    expect(screen.getByText('11 Dec – 14 Dec 2025 · 5 people')).toBeTruthy();
+  });
+
+  it('shows what each person paid under their name', async () => {
+    const { service, ui } = await setup();
+    mockParams = { id: seedBandarban(service).id };
+    await render(ui(<Overview />));
+    const paid = (name: string) =>
+      service
+        .tourSummary(mockParams.id)
+        .expenses.filter((e) => e.payerId === service.tourSummary(mockParams.id).members.find((m) => m.name === name)!.id)
+        .reduce((s, e) => s + e.amount, 0);
+    expect(paid('Sagar Da')).toBeGreaterThan(0);
+    expect(screen.getByText(`paid ${formatTaka(paid('Sagar Da'))}`)).toBeTruthy();
+    expect(screen.getAllByText(/^paid ৳/)).toHaveLength(5);
+  });
+
+  it('has a + Expense button that opens the expense form', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add expense' }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/expense-form`);
   });
 
   it('shows balances and the pot when money came in before any expense', async () => {

@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { dayLabel, todayIso } from '../../../src/features/expenses/dates';
 import { PayerPicker } from '../../../src/features/expenses/pickers';
 import { DiscardPrompt, useLeaveGuard } from '../../../src/features/forms/leaveGuard';
@@ -13,7 +13,7 @@ import { colors, fontFamily, minTap, radius, space, text } from '../../../src/th
 import { Button } from '../../../src/ui/Button';
 import { DateField } from '../../../src/ui/DateField';
 import { FieldMessage } from '../../../src/ui/FieldMessage';
-import { Icon } from '../../../src/ui/Icon';
+import { ScreenHeader } from '../../../src/ui/ScreenHeader';
 import { ListRow } from '../../../src/ui/ListRow';
 
 type Field = 'amount' | 'holder' | 'giver';
@@ -24,6 +24,7 @@ const moneyIn = (transfers: Transfer[]) => transfers.filter((t) => t.kind === 'c
 export default function MoneyIn() {
   const router = useRouter();
   const service = useTourService();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [members] = useState(() => service.tourSummary(id).members.filter((m) => !m.removed));
   const holders = members.filter((m) => m.isPotHolder);
@@ -114,12 +115,7 @@ export default function MoneyIn() {
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView ref={fields.scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.top}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={guard.back} style={styles.back}>
-            <Icon icon={ArrowLeft} />
-          </Pressable>
-          <Text style={text.title}>Record money in</Text>
-        </View>
+        <ScreenHeader title="Record money in" onBack={guard.back} />
 
         {guard.asking ? <DiscardPrompt onKeep={guard.keepEditing} onDiscard={guard.discard} /> : null}
 
@@ -218,7 +214,7 @@ export default function MoneyIn() {
         ) : null}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View testID="form-footer" style={[styles.footer, { paddingBottom: insets.bottom + space.lg }]}>
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
         <Button title="Save" accessibilityLabel="Save money in" variant="teal" onPress={save} disabled={saving} />
       </View>
@@ -228,9 +224,7 @@ export default function MoneyIn() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { padding: space.lg, paddingBottom: space.xl, gap: space.sm },
-  top: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingTop: 28 },
-  back: { width: minTap, height: minTap, alignItems: 'center', justifyContent: 'center' },
+  content: { padding: space.lg, paddingTop: 0, paddingBottom: space.xl, gap: space.sm },
   field: { gap: space.sm },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   currency: { fontFamily: fontFamily.extrabold, fontSize: 40, color: colors.forest },

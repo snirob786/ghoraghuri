@@ -1,14 +1,16 @@
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRef, useState, type Ref } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { todayIso } from '../src/features/expenses/dates';
 import { useFieldScroll } from '../src/features/forms/useFieldScroll';
 import { useTourService } from '../src/providers/providers';
 import type { TourService } from '../src/services/tourService';
-import { colors, fontFamily, fontSize, inset, minTap, radius, space, text } from '../src/theme/tokens';
+import { colors, fontFamily, fontSize, minTap, radius, space } from '../src/theme/tokens';
 import { Button } from '../src/ui/Button';
 import { DateField } from '../src/ui/DateField';
 import { FieldMessage } from '../src/ui/FieldMessage';
+import { ScreenHeader } from '../src/ui/ScreenHeader';
 
 type Field = 'name' | 'owner';
 
@@ -22,6 +24,7 @@ function lastOwnerName(service: TourService): string {
 export default function NewTour() {
   const router = useRouter();
   const service = useTourService();
+  const insets = useSafeAreaInsets();
   const [name, setName] = useState('');
   const [ownerName, setOwnerName] = useState(() => lastOwnerName(service));
   const [startDate, setStartDate] = useState(todayIso);
@@ -65,7 +68,7 @@ export default function NewTour() {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={text.title}>New tour</Text>
+        <ScreenHeader title="New tour" onBack={() => router.back()} />
         <View style={styles.field} onLayout={fields.at('name')}>
           <NameField
             label="Tour name"
@@ -124,7 +127,7 @@ export default function NewTour() {
         </View>
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View testID="form-footer" style={[styles.footer, { paddingBottom: insets.bottom + space.lg }]}>
         <FieldMessage message={error} />
         <View style={styles.footerRow}>
           <Button title="Cancel" variant="outline" style={styles.footerButton} onPress={() => router.back()} />
@@ -167,7 +170,7 @@ function NameField({ label, inputRef, onSubmitEditing, ...rest }: NameFieldProps
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { padding: space.lg, paddingTop: inset.formTop, gap: space.md },
+  content: { padding: space.lg, paddingTop: 0, gap: space.md },
   field: { gap: space.xs },
   label: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest },
   input: {

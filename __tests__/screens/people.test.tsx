@@ -91,6 +91,12 @@ describe('People', () => {
     expect(screen.getByLabelText('Name').props.value).toBe('');
   });
 
+  it('shows the tour name above the People title', async () => {
+    await open();
+    expect(screen.getByText('Bandarban')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'People' })).toBeTruthy();
+  });
+
   it('can add a pot holder', async () => {
     await open();
     await addPerson('Snigdha', true);

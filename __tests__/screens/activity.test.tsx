@@ -1,10 +1,12 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { formatDateTime } from '../../src/ui/formatDate';
 import { seedBandarban, setupApp } from '../helpers/appDb';
 import Activity from '../../app/tour/[id]/activity';
 
 let mockParams: { id: string } = { id: '' };
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, []),
 }));
@@ -87,7 +89,8 @@ describe('Activity log screen', () => {
 
   it('is read-only: no buttons or inputs', async () => {
     await open((app) => seedBandarban(app.service).id);
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    // The shared header's Back arrow is the only control.
+    expect(screen.queryAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Back']);
     expect(screen.queryAllByLabelText(/edit|delete/i)).toHaveLength(0);
     expect(screen.queryByText(/^(Edit|Delete)$/)).toBeNull();
   });
@@ -105,6 +108,17 @@ describe('Activity log screen', () => {
     mockParams = { id: tour.id };
     await render(app.ui(<Activity />));
     expect(screen.getByText('Nirob recorded ৳1,000 from a removed person to a removed person')).toBeTruthy();
+  });
+
+  it('has an Activity log header and a Back arrow, also when empty', async () => {
+    const app = await setupApp();
+    const tour = app.service.startTour('Trip', 'Nirob', '2026-01-01');
+    app.db.run('DELETE FROM activity');
+    mockParams = { id: tour.id };
+    await render(app.ui(<Activity />));
+    expect(screen.getByRole('header', { name: 'Activity log' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
   it('shows a friendly empty state when there is no activity', async () => {

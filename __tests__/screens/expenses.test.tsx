@@ -7,7 +7,9 @@ import { createTourService } from '../../src/services/tourService';
 import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
 import { createTestDb } from '../helpers/testDb';
 import { setClock } from '../../src/features/expenses/dates';
-import { colors } from '../../src/theme/tokens';
+import { colors, space } from '../../src/theme/tokens';
+import { StyleSheet } from 'react-native';
+import { testInsets, withInsets } from '../helpers/safeArea';
 import ExpenseForm from '../../app/tour/[id]/expense-form';
 import Expenses from '../../app/tour/[id]/(tabs)/expenses';
 
@@ -450,6 +452,20 @@ describe('Expenses list', () => {
     expect(mockRouter.push).toHaveBeenLastCalledWith(
       expect.stringMatching(new RegExp(`^/tour/${tour.id}/expense-form\\?expenseId=`)),
     );
+  });
+
+  it('shows the tour name above the Expenses title', async () => {
+    await openList();
+    expect(screen.getByText('Bandarban')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Expenses' })).toBeTruthy();
+  });
+
+  it('pads the expense form footer above the gesture bar', async () => {
+    const { service, ui } = await setup();
+    mockParams = { id: seedBandarban(service).id };
+    await render(withInsets(ui(<ExpenseForm />)));
+    expect(StyleSheet.flatten(screen.getByTestId('form-footer').props.style).paddingBottom).toBe(testInsets.bottom + space.lg);
+    expect(screen.getByRole('header', { name: 'New expense' })).toBeTruthy();
   });
 
   it('shows the empty state for a tour with no expenses', async () => {

@@ -1,16 +1,19 @@
 import * as Clipboard from 'expo-clipboard';
+import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BackupError, exportAll, importAll } from '../src/backup/backup';
 import { useDb } from '../src/providers/providers';
 import { colors, fontFamily, minTap, radius, space, text } from '../src/theme/tokens';
 import { Button } from '../src/ui/Button';
+import { ScreenHeader } from '../src/ui/ScreenHeader';
 
 const COPIED_MS = 2000;
 
 type Result = { kind: 'ok'; tours: number; skipped: number } | { kind: 'error'; message: string };
 
 export default function Backup() {
+  const router = useRouter();
   const db = useDb();
   const [pasted, setPasted] = useState('');
   const [result, setResult] = useState<Result | null>(null);
@@ -60,7 +63,7 @@ export default function Backup() {
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>Backup</Text>
+        <ScreenHeader title="Backup" onBack={() => router.back()} />
         <Text style={text.body}>
           Your trips are stored only on this phone. Export a backup now and then so a lost phone doesn't lose them.
         </Text>
@@ -74,7 +77,9 @@ export default function Backup() {
           {exportError ? <Text accessibilityRole="alert" style={styles.error}>{exportError}</Text> : null}
         </View>
 
-        <Text style={[styles.title, styles.restoreTitle]}>Restore from backup</Text>
+        <Text accessibilityRole="header" style={styles.restoreTitle}>
+          Restore from backup
+        </Text>
         <Text style={text.small}>
           Paste the backup text here. Trips already on this phone are left as they are.
         </Text>
@@ -110,9 +115,8 @@ export default function Backup() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { padding: space.lg, paddingBottom: space.xl, gap: space.md },
-  title: { ...text.title, paddingTop: 36 },
-  restoreTitle: { paddingTop: space.lg },
+  content: { padding: space.lg, paddingTop: 0, paddingBottom: space.xl, gap: space.md },
+  restoreTitle: { ...text.title, paddingTop: space.lg },
   actions: { flexDirection: 'row', gap: space.sm },
   action: { flex: 1 },
   input: {
