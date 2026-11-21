@@ -1,0 +1,198 @@
+import type { Repo } from '../db/repo';
+import { computeBalances, expensesNeedingPayer, potStatus } from '../money/balances';
+import { settlePayments } from '../money/settle';
+import type { Payment } from '../money/settle';
+import { checkCustomSplit, equalSplit } from '../money/split';
+import { formatTaka } from '../money/taka';
+import type { Expense, Member, Paisa, Tour, Transfer } from '../money/types';
+
+export const MAX_MEMBERS = 15;
+
+export class ValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ValidationError';
+  }
+}
+
+export class MemberHasBalanceError extends Error {
+  constructor(public readonly memberName: string, public readonly balance: Paisa) {
+    super(
+      balance > 0
+        ? `${memberName} is still owed ${formatTaka(balance)}. Settle up before removing them.`
+        : `${memberName} still owes ${formatTaka(-balance)}. Settle up before removing them.`,
+    );
+    this.name = 'MemberHasBalanceError';
+  }
+}
+
+export interface ExpenseInput {
+  tourId: string;
+  title: string;
+  category: string;
+  amount: Paisa;
+  payerId: string;
+  sharedBy: string[];
+  customShares?: Record<string, Paisa>;
+  date: string;
+}
+
+export interface TourSummary {
+  members: Member[];
+  expenses: Expense[];
+  transfers: Transfer[];
+  balances: Record<string, Paisa>;
+  addsUp: boolean;
+  pots: Record<string, Paisa>;
+  needsPayer: Expense[];
+  payments: Payment[];
+  settled: boolean;
+  reopened: boolean;
+}
+
+function requireAmount(amount: Paisa) {
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new ValidationError('Amount must be greater than zero.');
+}
+
+export function createTourService(repo: Repo) {
+  function requireTour(tourId: string): Tour {
+    const tour = repo.getTour(tourId);
+    if (!tour) throw new ValidationError('Tour not found.');
+    return tour;
+  }
+
+  function memberMap(tourId: string): Map<string, Member> {
+    return new Map(repo.listMembers(tourId).map((m) => [m.id, m]));
+  }
+
+  /** `keep` lists member ids already on the expense being edited, which may be removed members. */
+  function buildExpense(input: ExpenseInput, keep: Set<string>) {
+    const title = input.title.trim();
+    if (!title) throw new ValidationError('Title is required.');
+    requireAmount(input.amount);
+    if (!input.payerId) throw new ValidationError('Choose who paid.');
+    if (input.sharedBy.length === 0) throw new ValidationError('Choose at least one person to share the expense.');
+    const members = memberMap(input.tourId);
+    const usable = (id: string) => {
+      const m = members.get(id);
+      return !!m && (!m.removed || keep.has(id));
+    };
+    if (!usable(input.payerId)) throw new ValidationError('The payer is not a member of this tour.');
+    if (new Set(input.sharedBy).size !== input.sharedBy.length) throw new ValidationError('Duplicate people in the split.');
+    if (!input.sharedBy.every(usable)) throw new ValidationError('Everyone sharing must be a member of this tour.');
+
+    let shares: Record<string, Paisa>;
+    if (input.customShares) {
+      const keys = Object.keys(input.customShares);
+      if (keys.length !== input.sharedBy.length || !keys.every((k) => input.sharedBy.includes(k))) {
+        throw new ValidationError('Custom shares must cover exactly the people sharing the expense.');
+      }
+      if (!checkCustomSplit(input.amount, input.customShares).ok) {
+        throw new ValidationError('Custom shares must add up to the expense amount.');
+      }
+      shares = { ...input.customShares };
+    } else {
+      shares = equalSplit(input.amount, input.sharedBy);
+    }
+    return { tourId: input.tourId, title, category: input.category, amount: input.amount, payerId: input.payerId, shares, date: input.date };
+  }
+
+  function recordTransfer(
+    tourId: string, fromId: string, toId: string, amount: Paisa, date: string, kind: Transfer['kind'], note: string,
+  ): Transfer {
+    requireAmount(amount);
+    if (fromId === toId) throw new ValidationError('Sender and receiver must be different people.');
+    const members = memberMap(tourId);
+    if (!members.has(fromId) || !members.has(toId)) throw new ValidationError('Both people must be members of this tour.');
+    if (kind === 'contribution' && !members.get(toId)!.isPotHolder) {
+      throw new ValidationError('Contributions go to a pot holder.');
+    }
+    return repo.saveTransfer({ tourId, fromId, toId, amount, kind, date, note });
+  }
+
+  return {
+    startTour(name: string, ownerName: string, startDate: string, endDate?: string): Tour {
+      const tourName = name.trim();
+      const owner = ownerName.trim();
+      if (!tourName) throw new ValidationError('Tour name is required.');
+      if (!owner) throw new ValidationError('Owner name is required.');
+      const tour = repo.createTour({ name: tourName, startDate, endDate: endDate ?? null, ownerMemberId: '' });
+      const member = repo.addMember({ tourId: tour.id, name: owner, isPotHolder: false, isOwner: true, removed: false });
+      return repo.updateTour({ ...tour, ownerMemberId: member.id });
+    },
+
+    addMember(tourId: string, name: string, isPotHolder: boolean): Member {
+      requireTour(tourId);
+      const trimmed = name.trim();
+      if (!trimmed) throw new ValidationError('Member name is required.');
+      const existing = repo.listMembers(tourId);
+      if (existing.some((m) => m.name.toLowerCase() === trimmed.toLowerCase())) {
+        throw new ValidationError(`${trimmed} is already on this tour.`);
+      }
+      if (existing.filter((m) => !m.removed).length >= MAX_MEMBERS) {
+        throw new ValidationError(`A tour can have at most ${MAX_MEMBERS} members.`);
+      }
+      return repo.addMember({ tourId, name: trimmed, isPotHolder, isOwner: false, removed: false });
+    },
+
+    removeMember(tourId: string, memberId: string): Member {
+      const member = memberMap(tourId).get(memberId);
+      if (!member) throw new ValidationError('Member not found.');
+      if (member.isOwner) throw new ValidationError('The tour owner cannot be removed.');
+      if (member.removed) return member;
+      const { balances } = computeBalances(repo.listMembers(tourId), repo.listExpenses(tourId), repo.listTransfers(tourId));
+      const balance = balances[memberId] ?? 0;
+      if (balance !== 0) throw new MemberHasBalanceError(member.name, balance);
+      return repo.updateMember({ ...member, removed: true });
+    },
+
+    addExpense(input: ExpenseInput): Expense {
+      requireTour(input.tourId);
+      return repo.saveExpense(buildExpense(input, new Set()));
+    },
+
+    updateExpense(id: string, input: ExpenseInput): Expense {
+      const old = repo.listExpenses(input.tourId).find((e) => e.id === id);
+      if (!old) throw new ValidationError('Expense not found.');
+      const keep = new Set(Object.keys(old.shares));
+      if (old.payerId) keep.add(old.payerId);
+      return repo.saveExpense({ ...buildExpense(input, keep), id });
+    },
+
+    deleteExpense(id: string): void {
+      repo.deleteExpense(id);
+    },
+
+    recordContribution(tourId: string, fromId: string, toPotHolderId: string, amount: Paisa, date: string, note = ''): Transfer {
+      return recordTransfer(tourId, fromId, toPotHolderId, amount, date, 'contribution', note);
+    },
+
+    recordPayment(tourId: string, fromId: string, toId: string, amount: Paisa, date: string): Transfer {
+      return recordTransfer(tourId, fromId, toId, amount, date, 'payment', '');
+    },
+
+    tourSummary(tourId: string): TourSummary {
+      const members = repo.listMembers(tourId);
+      const expenses = repo.listExpenses(tourId);
+      const transfers = repo.listTransfers(tourId);
+      const { balances, addsUp } = computeBalances(members, expenses, transfers);
+      const pots: Record<string, Paisa> = {};
+      for (const m of members) if (m.isPotHolder) pots[m.id] = potStatus(m.id, expenses, transfers);
+      const removedIds = new Set(members.filter((m) => m.removed).map((m) => m.id));
+      const needsPayer = [
+        ...expensesNeedingPayer(expenses),
+        ...expenses.filter((e) => e.payerId !== null && removedIds.has(e.payerId)),
+      ];
+      const allZero = Object.values(balances).every((b) => b === 0);
+      const hasPayment = transfers.some((t) => t.kind === 'payment');
+      return {
+        members, expenses, transfers, balances, addsUp, pots, needsPayer,
+        payments: addsUp ? settlePayments(balances) : [],
+        settled: allZero && hasPayment,
+        reopened: hasPayment && !allZero,
+      };
+    },
+  };
+}
+
+export type TourService = ReturnType<typeof createTourService>;

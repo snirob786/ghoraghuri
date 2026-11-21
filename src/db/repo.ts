@@ -72,6 +72,19 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
       });
     },
 
+    updateTour(input: Tour): Tour {
+      return db.transaction(() => {
+        const old = getTour(input.id);
+        if (!old) throw new Error(`Tour not found: ${input.id}`);
+        const tour: Tour = { ...input, updatedAt: now() };
+        db.run('UPDATE tours SET name = ?, startDate = ?, endDate = ?, ownerMemberId = ?, updatedAt = ? WHERE id = ?', [
+          tour.name, tour.startDate, tour.endDate, tour.ownerMemberId, tour.updatedAt, tour.id,
+        ]);
+        log(tour.id, 'edit', 'tour', tour.id, old, tour);
+        return tour;
+      });
+    },
+
     addMember(input: NewMember): Member {
       const member: Member = { ...input, id: newId(), updatedAt: now() };
       return db.transaction(() => {
