@@ -34,3 +34,6 @@ export const text = {
 } as const;
 
 export const tabular = { fontVariant: ['tabular-nums' as const] };
+
+/** Category colours, cycled for extra categories. The legend text is the primary cue. */
+export const categoryPalette = [colors.teal, colors.forest, colors.marigold, '#7DD3C8', '#8A9594', '#B9C1C0'] as const;
