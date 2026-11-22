@@ -74,6 +74,27 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
       });
     },
 
+    updateTour(input: Tour): Tour {
+      return db.transaction(() => {
+        const old = getTour(input.id);
+        if (!old) throw new Error(`Tour not found: ${input.id}`);
+        const tour: Tour = { ...input, updatedAt: now() };
+        db.run('UPDATE tours SET name = ?, startDate = ?, endDate = ?, updatedAt = ? WHERE id = ?', [
+          tour.name, tour.startDate, tour.endDate, tour.updatedAt, tour.id,
+        ]);
+        log(tour.id, 'edit', 'tour', tour.id, old, tour);
+        return tour;
+      });
+    },
+
+    /** Everything of the tour goes or nothing does. Its activity log goes too, so there is nothing left to log to. */
+    deleteTour(id: string): void {
+      db.transaction(() => {
+        for (const table of ['activity', 'transfers', 'expenses', 'members']) db.run(`DELETE FROM ${table} WHERE tourId = ?`, [id]);
+        db.run('DELETE FROM tours WHERE id = ?', [id]);
+      });
+    },
+
     /** Tour and its owner member are written in one transaction so a failure never leaves an ownerless tour. */
     createTourWithOwner(input: {
       name: string; startDate: string; endDate: string | null; ownerName: string; ownerHoldsPot?: boolean;

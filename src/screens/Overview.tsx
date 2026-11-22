@@ -80,7 +80,9 @@ export default function Overview() {
   return (
     <View style={styles.screen}>
       {/* Headers are hidden and iPhones have no back button, so the tour always offers a way out. */}
-      <ScreenHeader title={name} subtitle={subtitle} onBack={() => router.replace('/')} backLabel="Back to tours" backText="Tours" />
+      <ScreenHeader title={name} subtitle={subtitle} onBack={() => router.replace('/')} backLabel="Back to tours" backText="Tours"
+        right={<Button title="Edit" accessibilityLabel="Edit tour" variant="onTeal" onPress={() => router.push(`/tour/${id}/edit`)} />}
+      />
       <ScrollView style={styles.screen} contentContainerStyle={!empty && styles.roomForButton}>
         <SummaryPanel>
           {empty ? null : <SummaryHeadline>{ownerSentenceText(ownerSentence(summary, owner?.id))}</SummaryHeadline>}

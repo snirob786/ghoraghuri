@@ -10,7 +10,7 @@ export function usePreventRemove(prevent: boolean, onBlocked: (e: { repeat: () =
 
 /** Tabs inside a tour; every other tour page is a stack screen pushed above them. */
 const TAB: Record<string, string> = { expenses: 'Expenses', settle: 'Settle', people: 'People' };
-const STACK: Record<string, string> = { activity: 'Activity', person: 'Person', 'money-in': 'MoneyIn', 'expense-form': 'ExpenseForm' };
+const STACK: Record<string, string> = { activity: 'Activity', edit: 'EditTour', person: 'Person', 'money-in': 'MoneyIn', 'expense-form': 'ExpenseForm' };
 
 /**
  * Screens keep calling `router.push('/tour/<id>/settle')`-style paths; this maps them onto
@@ -19,6 +19,8 @@ const STACK: Record<string, string> = { activity: 'Activity', person: 'Person', 
 export function useRouter() {
   const nav = useNavigation();
   const go = (href: string, replace: boolean) => {
+    // A second tap lands on a screen that is already covered: it must not stack a second, stale copy.
+    if (!replace && !nav.isFocused()) return;
     const [path, query = ''] = href.split('?');
     const seg = path.split('/').filter(Boolean);
     // Parsed by hand: React Native's URLSearchParams silently ignores string input.

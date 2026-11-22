@@ -1,4 +1,5 @@
 import type { ActivityEntry, Repo } from '../db/repo';
+import { isRealDate } from '../features/expenses/dates';
 import { computeBalances, expensesNeedingPayer, potStatus } from '../money/balances';
 import { settlePayments } from '../money/settle';
 import type { Payment } from '../money/settle';
@@ -170,6 +171,23 @@ export function createTourService(repo: Repo) {
       if (!tourName) throw new ValidationError('Tour name is required.');
       if (!owner) throw new ValidationError('Owner name is required.');
       return repo.createTourWithOwner({ name: tourName, startDate, endDate: endDate ?? null, ownerName: owner, ownerHoldsPot }).tour;
+    },
+
+    updateTour(tourId: string, change: { name: string; startDate: string; endDate: string | null }): Tour {
+      const tour = requireTour(tourId);
+      const name = change.name.trim();
+      const { startDate, endDate } = change;
+      if (!name) throw new ValidationError('Tour name is required.');
+      if (!isRealDate(startDate) || (endDate !== null && !isRealDate(endDate))) throw new ValidationError('Choose a real date.');
+      if (endDate !== null && endDate < startDate) throw new ValidationError('The end date is before the start date.');
+      if (name === tour.name && startDate === tour.startDate && endDate === tour.endDate) return tour;
+      return repo.updateTour({ ...tour, name, startDate, endDate });
+    },
+
+    /** Permanent: the tour with its people, expenses, money entries and activity log. Other tours are untouched. */
+    deleteTour(tourId: string): void {
+      requireTour(tourId);
+      repo.deleteTour(tourId);
     },
 
     addMember(tourId: string, name: string, isPotHolder: boolean): Member {

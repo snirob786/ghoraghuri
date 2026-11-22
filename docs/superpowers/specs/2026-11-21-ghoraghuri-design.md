@@ -89,6 +89,7 @@ Every change is attributed to the owner in the activity log.
 9. Copy/share tour details: plain text to the clipboard or the phone's share sheet, so it pastes cleanly into WhatsApp and Facebook (Bangla and the ৳ sign must survive). **[Decided 2026-11-22]** It contains tour totals only: name, dates, number of people, budget, total expenses, balance left, spending per category and, in the full version, each shared expense's title and amount. It never contains anyone's balance, share, payer, settlement, treasurer cash or personal money.
 10. Activity log list per tour.
 11. Person details **[Decided 2026-11-22]**: tapping a person in Balances or People opens their page: position first, then how the balance adds up, what they pay or get to settle, personal money and expenses, their share of each expense, and money given and received.
+12. Edit tour **[Decided 2026-11-22]**: from the Overview header: change name and dates (logged), or delete. Delete confirms with what will be lost and offers Backup, then permanently removes that tour with its people, expenses, money entries and activity log in one transaction. This is the one exception to the append-only log.
 
 Members' view (read-only, with the same screens minus every edit control) is next phase.
 

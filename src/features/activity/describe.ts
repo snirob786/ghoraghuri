@@ -1,6 +1,7 @@
 import type { ActivityEntry } from '../../db/repo';
 import { formatTaka } from '../../money/taka';
 import type { Member } from '../../money/types';
+import { formatDateRange } from '../../ui/formatDate';
 
 /** Plain-language sentence for one activity entry. The owner is the only person who makes changes. */
 export function describeActivity(entry: ActivityEntry, members: Member[]): string {
@@ -20,8 +21,16 @@ export function describeActivity(entry: ActivityEntry, members: Member[]): strin
   const taka = (v: Record<string, unknown> | null) => formatTaka(Math.abs(Number(v?.amount ?? 0)));
 
   switch (entry.entityType) {
-    case 'tour':
-      return `${owner} started the tour`;
+    case 'tour': {
+      if (entry.action !== 'edit' || !oldV || !newV) return `${owner} started the tour`;
+      const renamed = oldV.name !== newV.name;
+      const moved = oldV.startDate !== newV.startDate || oldV.endDate !== newV.endDate;
+      const dates = formatDateRange(String(newV.startDate), newV.endDate ? String(newV.endDate) : null);
+      const rename = `${owner} renamed the tour from ${String(oldV.name)} to ${String(newV.name)}`;
+      if (renamed && moved) return `${rename} and changed the dates to ${dates}`;
+      if (renamed) return rename;
+      return `${owner} changed the tour dates to ${dates}`;
+    }
 
     case 'member': {
       const name = String(cur.name ?? 'someone');

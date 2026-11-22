@@ -22,7 +22,12 @@ export function openSqliteDb(name = 'ghoraghuri.db'): Db {
         sqlite.executeSync('COMMIT');
         return result;
       } catch (e) {
-        sqlite.executeSync('ROLLBACK');
+        try {
+          sqlite.executeSync('ROLLBACK');
+        } catch (rollbackError) {
+          // SQLite had already rolled back; the first error is the one that matters.
+          console.error(rollbackError);
+        }
         throw e;
       }
     },

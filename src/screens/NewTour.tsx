@@ -152,7 +152,7 @@ type NameFieldProps = {
   onSubmitEditing?: () => void;
 };
 
-function NameField({ label, inputRef, onSubmitEditing, ...rest }: NameFieldProps) {
+export function NameField({ label, inputRef, onSubmitEditing, ...rest }: NameFieldProps) {
   return (
     <>
       <Text style={styles.label}>{label}</Text>

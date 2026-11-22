@@ -28,13 +28,16 @@ export default function Backup() {
   async function copyBackup() {
     setExportError('');
     try {
-      await Clipboard.setString(exportAll(db));
+      const backup = exportAll(db);
+      Clipboard.setString(backup);
+      // Android drops text that is too large without an error, so read it back before saying Copied.
+      if ((await Clipboard.getString()) !== backup) throw new Error('The clipboard did not take the backup');
       setCopied(true);
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => setCopied(false), COPIED_MS);
     } catch {
       setCopied(false);
-      setExportError('Could not copy the backup. Please try again.');
+      setExportError('Could not copy the backup. Use Export backup instead.');
     }
   }
 
