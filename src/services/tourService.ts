@@ -134,9 +134,19 @@ export function createTourService(repo: Repo) {
 
   /** True when an expense or a contribution changed after the most recent payment was recorded. */
   function changedAfterLastPayment(tourId: string): boolean {
-    const kindOf = (json: string | null): string | undefined => (json ? (JSON.parse(json) as { kind?: string }).kind : undefined);
+    // Unreadable snapshots count as no information: kindOf is undefined, and an expense is treated as shared.
+    const snapshot = (json: string | null): { kind?: unknown; personalOf?: unknown } | undefined => {
+      if (!json) return undefined;
+      try {
+        const v: unknown = JSON.parse(json);
+        return typeof v === 'object' && v !== null ? (v as { kind?: unknown; personalOf?: unknown }) : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+    const kindOf = (json: string | null): unknown => snapshot(json)?.kind;
     // Personal expenses never change who owes whom, so they must not "reopen" a settled tour.
-    const isPersonal = (json: string | null): boolean => !!json && (JSON.parse(json) as { personalOf?: string | null }).personalOf != null;
+    const isPersonal = (json: string | null): boolean => snapshot(json)?.personalOf != null;
     const log = repo.listActivity(tourId);
     let lastPayment = -1;
     log.forEach((a, i) => {
