@@ -9,16 +9,19 @@ import { colors, fontFamily, fontSize, radius, space, tabular } from '../theme/t
 export function SummaryPanel({ children }: { children: ReactNode }) {
   return (
     <View style={styles.panel}>
-      {/* A soft teal-to-deeper-teal wash: depth without blur, and text contrast only improves toward the dark end. */}
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Defs>
-          <LinearGradient id="panelWash" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={colors.teal} />
-            <Stop offset="1" stopColor={colors.tealWash} />
-          </LinearGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill="url(#panelWash)" />
-      </Svg>
+      {/* A soft teal wash, darker toward the bottom so the top edge meets the header without a seam.
+          The View fills the panel; on the Svg itself a percentage size would stop at the panel's padding. */}
+      <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Svg width="100%" height="100%">
+          <Defs>
+            <LinearGradient id="panelWash" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={colors.teal} />
+              <Stop offset="1" stopColor={colors.tealWash} />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#panelWash)" />
+        </Svg>
+      </View>
       {children}
     </View>
   );
