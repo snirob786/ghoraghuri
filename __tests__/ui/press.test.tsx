@@ -21,7 +21,7 @@ async function pressIn(el: Host) {
   });
 }
 
-const opacity = (el: Host) => StyleSheet.flatten(el.props.style as never)?.opacity;
+const opacity = (el: Host) => (StyleSheet.flatten(el.props.style as never) as { opacity?: number } | undefined)?.opacity;
 
 const people = [
   { id: 'a', name: 'Ayon' },

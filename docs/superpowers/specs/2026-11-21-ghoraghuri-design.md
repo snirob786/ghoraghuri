@@ -86,8 +86,10 @@ Every change is attributed to the owner in the activity log.
 6. Settle up: payments with "Pay with bKash" (opens the app if installed) and "Paid cash", each recorded by the owner.
 7. Empty new tour with first-step guidance and "add members" progress.
 8. People tab: members, pot holders, add or remove (owner only). Replaces the earlier Invite screen for v1; the Invite screen in `mockup-v1-invite-and-people.html` is next phase.
-9. Copy/share tour details: one button on the tour overview copies a plain-text summary to the clipboard, and a share action opens the phone's share sheet. Plain text only, no images, so it pastes cleanly into WhatsApp and Facebook (Bangla and the ৳ sign must survive). The summary contains: tour name and dates, total and per-person share, each person's paid/balance with words (owes or gets), the expense list (title, amount, who paid), spending per category, and the settle-up payments. Short enough for a chat message, with a longer "full details" option. (Not yet drawn.) **[Call]** on exact contents.
+9. Copy/share tour details: plain text to the clipboard or the phone's share sheet, so it pastes cleanly into WhatsApp and Facebook (Bangla and the ৳ sign must survive). **[Decided 2026-11-22]** It contains tour totals only: name, dates, number of people, budget, total expenses, balance left, spending per category and, in the full version, each shared expense's title and amount. It never contains anyone's balance, share, payer, settlement, treasurer cash or personal money.
 10. Activity log list per tour.
+11. Person details **[Decided 2026-11-22]**: tapping a person in Balances or People opens their page: position first, then how the balance adds up, what they pay or get to settle, personal money and expenses, their share of each expense, and money given and received.
+12. Edit tour **[Decided 2026-11-22]**: from the Overview header: change name and dates (logged), or delete. Delete confirms with what will be lost and offers Backup, then permanently removes that tour with its people, expenses, money entries and activity log in one transaction. This is the one exception to the append-only log.
 
 Members' view (read-only, with the same screens minus every edit control) is next phase.
 

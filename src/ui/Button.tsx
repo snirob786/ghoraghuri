@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'rea
 import { colors, fontFamily, fontSize, minTap, radius, space } from '../theme/tokens';
 import { ripple, withPressed } from './press';
 
-type Variant = 'primary' | 'teal' | 'outline';
+type Variant = 'primary' | 'teal' | 'outline' | 'quiet' | 'onTeal' | 'danger';
 type Props = {
   title: string;
   onPress: () => void;
@@ -32,12 +32,20 @@ const labelColor: Record<Variant, string> = {
   primary: colors.onMarigold,
   teal: colors.surface,
   outline: colors.teal,
+  quiet: colors.teal,
+  onTeal: colors.surface,
+  danger: colors.surface,
 };
 
 const containerStyles = StyleSheet.create({
   primary: { backgroundColor: colors.marigold },
   teal: { backgroundColor: colors.teal },
   outline: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.teal },
+  quiet: { backgroundColor: 'transparent' },
+  /** Secondary action on the teal header. */
+  onTeal: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.onTeal },
+  /** The confirming tap of something that cannot be undone. */
+  danger: { backgroundColor: colors.owes },
 });
 
 const styles = StyleSheet.create({
@@ -48,7 +56,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
+    paddingVertical: space.xs,
+    overflow: 'hidden',
   },
-  label: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body },
+  label: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body, textAlign: 'center' },
   disabled: { opacity: 0.5 },
 });

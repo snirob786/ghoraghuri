@@ -6,10 +6,10 @@ import { ServiceProvider } from '../../src/providers/providers';
 import { createTourService } from '../../src/services/tourService';
 import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
 import { createTestDb } from '../helpers/testDb';
-import People from '../../app/tour/[id]/(tabs)/people';
+import People from '../../src/screens/People';
 
 let mockParams: { id: string } = { id: '' };
-jest.mock('expo-router', () => ({
+jest.mock('../../src/navigation/router', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, []),
@@ -47,7 +47,7 @@ function seedBandarban(svc: ReturnType<typeof createTourService>) {
 
 async function addPerson(name: string, pot = false) {
   await fireEvent.changeText(screen.getByLabelText('Name'), name);
-  if (pot) await fireEvent(screen.getByLabelText('Holds the pot'), 'valueChange', true);
+  if (pot) await fireEvent(screen.getByLabelText('Treasurer'), 'valueChange', true);
   await fireEvent.press(screen.getByRole('button', { name: 'Add' }));
 }
 
@@ -60,12 +60,12 @@ async function open() {
 }
 
 describe('People', () => {
-  it('lists people with Owner and Holds the pot tags and balances in words', async () => {
+  it('lists people with Owner and Treasurer tags and balances in words', async () => {
     await open();
     for (const name of ['Nirob', 'Ayon', 'Arif', 'Sagar Da', 'Dip']) expect(screen.getByText(name)).toBeTruthy();
     expect(screen.getByText('Owner')).toBeTruthy();
-    expect(screen.getByLabelText('Sagar Da holds the pot').props.value).toBe(true);
-    for (const name of ['Nirob', 'Ayon', 'Arif', 'Dip']) expect(screen.getByLabelText(`${name} holds the pot`).props.value).toBe(false);
+    // Only Sagar Da carries the Treasurer tag.
+    expect(screen.getAllByText('Treasurer')).toHaveLength(1);
     expect(screen.getAllByText(/gets/)).toHaveLength(1);
     expect(screen.getAllByText(/owes/)).toHaveLength(4);
     expect(screen.getByText(/−৳1,116/)).toBeTruthy();
@@ -93,10 +93,10 @@ describe('People', () => {
 
   it('explains what holding the pot means', async () => {
     await open();
-    expect(screen.getByText('Turn on if friends hand you cash up front to pay for things.')).toBeTruthy();
+    expect(screen.getByText('The treasurer keeps the tour money: friends hand them cash and they pay for things.')).toBeTruthy();
   });
 
-  it('shows the tour name above the People title', async () => {
+  it('shows the tour name with the People title', async () => {
     await open();
     expect(screen.getByText('Bandarban')).toBeTruthy();
     expect(screen.getByRole('header', { name: 'People' })).toBeTruthy();
@@ -105,7 +105,7 @@ describe('People', () => {
   it('can add a pot holder', async () => {
     await open();
     await addPerson('Snigdha', true);
-    expect(screen.getByLabelText('Snigdha holds the pot').props.value).toBe(true);
+    expect(screen.getAllByText('Treasurer')).toHaveLength(2);
   });
 
   it('refuses a duplicate name case-insensitively with an inline error', async () => {
@@ -179,10 +179,12 @@ describe('People', () => {
   });
   it('lets the owner be made the pot holder, logged as an edit', async () => {
     const { service, tour } = await open();
-    await fireEvent(screen.getByLabelText('Nirob holds the pot'), 'valueChange', true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit Nirob' }));
+    await fireEvent(screen.getByLabelText('Nirob is the treasurer'), 'valueChange', true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save Nirob' }));
     const nirob = service.tourSummary(tour.id).members.find((m) => m.name === 'Nirob')!;
     expect(nirob.isPotHolder).toBe(true);
-    expect(screen.getByLabelText('Nirob holds the pot').props.value).toBe(true);
+    expect(screen.getAllByText('Treasurer')).toHaveLength(2);
     const last = service.listActivity(tour.id).at(-1)!;
     expect([last.action, last.entityType, last.entityId]).toEqual(['edit', 'member', nirob.id]);
   });
@@ -190,10 +192,12 @@ describe('People', () => {
   it('turns the pot off for Sagar Da without changing any balance', async () => {
     const { service, tour } = await open();
     const before = service.tourSummary(tour.id).balances;
-    await fireEvent(screen.getByLabelText('Sagar Da holds the pot'), 'valueChange', false);
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit Sagar Da' }));
+    await fireEvent(screen.getByLabelText('Sagar Da is the treasurer'), 'valueChange', false);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save Sagar Da' }));
     expect(service.tourSummary(tour.id).members.find((m) => m.name === 'Sagar Da')!.isPotHolder).toBe(false);
     expect(service.tourSummary(tour.id).balances).toEqual(before);
-    expect(screen.getByLabelText('Sagar Da holds the pot').props.value).toBe(false);
+    expect(screen.queryByText('Treasurer')).toBeNull();
   });
 
   it('offers no pot switch for removed people', async () => {
@@ -207,6 +211,6 @@ describe('People', () => {
       </ServiceProvider>,
     );
     expect(screen.getByText('Temp')).toBeTruthy();
-    expect(screen.queryByLabelText('Temp holds the pot')).toBeNull();
+    expect(screen.queryByLabelText('Temp is the treasurer')).toBeNull();
   });
 });

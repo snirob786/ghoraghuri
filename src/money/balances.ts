@@ -12,6 +12,7 @@ export function computeBalances(
 
   for (const m of members) add(m.id, 0);
   for (const e of expenses) {
+    if (e.personalOf !== null) continue;
     if (e.payerId !== null) add(e.payerId, e.amount);
     for (const [id, share] of Object.entries(e.shares)) add(id, -share);
   }
@@ -24,15 +25,15 @@ export function computeBalances(
   return { balances, addsUp: sum === 0 };
 }
 
-/** Cash held by a pot holder: received - paid out for expenses - sent onward. Negative means short. */
+/** Cash held by a treasurer: received (including their own money added) - paid out for expenses - sent onward. Negative means short. */
 export function potStatus(holderId: string, expenses: Expense[], transfers: Transfer[]): Paisa {
   let cash = 0;
   for (const t of transfers) {
     if (t.toId === holderId) cash += t.amount;
-    if (t.fromId === holderId) cash -= t.amount;
+    if (t.fromId === holderId && t.toId !== holderId) cash -= t.amount;
   }
   for (const e of expenses) {
-    if (e.payerId === holderId) cash -= e.amount;
+    if (e.personalOf === null && e.payerId === holderId) cash -= e.amount;
   }
   return cash;
 }

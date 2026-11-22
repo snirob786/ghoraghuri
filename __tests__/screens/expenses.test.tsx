@@ -11,12 +11,12 @@ import { colors, space } from '../../src/theme/tokens';
 import { StyleSheet } from 'react-native';
 import { testInsets, withInsets } from '../helpers/safeArea';
 import { withSnackbar } from '../helpers/snackbar';
-import ExpenseForm from '../../app/tour/[id]/expense-form';
-import Expenses from '../../app/tour/[id]/(tabs)/expenses';
+import ExpenseForm from '../../src/screens/ExpenseForm';
+import Expenses from '../../src/screens/Expenses';
 
 let mockParams: { id: string; expenseId?: string } = { id: '' };
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
-jest.mock('expo-router', () => ({
+jest.mock('../../src/navigation/router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, []),

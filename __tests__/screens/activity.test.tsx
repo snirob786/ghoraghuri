@@ -1,11 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { formatDateTime } from '../../src/ui/formatDate';
 import { seedBandarban, setupApp } from '../helpers/appDb';
-import Activity from '../../app/tour/[id]/activity';
+import Activity from '../../src/screens/Activity';
 
 let mockParams: { id: string } = { id: '' };
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
-jest.mock('expo-router', () => ({
+jest.mock('../../src/navigation/router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, []),

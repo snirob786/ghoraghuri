@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, fontFamily, minTap, radius, space } from '../../theme/tokens';
 import { Button } from '../../ui/Button';
+import { avatarColor } from '../../ui/Avatar';
 import { Chip } from '../../ui/Chip';
 import { Icon } from '../../ui/Icon';
 import { ripple, withPressed } from '../../ui/press';
@@ -93,7 +94,7 @@ export function PayerPicker({
             android_ripple={ripple}
             style={withPressed(styles.payer)}
           >
-            <View style={[styles.avatar, selected && styles.avatarSelected]}>
+            <View style={[styles.avatar, { backgroundColor: avatarColor(p.id) }, selected && styles.avatarSelected]}>
               <Text style={styles.avatarLetter}>{p.name.charAt(0).toUpperCase()}</Text>
               {selected ? (
                 <View style={styles.badge}>

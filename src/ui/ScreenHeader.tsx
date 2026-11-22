@@ -7,7 +7,7 @@ import { Icon } from './Icon';
 
 type Props = {
   title: string;
-  /** Small line above the title, e.g. the tour name on a tab. */
+  /** Small context line under the title, e.g. the tour name on a tab. */
   eyebrow?: string;
   /** Small line below the title, e.g. dates and people. */
   subtitle?: string;
@@ -20,7 +20,7 @@ type Props = {
   right?: ReactNode;
 };
 
-/** The one screen header: below the status bar, title as a header, optional back control. */
+/** The one screen header: fixed teal bar under the status bar, title as a header, optional back control. */
 export function ScreenHeader({ title, eyebrow, subtitle, onBack, backLabel = 'Back', backText, right }: Props) {
   const insets = useSafeAreaInsets();
   return (
@@ -30,10 +30,10 @@ export function ScreenHeader({ title, eyebrow, subtitle, onBack, backLabel = 'Ba
           accessibilityRole="button"
           accessibilityLabel={backLabel}
           onPress={onBack}
-          android_ripple={{ color: colors.ripple }}
+          android_ripple={{ color: colors.tealDeep }}
           style={({ pressed }) => [styles.backLink, pressed && styles.pressed]}
         >
-          <Icon icon={ChevronLeft} color={colors.teal} />
+          <Icon icon={ChevronLeft} color={colors.surface} />
           <Text style={styles.backText}>{backText}</Text>
         </Pressable>
       ) : null}
@@ -43,22 +43,22 @@ export function ScreenHeader({ title, eyebrow, subtitle, onBack, backLabel = 'Ba
             accessibilityRole="button"
             accessibilityLabel={backLabel}
             onPress={onBack}
-            android_ripple={{ color: colors.ripple, borderless: true }}
+            android_ripple={{ color: colors.tealDeep, borderless: true }}
             style={({ pressed }) => [styles.back, pressed && styles.pressed]}
           >
-            <Icon icon={ArrowLeft} />
+            <Icon icon={ArrowLeft} color={colors.surface} />
           </Pressable>
         ) : null}
         <View style={styles.titles}>
+          <Text accessibilityRole="header" style={styles.titleText}>
+            {title}
+          </Text>
           {eyebrow ? (
-            <Text style={styles.eyebrow} numberOfLines={1}>
+            <Text style={styles.context} numberOfLines={1}>
               {eyebrow}
             </Text>
           ) : null}
-          <Text accessibilityRole="header" style={text.title}>
-            {title}
-          </Text>
-          {subtitle ? <Text style={text.small}>{subtitle}</Text> : null}
+          {subtitle ? <Text style={styles.context}>{subtitle}</Text> : null}
         </View>
         {right}
       </View>
@@ -67,12 +67,13 @@ export function ScreenHeader({ title, eyebrow, subtitle, onBack, backLabel = 'Ba
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingBottom: space.sm, gap: space.xs },
+  wrap: { backgroundColor: colors.teal, paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   back: { minWidth: minTap, minHeight: minTap, alignItems: 'center', justifyContent: 'center', marginLeft: -space.md },
   backLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: minTap, paddingRight: space.md, gap: space.xs },
-  backText: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.teal },
+  backText: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.surface },
   pressed: { opacity: 0.85 },
   titles: { flex: 1, gap: 2 },
-  eyebrow: { fontFamily: fontFamily.bold, fontSize: fontSize.small, color: colors.muted },
+  context: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.onTeal },
+  titleText: { ...text.title, fontSize: fontSize.large, color: colors.surface },
 });

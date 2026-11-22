@@ -1,20 +1,26 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import * as Clipboard from 'expo-clipboard';
+import Clipboard from '@react-native-clipboard/clipboard';
 import { Share } from 'react-native';
 import { exportAll } from '../../src/backup/backup';
 import { seedBandarban, setupApp } from '../helpers/appDb';
-import Backup from '../../app/backup';
-import Overview from '../../app/tour/[id]/(tabs)/index';
-import Tours from '../../app/index';
+import Backup from '../../src/screens/Backup';
+import Overview from '../../src/screens/Overview';
+import Tours from '../../src/screens/Tours';
 
 let mockParams: { id: string } = { id: '' };
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
-jest.mock('expo-router', () => ({
+jest.mock('../../src/navigation/router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, []),
 }));
-jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn().mockResolvedValue(true) }));
+jest.mock('@react-native-clipboard/clipboard', () => {
+  let held = '';
+  return {
+    __esModule: true,
+    default: { setString: jest.fn((s: string) => void (held = s)), getString: jest.fn(() => Promise.resolve(held)) },
+  };
+});
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -48,11 +54,21 @@ describe('Backup screen', () => {
     seedBandarban(app.service);
     await render(app.ui(<Backup />));
     await fireEvent.press(screen.getByRole('button', { name: 'Copy backup' }));
-    expect(Clipboard.setStringAsync).toHaveBeenCalledTimes(1);
-    const copied = (Clipboard.setStringAsync as jest.Mock).mock.calls[0][0] as string;
+    expect(Clipboard.setString).toHaveBeenCalledTimes(1);
+    const copied = (Clipboard.setString as jest.Mock).mock.calls[0][0] as string;
     expect(JSON.parse(copied).version).toBe(1);
     expect(JSON.parse(copied).tours).toHaveLength(1);
     expect(await screen.findByText('Copied')).toBeTruthy();
+  });
+
+  it('does not say Copied when the clipboard silently dropped the backup', async () => {
+    (Clipboard.setString as jest.Mock).mockImplementationOnce(() => {}); // what Android does with text that is too large
+    const app = await setupApp();
+    seedBandarban(app.service);
+    await render(app.ui(<Backup />));
+    await fireEvent.press(screen.getByRole('button', { name: 'Copy backup' }));
+    expect(await screen.findByText('Could not copy the backup. Use Export backup instead.')).toBeTruthy();
+    expect(screen.queryByText('Copied')).toBeNull();
   });
 
   it('opens the share sheet with the exported JSON', async () => {

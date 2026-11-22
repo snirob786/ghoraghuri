@@ -250,7 +250,6 @@ describe('tourService', () => {
       ['sharer not a member', (c) => c.svc.addExpense({ ...base(c), sharedBy: ['nope'] })],
       ['bad custom shares', (c) => c.svc.addExpense({ ...base(c), customShares: { [c.idMap[ids.ayon]]: 100 } })],
       ['contribution amount 0', (c) => c.svc.recordContribution(c.tour.id, c.idMap[ids.ayon], c.idMap[ids.sagar], 0, '2026-01-01')],
-      ['contribution from === to', (c) => c.svc.recordContribution(c.tour.id, c.idMap[ids.sagar], c.idMap[ids.sagar], 5, '2026-01-01')],
       ['contribution to non pot holder', (c) => c.svc.recordContribution(c.tour.id, c.idMap[ids.sagar], c.idMap[ids.ayon], 5, '2026-01-01')],
       ['payment amount -1', (c) => c.svc.recordPayment(c.tour.id, c.idMap[ids.ayon], c.idMap[ids.sagar], -1, '2026-01-01')],
       ['payment from === to', (c) => c.svc.recordPayment(c.tour.id, c.idMap[ids.ayon], c.idMap[ids.ayon], 5, '2026-01-01')],

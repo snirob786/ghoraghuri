@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { colors, fontFamily, fontSize, radius, space } from '../theme/tokens';
+import { colors, fontFamily, fontSize, minTap, radius, space } from '../theme/tokens';
 import { Icon } from './Icon';
 import { ripple, withPressed } from './press';
 
@@ -27,7 +27,7 @@ export function Chip({ label, onPress, selected = false, accessibilityLabel }: P
 
 const styles = StyleSheet.create({
   chip: {
-    minHeight: 44,
+    minHeight: minTap,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import * as Clipboard from 'expo-clipboard';
+import Clipboard from '@react-native-clipboard/clipboard';
 import type { ReactElement } from 'react';
 import { migrate } from '../../src/db/migrations';
 import { createRepo } from '../../src/db/repo';
@@ -15,17 +15,17 @@ import { formatTaka } from '../../src/money/taka';
 import { colors, fontFamily } from '../../src/theme/tokens';
 import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
 import { createTestDb } from '../helpers/testDb';
-import Overview from '../../app/tour/[id]/(tabs)/index';
+import Overview from '../../src/screens/Overview';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 let mockParams: { id: string } = { id: '' };
-jest.mock('expo-router', () => ({
+jest.mock('../../src/navigation/router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, []),
 }));
 
-jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn().mockResolvedValue(true) }));
+jest.mock('@react-native-clipboard/clipboard', () => ({ __esModule: true, default: { setString: jest.fn() } }));
 
 async function setup() {
   const db = await createTestDb();
@@ -70,12 +70,12 @@ describe('Overview', () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/settle`);
   });
 
-  it('has a Record money in button that opens the money-in form', async () => {
+  it('has a Add to tour budget button that opens the money-in form', async () => {
     const { service, ui } = await setup();
     const tour = seedBandarban(service);
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    await fireEvent.press(screen.getByRole('button', { name: 'Record money in' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add to tour budget' }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/money-in`);
   });
 
@@ -106,14 +106,14 @@ describe('Overview', () => {
     const { service, ui } = await setup();
     mockParams = { id: seedBandarban(service).id };
     await render(ui(<Overview />));
-    expect(screen.getByText(/Sagar Da: Pot is short ৳9,120/)).toBeTruthy();
+    expect(screen.getByText(/Sagar Da: Treasurer is short ৳9,120/)).toBeTruthy();
   });
 
   it('shows a pot shortfall in the banner style, not small red text', async () => {
     const { service, ui } = await setup();
     mockParams = { id: seedBandarban(service).id };
     await render(ui(<Overview />));
-    const style = StyleSheet.flatten(screen.getByText(/Sagar Da: Pot is short/).props.style);
+    const style = StyleSheet.flatten(screen.getByText(/Sagar Da: Treasurer is short/).props.style);
     expect(style.backgroundColor).toBe(colors.owesTint);
     expect(style.fontSize).toBeGreaterThanOrEqual(13);
   });
@@ -145,23 +145,22 @@ describe('Overview', () => {
     expect(screen.getByText(/Payments were recorded, but balances changed/)).toBeTruthy();
   });
 
-  it('shows a getting-started checklist with no NaN for a tour without expenses', async () => {
+  it('shows a guided start with one clear next step and no NaN for a tour without expenses', async () => {
     const { service, ui } = await setup();
     const tour = service.startTour('Empty trip', 'Nirob', '2026-03-01');
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    expect(screen.getByText('No expenses or money yet')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Who is coming along?' })).toBeTruthy();
+    expect(screen.queryByText('No expenses or money yet')).toBeNull();
     expect(screen.queryByText(/NaN|Infinity/)).toBeNull();
-    expect(screen.getByText('1. Add people')).toBeTruthy();
     expect(screen.getByText('0 added')).toBeTruthy();
-    expect(screen.getByText('2. Add first expense')).toBeTruthy();
-    expect(screen.getByText('3. Record money in (optional)')).toBeTruthy();
+    expect(screen.getByText('Budget')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Add people' }));
     expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/people`);
     // The first expense opens the form itself, not the Expenses tab.
     await fireEvent.press(screen.getByRole('button', { name: 'Add first expense' }));
     expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/expense-form`);
-    await fireEvent.press(screen.getByRole('button', { name: 'Record money in' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add to tour budget' }));
     expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/money-in`);
   });
 
@@ -173,6 +172,8 @@ describe('Overview', () => {
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
     expect(screen.getByText('2 added')).toBeTruthy();
+    // With friends added, the next step becomes the first expense.
+    expect(screen.getByRole('header', { name: 'Add your first expense' })).toBeTruthy();
   });
 
   it('shows the tour dates and people count under the name', async () => {
@@ -220,8 +221,8 @@ describe('Overview', () => {
     expect(screen.getByText('Total ৳0')).toBeTruthy();
     expect(screen.getByText(/\+৳500/)).toBeTruthy();
     expect(screen.getByText(/−৳500/)).toBeTruthy();
-    expect(screen.getByText('Sagar Da: Pot: ৳500 left')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Record money in' })).toBeTruthy();
+    expect(screen.getByText('Sagar Da: Treasurer is holding ৳500')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add to tour budget' })).toBeTruthy();
   });
 
   it('keeps showing balances when every expense is deleted but money in remains', async () => {
@@ -232,7 +233,7 @@ describe('Overview', () => {
     await render(ui(<Overview />));
     expect(screen.queryByText(/No expenses/)).toBeNull();
     expect(screen.getByText('You are owed ৳3,560')).toBeTruthy();
-    expect(screen.getByText('Sagar Da: Pot: ৳13,960 left')).toBeTruthy();
+    expect(screen.getByText('Sagar Da: Treasurer is holding ৳13,960')).toBeTruthy();
   });
 
   it('shows no each figure once a 6th person joins', async () => {
@@ -252,7 +253,7 @@ describe('Overview', () => {
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
     expect(screen.getByText('All settled')).toBeTruthy();
-    expect(screen.queryByText(/Pot/)).toBeNull();
+    expect(screen.queryByText(/Treasurer/)).toBeNull();
   });
 
   it('shows no pot line for a removed pot holder', async () => {
@@ -264,7 +265,7 @@ describe('Overview', () => {
     service.removeMember(tour.id, pot.id);
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    expect(screen.queryByText(/Pot/)).toBeNull();
+    expect(screen.queryByText(/Treasurer/)).toBeNull();
   });
 });
 
@@ -284,8 +285,9 @@ describe('Share bar', () => {
     try {
       const { text } = await shown();
       await fireEvent.press(screen.getByRole('button', { name: 'Copy details' }));
-      expect(Clipboard.setStringAsync).toHaveBeenCalledWith(text('full'));
-      expect(Clipboard.setStringAsync).toHaveBeenCalledWith(expect.stringContaining('Expenses'));
+      await act(async () => {}); // flush the awaited copy before reading the label
+      expect(Clipboard.setString).toHaveBeenCalledWith(text('full'));
+      expect(Clipboard.setString).toHaveBeenCalledWith(expect.stringContaining('Expenses'));
       expect(screen.getByText('Copied')).toBeTruthy();
       await act(async () => { jest.advanceTimersByTime(2100); });
       expect(screen.queryByText('Copied')).toBeNull();
@@ -297,14 +299,14 @@ describe('Share bar', () => {
   it('copies the short version', async () => {
     const { text } = await shown();
     await fireEvent.press(screen.getByRole('button', { name: 'Copy short version' }));
-    expect(Clipboard.setStringAsync).toHaveBeenCalledWith(text('short'));
+    expect(Clipboard.setString).toHaveBeenCalledWith(text('short'));
     expect(text('short')).not.toContain('Expenses');
   });
 
   it('makes Share the main button and the two copies secondary', async () => {
     await shown();
     const bg = (name: string) => StyleSheet.flatten(screen.getByRole('button', { name }).props.style).backgroundColor;
-    expect(bg('Share')).toBe(colors.marigold);
+    expect(bg('Share')).toBe(colors.teal);
     expect(bg('Copy details')).toBe('transparent');
     expect(bg('Copy short version')).toBe('transparent');
   });
@@ -318,7 +320,7 @@ describe('Share bar', () => {
   });
 
   it('shows a readable error when the clipboard rejects', async () => {
-    (Clipboard.setStringAsync as jest.Mock).mockRejectedValueOnce(new Error('denied'));
+    (Clipboard.setString as jest.Mock).mockImplementationOnce(() => { throw new Error('denied'); });
     await shown();
     await fireEvent.press(screen.getByRole('button', { name: 'Copy details' }));
     expect(screen.getByText('Could not copy. Please try again.')).toBeTruthy();
@@ -382,7 +384,7 @@ describe('Overview sentence', () => {
 });
 
 describe('Tab items', () => {
-  it('marks the active tab with a bold label and an indicator, not colour alone', async () => {
+  it('marks the active tab with a bold label and a filled pill, not colour alone', async () => {
     await render(
       <>
         <TabLabel title="Overview" focused color={colors.teal} />
@@ -394,7 +396,7 @@ describe('Tab items', () => {
     expect(StyleSheet.flatten(screen.getByText('Overview').props.style)).toMatchObject({ fontFamily: fontFamily.bold, fontSize: 12 });
     expect(StyleSheet.flatten(screen.getByText('Settle').props.style).fontFamily).toBe(fontFamily.semibold);
     const [active, inactive] = screen.getAllByTestId('tab-indicator');
-    expect(StyleSheet.flatten(active.props.style).backgroundColor).toBe(colors.teal);
+    expect(StyleSheet.flatten(active.props.style).backgroundColor).toBe(colors.tealTint);
     expect(StyleSheet.flatten(inactive.props.style).backgroundColor).toBe('transparent');
   });
 });

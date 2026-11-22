@@ -3,7 +3,7 @@ import { describeActivity } from '../../src/features/activity/describe';
 import type { Member } from '../../src/money/types';
 
 const member = (id: string, name: string, isOwner = false): Member => ({
-  id, tourId: 't', name, isPotHolder: false, isOwner, removed: false, updatedAt: '',
+  id, tourId: 't', name, isPotHolder: false, isOwner, removed: false, personalFund: 0, updatedAt: '',
 });
 const members = [member('o', 'Nirob', true), member('a', 'Ayon')];
 
@@ -36,10 +36,10 @@ describe('describeActivity', () => {
     );
   });
 
-  it('says edited for a member change that is not a removal', () => {
+  it('says who became treasurer', () => {
     const old = { name: 'Ayon', removed: false, isPotHolder: false };
     expect(describeActivity(entry({ entityType: 'member', action: 'edit', oldValue: old, newValue: { ...old, isPotHolder: true } }), members)).toBe(
-      'Nirob edited Ayon',
+      'Nirob made Ayon a treasurer',
     );
   });
 });

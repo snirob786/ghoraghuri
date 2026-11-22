@@ -11,11 +11,11 @@ export function migrate(db: Db): void {
     );
     CREATE TABLE IF NOT EXISTS members (
       id TEXT PRIMARY KEY, tourId TEXT NOT NULL, name TEXT NOT NULL, isPotHolder INTEGER NOT NULL,
-      isOwner INTEGER NOT NULL, removed INTEGER NOT NULL, updatedAt TEXT NOT NULL
+      isOwner INTEGER NOT NULL, removed INTEGER NOT NULL, personalFund INTEGER NOT NULL DEFAULT 0, updatedAt TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS expenses (
       id TEXT PRIMARY KEY, tourId TEXT NOT NULL, title TEXT NOT NULL, category TEXT NOT NULL,
-      amount INTEGER NOT NULL, payerId TEXT, shares TEXT NOT NULL, date TEXT NOT NULL, updatedAt TEXT NOT NULL
+      amount INTEGER NOT NULL, payerId TEXT, shares TEXT NOT NULL, personalOf TEXT, date TEXT NOT NULL, updatedAt TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS transfers (
       id TEXT PRIMARY KEY, tourId TEXT NOT NULL, fromId TEXT NOT NULL, toId TEXT NOT NULL,
@@ -26,6 +26,10 @@ export function migrate(db: Db): void {
       entityId TEXT NOT NULL, oldValue TEXT, newValue TEXT, at TEXT NOT NULL
     );
   `);
+  // Databases created before personal money lack these columns; add them in place so existing trips survive.
+  const has = (table: string, col: string) => db.all<{ name: string }>(`PRAGMA table_info(${table})`).some((c) => c.name === col);
+  if (!has('members', 'personalFund')) db.exec('ALTER TABLE members ADD COLUMN personalFund INTEGER NOT NULL DEFAULT 0');
+  if (!has('expenses', 'personalOf')) db.exec('ALTER TABLE expenses ADD COLUMN personalOf TEXT');
   if (db.all('SELECT version FROM schema_version').length === 0) {
     db.run('INSERT INTO schema_version (version) VALUES (?)', [SCHEMA_VERSION]);
   }

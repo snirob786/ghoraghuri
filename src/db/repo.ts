@@ -16,8 +16,8 @@ export interface ActivityEntry {
 }
 
 type NewTour = Omit<Tour, 'id' | 'updatedAt'>;
-type NewMember = Omit<Member, 'id' | 'updatedAt'>;
-type ExpenseInput = Omit<Expense, 'id' | 'updatedAt'> & { id?: string };
+type NewMember = Omit<Member, 'id' | 'updatedAt' | 'personalFund'> & { personalFund?: number };
+type ExpenseInput = Omit<Expense, 'id' | 'updatedAt' | 'personalOf'> & { id?: string; personalOf?: string | null };
 type TransferInput = Omit<Transfer, 'id' | 'updatedAt'> & { id?: string };
 
 interface MemberRow extends Omit<Member, 'isPotHolder' | 'isOwner' | 'removed'> {
@@ -30,7 +30,7 @@ interface ExpenseRow extends Omit<Expense, 'shares'> {
 }
 
 const toMember = (r: MemberRow): Member => ({ ...r, isPotHolder: !!r.isPotHolder, isOwner: !!r.isOwner, removed: !!r.removed });
-const toExpense = (r: ExpenseRow): Expense => ({ ...r, shares: JSON.parse(r.shares) });
+const toExpense = (r: ExpenseRow): Expense => ({ ...r, personalOf: r.personalOf ?? null, shares: JSON.parse(r.shares) });
 
 export function createRepo(db: Db, newId: () => string, now: () => string) {
   function log(tourId: string, action: ActivityAction, entityType: EntityType, entityId: string, oldValue: unknown, newValue: unknown) {
@@ -74,6 +74,27 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
       });
     },
 
+    updateTour(input: Tour): Tour {
+      return db.transaction(() => {
+        const old = getTour(input.id);
+        if (!old) throw new Error(`Tour not found: ${input.id}`);
+        const tour: Tour = { ...input, updatedAt: now() };
+        db.run('UPDATE tours SET name = ?, startDate = ?, endDate = ?, updatedAt = ? WHERE id = ?', [
+          tour.name, tour.startDate, tour.endDate, tour.updatedAt, tour.id,
+        ]);
+        log(tour.id, 'edit', 'tour', tour.id, old, tour);
+        return tour;
+      });
+    },
+
+    /** Everything of the tour goes or nothing does. Its activity log goes too, so there is nothing left to log to. */
+    deleteTour(id: string): void {
+      db.transaction(() => {
+        for (const table of ['activity', 'transfers', 'expenses', 'members']) db.run(`DELETE FROM ${table} WHERE tourId = ?`, [id]);
+        db.run('DELETE FROM tours WHERE id = ?', [id]);
+      });
+    },
+
     /** Tour and its owner member are written in one transaction so a failure never leaves an ownerless tour. */
     createTourWithOwner(input: {
       name: string; startDate: string; endDate: string | null; ownerName: string; ownerHoldsPot?: boolean;
@@ -84,15 +105,15 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
         id: tourId, name: input.name, startDate: input.startDate, endDate: input.endDate, ownerMemberId: ownerId, updatedAt: now(),
       };
       const owner: Member = {
-        id: ownerId, tourId, name: input.ownerName, isPotHolder: !!input.ownerHoldsPot, isOwner: true, removed: false, updatedAt: now(),
+        id: ownerId, tourId, name: input.ownerName, isPotHolder: !!input.ownerHoldsPot, isOwner: true, removed: false, personalFund: 0, updatedAt: now(),
       };
       return db.transaction(() => {
         db.run('INSERT INTO tours (id, name, startDate, endDate, ownerMemberId, updatedAt) VALUES (?, ?, ?, ?, ?, ?)', [
           tour.id, tour.name, tour.startDate, tour.endDate, tour.ownerMemberId, tour.updatedAt,
         ]);
         log(tour.id, 'create', 'tour', tour.id, null, tour);
-        db.run('INSERT INTO members (id, tourId, name, isPotHolder, isOwner, removed, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?)', [
-          owner.id, owner.tourId, owner.name, +owner.isPotHolder, +owner.isOwner, +owner.removed, owner.updatedAt,
+        db.run('INSERT INTO members (id, tourId, name, isPotHolder, isOwner, removed, personalFund, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
+          owner.id, owner.tourId, owner.name, +owner.isPotHolder, +owner.isOwner, +owner.removed, owner.personalFund, owner.updatedAt,
         ]);
         log(tour.id, 'create', 'member', owner.id, null, owner);
         return { tour, owner };
@@ -100,10 +121,10 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
     },
 
     addMember(input: NewMember): Member {
-      const member: Member = { ...input, id: newId(), updatedAt: now() };
+      const member: Member = { ...input, personalFund: input.personalFund ?? 0, id: newId(), updatedAt: now() };
       return db.transaction(() => {
-        db.run('INSERT INTO members (id, tourId, name, isPotHolder, isOwner, removed, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?)', [
-          member.id, member.tourId, member.name, +member.isPotHolder, +member.isOwner, +member.removed, member.updatedAt,
+        db.run('INSERT INTO members (id, tourId, name, isPotHolder, isOwner, removed, personalFund, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
+          member.id, member.tourId, member.name, +member.isPotHolder, +member.isOwner, +member.removed, member.personalFund, member.updatedAt,
         ]);
         log(member.tourId, 'create', 'member', member.id, null, member);
         return member;
@@ -115,8 +136,8 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
         const old = getMember(input.id);
         if (!old) throw new Error(`Member not found: ${input.id}`);
         const member: Member = { ...input, updatedAt: now() };
-        db.run('UPDATE members SET name = ?, isPotHolder = ?, isOwner = ?, removed = ?, updatedAt = ? WHERE id = ?', [
-          member.name, +member.isPotHolder, +member.isOwner, +member.removed, member.updatedAt, member.id,
+        db.run('UPDATE members SET name = ?, isPotHolder = ?, isOwner = ?, removed = ?, personalFund = ?, updatedAt = ? WHERE id = ?', [
+          member.name, +member.isPotHolder, +member.isOwner, +member.removed, member.personalFund, member.updatedAt, member.id,
         ]);
         log(member.tourId, 'edit', 'member', member.id, old, member);
         return member;
@@ -129,15 +150,15 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
     saveExpense(input: ExpenseInput): Expense {
       return db.transaction(() => {
         const old = input.id ? getExpense(input.id) : null;
-        const e: Expense = { ...input, id: input.id ?? newId(), updatedAt: now() };
+        const e: Expense = { ...input, personalOf: input.personalOf ?? null, id: input.id ?? newId(), updatedAt: now() };
         const shares = JSON.stringify(e.shares);
         if (old) {
-          db.run('UPDATE expenses SET title = ?, category = ?, amount = ?, payerId = ?, shares = ?, date = ?, updatedAt = ? WHERE id = ?', [
-            e.title, e.category, e.amount, e.payerId, shares, e.date, e.updatedAt, e.id,
+          db.run('UPDATE expenses SET title = ?, category = ?, amount = ?, payerId = ?, shares = ?, personalOf = ?, date = ?, updatedAt = ? WHERE id = ?', [
+            e.title, e.category, e.amount, e.payerId, shares, e.personalOf, e.date, e.updatedAt, e.id,
           ]);
         } else {
-          db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, date, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-            e.id, e.tourId, e.title, e.category, e.amount, e.payerId, shares, e.date, e.updatedAt,
+          db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, personalOf, date, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+            e.id, e.tourId, e.title, e.category, e.amount, e.payerId, shares, e.personalOf, e.date, e.updatedAt,
           ]);
         }
         log(e.tourId, old ? 'edit' : 'create', 'expense', e.id, old, e);

@@ -12,17 +12,24 @@ export const colors = {
   owesTint: '#FDECEC',
   warnTint: '#FFF4DC',
   lightTeal: '#7DD3C8',
-  grey: '#8A9594',
+  /** Soft teal behind the active tab icon and the treasurer tag. */
+  tealTint: '#D6EEEA',
+  /** Secondary text on teal (4.5:1 or better). */
+  onTeal: '#E3F4F1',
+  /** The unused part of a bar on teal. */
+  tealDeep: '#0A524D',
+  /** Placeholders and the fifth chart colour; 4.5:1 on white and on sand. */
+  grey: '#62706F',
   lightGrey: '#B9C1C0',
   /** Pressed-state ripple: Forest at about 12%. */
   ripple: '#0B2F2E1F',
 } as const;
 
-export const radius = { button: 14, chip: 20, card: 18 } as const;
+export const radius = { button: 14, chip: 20, card: 18, panel: 24 } as const;
 export const space = { xs: 4, sm: 8, md: 14, lg: 18, xl: 24 } as const;
-export const fontSize = { small: 12, label: 13, callout: 14, body: 15, large: 20, amount: 40 } as const;
+export const fontSize = { small: 12, label: 13, callout: 14, body: 15, large: 20, headline: 24, amount: 40 } as const;
 /** Bottom room: lists clear the floating button; the snackbar clears the tab bar (safe area added on top). */
-export const inset = { listBottom: 96, aboveTabs: 64 } as const;
+export const inset = { listBottom: 96, aboveTabs: 76 } as const;
 export const minTap = 48;
 export const ICON_STROKE = 1.9;
 
@@ -44,6 +51,9 @@ export const text = {
 } as const;
 
 export const tabular = { fontVariant: ['tabular-nums' as const] };
+
+/** Avatar colours from the approved mockup; white initials read on all of them. */
+export const avatarPalette = [colors.teal, colors.forest, '#7A5606', '#5B6470', '#7A4B8F'] as const;
 
 /** Category colours, cycled for extra categories. The legend text is the primary cue. */
 export const categoryPalette = [colors.teal, colors.forest, colors.marigold, colors.lightTeal, colors.grey, colors.lightGrey] as const;

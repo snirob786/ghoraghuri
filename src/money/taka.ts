@@ -20,6 +20,7 @@ export function plainTaka(p: Paisa): string {
 }
 
 export function formatTaka(p: Paisa): string {
+  if (p < 0) return `−${formatTaka(-p)}`;
   const taka = Math.floor(p / 100);
   const rem = p % 100;
   const grouped = String(taka).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
