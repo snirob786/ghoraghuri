@@ -73,9 +73,25 @@ const str = (r: Rec, k: string, what: string, i: number): string => {
   if (typeof r[k] !== 'string') fail(what, i, `has no valid "${k}"`);
   return r[k] as string;
 };
+/** Ids end up inside navigation paths, so only plain characters are allowed (our own ids are UUIDs). */
+const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const id = (r: Rec, k: string, what: string, i: number): string => {
-  if (typeof r[k] !== 'string' || r[k] === '') fail(what, i, `has no valid "${k}"`);
+  if (typeof r[k] !== 'string' || !SAFE_ID.test(r[k] as string)) fail(what, i, `has no valid "${k}"`);
   return r[k] as string;
+};
+const idOrNull = (r: Rec, k: string, what: string, i: number): string | null => (r[k] === null ? null : id(r, k, what, i));
+/** Activity snapshots are JSON objects written by the app; anything else would break the summaries. */
+const snapshotOrNull = (r: Rec, k: string, what: string, i: number): string | null => {
+  const v = strOrNull(r, k, what, i);
+  if (v === null) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(v);
+  } catch {
+    fail(what, i, `has an unreadable "${k}"`);
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) fail(what, i, `has an unreadable "${k}"`);
+  return v;
 };
 const int = (r: Rec, k: string, what: string, i: number): number => {
   if (!Number.isSafeInteger(r[k])) fail(what, i, `has an amount that is not a whole number of paisa ("${k}")`);
@@ -165,7 +181,7 @@ function parseBackup(json: string): Backup {
 
   const tours: Tour[] = list(d, 'tours').map((r, i) => ({
     id: id(r, 'id', 'tour', i), name: str(r, 'name', 'tour', i), startDate: str(r, 'startDate', 'tour', i),
-    endDate: strOrNull(r, 'endDate', 'tour', i), ownerMemberId: str(r, 'ownerMemberId', 'tour', i), updatedAt: str(r, 'updatedAt', 'tour', i),
+    endDate: strOrNull(r, 'endDate', 'tour', i), ownerMemberId: id(r, 'ownerMemberId', 'tour', i), updatedAt: str(r, 'updatedAt', 'tour', i),
   }));
   const tourIds = new Set(tours.map((t) => t.id));
   const tourId = (r: Rec, what: string, i: number) => {
@@ -190,8 +206,8 @@ function parseBackup(json: string): Backup {
     }
     return {
       id: id(r, 'id', 'expense', i), tourId: tourId(r, 'expense', i), title: str(r, 'title', 'expense', i),
-      category: str(r, 'category', 'expense', i), amount: int(r, 'amount', 'expense', i), payerId: strOrNull(r, 'payerId', 'expense', i),
-      shares: shares as Record<string, number>, personalOf: r.personalOf === undefined ? null : strOrNull(r, 'personalOf', 'expense', i), date: str(r, 'date', 'expense', i), updatedAt: str(r, 'updatedAt', 'expense', i),
+      category: str(r, 'category', 'expense', i), amount: int(r, 'amount', 'expense', i), payerId: idOrNull(r, 'payerId', 'expense', i),
+      shares: shares as Record<string, number>, personalOf: r.personalOf === undefined ? null : idOrNull(r, 'personalOf', 'expense', i), date: str(r, 'date', 'expense', i), updatedAt: str(r, 'updatedAt', 'expense', i),
     };
   });
 
@@ -206,8 +222,8 @@ function parseBackup(json: string): Backup {
     id: id(r, 'id', 'log entry', i), tourId: tourId(r, 'log entry', i),
     action: oneOf(r, 'action', ['create', 'edit', 'delete'] as const, 'log entry', i),
     entityType: oneOf(r, 'entityType', ['tour', 'member', 'expense', 'transfer'] as const, 'log entry', i),
-    entityId: str(r, 'entityId', 'log entry', i), oldValue: strOrNull(r, 'oldValue', 'log entry', i),
-    newValue: strOrNull(r, 'newValue', 'log entry', i), at: str(r, 'at', 'log entry', i),
+    entityId: id(r, 'entityId', 'log entry', i), oldValue: snapshotOrNull(r, 'oldValue', 'log entry', i),
+    newValue: snapshotOrNull(r, 'newValue', 'log entry', i), at: str(r, 'at', 'log entry', i),
   }));
 
   checkMeaning({ tours, members, expenses, transfers, activity });

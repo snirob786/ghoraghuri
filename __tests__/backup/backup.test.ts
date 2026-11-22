@@ -63,6 +63,26 @@ describe('backup export and import', () => {
     expect(counts(b)).toEqual([0, 0, 0, 0, 0]);
   });
 
+  it('rejects ids that could break navigation paths and changes nothing', async () => {
+    const { a, b } = await twoDbs();
+    seedBandarban(a.service);
+    const doc = JSON.parse(exportAll(a.db));
+    doc.members[0].id = 'x/settle?id=other';
+    expect(() => importAll(b.db, JSON.stringify(doc))).toThrow(BackupError);
+    expect(counts(b)).toEqual([0, 0, 0, 0, 0]);
+  });
+
+  it('rejects activity values that are not JSON objects and changes nothing', async () => {
+    const { a, b } = await twoDbs();
+    seedBandarban(a.service);
+    for (const bad of ['{oops', '"text"', '[1]']) {
+      const doc = JSON.parse(exportAll(a.db));
+      doc.activity[0].newValue = bad;
+      expect(() => importAll(b.db, JSON.stringify(doc))).toThrow(BackupError);
+    }
+    expect(counts(b)).toEqual([0, 0, 0, 0, 0]);
+  });
+
   it('rejects an unknown version and changes nothing', async () => {
     const { a, b } = await twoDbs();
     seedBandarban(a.service);

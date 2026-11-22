@@ -22,9 +22,12 @@ export function useRouter() {
     // A second tap lands on a screen that is already covered: it must not stack a second, stale copy.
     if (!replace && !nav.isFocused()) return;
     const [path, query = ''] = href.split('?');
-    const seg = path.split('/').filter(Boolean);
+    const seg = path.split('/').filter(Boolean).map(decodeURIComponent);
     // Parsed by hand: React Native's URLSearchParams silently ignores string input.
-    const params = Object.fromEntries(query.split('&').filter(Boolean).map((pair) => pair.split('=').map(decodeURIComponent)));
+    const params = Object.fromEntries(query.split('&').filter(Boolean).map((pair) => {
+      const eq = pair.indexOf('=');
+      return eq < 0 ? [decodeURIComponent(pair), ''] : [decodeURIComponent(pair.slice(0, eq)), decodeURIComponent(pair.slice(eq + 1))];
+    }));
     const act = replace ? StackActions.replace : StackActions.push;
     // Tours is always the root, so going home unwinds instead of stacking a second copy.
     if (seg.length === 0) return nav.dispatch(StackActions.popToTop());
@@ -33,7 +36,7 @@ export function useRouter() {
     const id = seg[1];
     if (seg.length === 2) return nav.dispatch(act('Tour', { id }));
     if (TAB[seg[2]]) return (nav as any).navigate('Tour', { id, screen: TAB[seg[2]], params: { id } }, { pop: true });
-    if (STACK[seg[2]]) return nav.dispatch(act(STACK[seg[2]], { id, ...params }));
+    if (STACK[seg[2]]) return nav.dispatch(act(STACK[seg[2]], { ...params, id }));
     throw new Error(`Unknown route ${href}`);
   };
   return { push: (href: string) => go(href, false), replace: (href: string) => go(href, true), back: () => nav.goBack() };
