@@ -170,7 +170,9 @@ describe('Settle with only equal spending', () => {
       app.service.addExpense({ tourId, title: 'Tea', category: 'Food', amount: 5000, payerId: me, sharedBy: [me], date: '2026-01-02' });
     });
     expect(service.tourSummary(tour.id).settled).toBe(false);
-    await tap('Settle up');
+    // Nothing needs paying, so the Overview offers no Settle up card; the Settle tab still says why.
+    expect(screen.queryByRole('button', { name: 'Settle up' })).toBeNull();
+    await tap('Settle');
     expect(screen.getByText('Everyone is even')).toBeTruthy();
   });
 });

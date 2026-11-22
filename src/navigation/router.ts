@@ -35,7 +35,7 @@ export function useRouter() {
     if (seg[0] === 'new-tour') return nav.dispatch(act('NewTour'));
     const id = seg[1];
     if (seg.length === 2) return nav.dispatch(act('Tour', { id }));
-    if (TAB[seg[2]]) return (nav as any).navigate('Tour', { id, screen: TAB[seg[2]], params: { id } }, { pop: true });
+    if (TAB[seg[2]]) return (nav as any).navigate('Tour', { id, screen: TAB[seg[2]], params: { ...params, id } }, { pop: true });
     if (STACK[seg[2]]) return nav.dispatch(act(STACK[seg[2]], { ...params, id }));
     throw new Error(`Unknown route ${href}`);
   };

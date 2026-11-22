@@ -14,7 +14,7 @@ import { withSnackbar } from '../helpers/snackbar';
 import ExpenseForm from '../../src/screens/ExpenseForm';
 import Expenses from '../../src/screens/Expenses';
 
-let mockParams: { id: string; expenseId?: string } = { id: '' };
+let mockParams: { id: string; expenseId?: string; category?: string; at?: string } = { id: '' };
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 jest.mock('../../src/navigation/router', () => ({
   useRouter: () => mockRouter,
@@ -447,6 +447,26 @@ describe('Expenses list', () => {
     expect(screen.getByText('Lunch')).toBeTruthy();
     expect(screen.queryByText('Resort')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Show all expenses' }));
+    expect(screen.getByText('Resort')).toBeTruthy();
+  });
+
+  it('opens already filtered when a category is passed from the Overview', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    mockParams = { id: tour.id, category: 'Food', at: '1' };
+    await render(ui(<Expenses />));
+    expect(screen.getByText('Lunch')).toBeTruthy();
+    expect(screen.queryByText('Resort')).toBeNull();
+  });
+
+  it('shows everything again when the Overview passes an empty category', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    mockParams = { id: tour.id, category: 'Food', at: '1' };
+    const view = await render(ui(<Expenses />));
+    expect(screen.queryByText('Resort')).toBeNull();
+    mockParams = { id: tour.id, category: '', at: '2' };
+    await view.rerender(ui(<Expenses />));
     expect(screen.getByText('Resort')).toBeTruthy();
   });
 

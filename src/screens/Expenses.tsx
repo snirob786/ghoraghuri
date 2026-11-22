@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from '../navigation/router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DEFAULT_CATEGORIES } from '../money/categories';
 import { formatTaka } from '../money/taka';
@@ -42,9 +42,9 @@ function groupByDay(expenses: Expense[]): { date: string; items: Expense[] }[] {
 export default function Expenses() {
   const router = useRouter();
   const service = useTourService();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, category, at } = useLocalSearchParams<{ id: string; category?: string; at?: string }>();
   const [data, setData] = useState<Loaded | null>(null);
-  const [filter, setFilter] = useState<string | null>(null);
+  const [filter, setFilter] = useState<string | null>(category ? category : null);
   const [showMore, setShowMore] = useState(false);
 
   useFocusEffect(
@@ -58,6 +58,11 @@ export default function Expenses() {
       setData({ summary: service.tourSummary(id), edited, tourName: service.getTour(id)?.name ?? '' });
     }, [service, id]),
   );
+
+  // The Overview opens this tab with `at` set: a category filters the list, an empty one shows everything.
+  useEffect(() => {
+    if (at !== undefined) setFilter(category ? category : null);
+  }, [category, at]);
 
   if (!data) return <View style={styles.screen} />;
 

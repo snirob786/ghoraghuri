@@ -131,3 +131,16 @@ export function formatTourText(summary: TourSummary, tourName: string, dateLabel
     .map(({ e }) => `${clean(e.title)} ${formatTaka(e.amount)}`);
   return [build(categories.length), ['Expenses', ...newestFirst].join('\n')].join('\n\n');
 }
+
+/** One line of the settle-up preview: "You pay Sagar Da ৳1,056", "Ayon pays you ৳500". */
+export function paymentLine(
+  p: { fromId: string; toId: string; amount: Paisa },
+  members: Pick<Member, 'id' | 'name' | 'isOwner'>[],
+): string {
+  const who = new Map(members.map((m) => [m.id, m]));
+  const from = who.get(p.fromId);
+  const to = who.get(p.toId);
+  const subject = from?.isOwner ? 'You' : (from?.name ?? 'Someone');
+  const object = to?.isOwner ? 'you' : (to?.name ?? 'someone');
+  return `${subject} ${from?.isOwner ? 'pay' : 'pays'} ${object} ${formatTaka(p.amount)}`;
+}
