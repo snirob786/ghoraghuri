@@ -78,3 +78,5 @@ yarn-error.log
 .playwright-mcp/
 .impeccable/
 .env*.local
+.expo/
+expo-env.d.ts
