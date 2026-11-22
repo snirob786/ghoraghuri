@@ -62,13 +62,13 @@ export default function NewTour() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScreenHeader title="New tour" onBack={() => router.back()} />
       <ScrollView
         ref={fields.scrollRef}
         style={styles.screen}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <ScreenHeader title="New tour" onBack={() => router.back()} />
         <View style={styles.field} onLayout={fields.at('name')}>
           <NameField
             label="Tour name"
@@ -173,7 +173,7 @@ function NameField({ label, inputRef, onSubmitEditing, ...rest }: NameFieldProps
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { padding: space.lg, paddingTop: 0, gap: space.md },
+  content: { padding: space.lg, gap: space.md },
   field: { gap: space.xs },
   label: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest },
   input: {

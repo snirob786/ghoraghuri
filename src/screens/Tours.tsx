@@ -10,6 +10,7 @@ import { colors, fontFamily, fontSize, inset, radius, space, text } from '../the
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { formatDate } from '../ui/formatDate';
+import { SummaryHeadline, SummaryPanel } from '../ui/Summary';
 import { ListRow } from '../ui/ListRow';
 import { Logo } from '../ui/Logo';
 import { Money } from '../ui/Money';
@@ -18,6 +19,7 @@ interface TourRow {
   tour: Tour;
   balance: Paisa;
   subtitle: string;
+  money: string | null;
   warnings: string[];
 }
 
@@ -46,7 +48,9 @@ export default function Tours() {
             position.kind === 'owe' && position.to
               ? `You owe ${position.to} · ${formatDate(tour.startDate)}`
               : `${people} ${people === 1 ? 'person' : 'people'} · ${formatDate(tour.startDate)}`;
-          return { tour, balance, subtitle, warnings };
+          const { total: budget, spent } = s.budget;
+          const money = budget > 0 ? `Spent ${formatTaka(spent)} of ${formatTaka(budget)}` : spent > 0 ? `Spent ${formatTaka(spent)}` : null;
+          return { tour, balance, subtitle, money, warnings };
         }),
       );
       setLoaded(true);
@@ -75,8 +79,8 @@ export default function Tours() {
   return (
     <View style={styles.screen}>
       <View testID="tours-header" style={[styles.header, { paddingTop: insets.top + space.md }]}>
-        <Logo size={30} decorative />
-        <Text accessibilityRole="header" style={text.title}>
+        <Logo size={36} decorative />
+        <Text accessibilityRole="header" style={styles.brand}>
           Ghoraghuri
         </Text>
       </View>
@@ -89,9 +93,12 @@ export default function Tours() {
         </ScrollView>
       ) : (
         <>
-          <ScrollView contentContainerStyle={[styles.list, { paddingBottom: inset.listBottom + insets.bottom }]}>
-            <Text style={styles.say}>{sentence}</Text>
-            {rows.map(({ tour, balance, subtitle, warnings }) => (
+          <ScrollView contentContainerStyle={{ paddingBottom: inset.listBottom + insets.bottom }}>
+            <SummaryPanel>
+              <SummaryHeadline>{sentence}</SummaryHeadline>
+            </SummaryPanel>
+            <Text accessibilityRole="header" style={styles.section}>Your tours</Text>
+            {rows.map(({ tour, balance, subtitle, money, warnings }) => (
               <View key={tour.id} style={styles.card}>
                 <ListRow
                   title={tour.name}
@@ -99,6 +106,7 @@ export default function Tours() {
                   right={<Money value={balance} signed />}
                   onPress={() => router.push(`/tour/${tour.id}`)}
                 />
+                {money ? <Text style={styles.money}>{money}</Text> : null}
                 {warnings.map((w) => (
                   <Text key={w} style={styles.warning}>
                     {w}
@@ -106,10 +114,10 @@ export default function Tours() {
                 ))}
               </View>
             ))}
-            {backupRow}
+            <View style={styles.backup}>{backupRow}</View>
           </ScrollView>
           <View testID="tours-fab" style={[styles.fab, { bottom: insets.bottom + space.lg }]}>
-            <Button title="+ New tour" onPress={() => router.push('/new-tour')} />
+            <Button title="+ New tour" style={styles.fabButton} onPress={() => router.push('/new-tour')} />
           </View>
         </>
       )}
@@ -125,10 +133,15 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingHorizontal: space.lg,
     paddingBottom: space.md,
+    backgroundColor: colors.teal,
   },
   list: { paddingHorizontal: space.lg, paddingBottom: inset.listBottom, gap: space.md },
-  say: text.say,
-  card: { borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.surface },
+  brand: { ...text.title, fontSize: fontSize.large, color: colors.surface },
+  section: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body, color: colors.forest, paddingHorizontal: space.lg, paddingTop: space.xl, paddingBottom: space.sm },
+  money: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.teal, paddingHorizontal: space.lg, paddingBottom: space.md },
+  backup: { marginTop: space.xl },
+  fabButton: { minHeight: 56, borderRadius: radius.card, elevation: 3 },
+  card: { backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.line },
   warning: { fontFamily: fontFamily.semibold, fontSize: fontSize.small, color: colors.owes, paddingHorizontal: space.lg, paddingBottom: space.sm },
   fab: { position: 'absolute', right: space.lg },
 });

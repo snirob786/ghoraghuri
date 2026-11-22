@@ -119,14 +119,13 @@ describe('Overview and list', () => {
     const view = await render(ui(<Overview />));
     expect(screen.getByLabelText('Tour budget')).toBeTruthy();
     expect(screen.getByText('Budget')).toBeTruthy();
-    // The 5,000 appears as the budget and again as Nirob's own figure under "Put in by".
+    // The 5,000 appears as the budget and again as "You put in".
     expect(screen.getAllByText('৳5,000')).toHaveLength(2);
-    expect(screen.getByText('Put in by')).toBeTruthy();
-    expect(screen.getByText('Nirob')).toBeTruthy();
+    expect(screen.getByText('You put in')).toBeTruthy();
     expect(screen.getByText('Spent')).toBeTruthy();
     expect(screen.getByText('Left')).toBeTruthy();
     expect(screen.getByText('৳3,800')).toBeTruthy();
-    expect(screen.getByText("Ayon's personal money: ৳1,550 left of ৳2,000")).toBeTruthy();
+    expect(screen.getByText('Personal money: ৳1,550 left of ৳2,000')).toBeTruthy();
     expect(screen.getByText('Total ৳1,200 · ৳600 each')).toBeTruthy();
     view.unmount();
 
@@ -152,5 +151,26 @@ describe('Individual tour-budget figure vs personal money', () => {
     expect(screen.getByText('Put into tour budget: ৳2,500')).toBeTruthy();
     expect(screen.getByText('Put into tour budget: ৳1,000')).toBeTruthy();
     expect(screen.getByText('Personal money: ৳700 left of ৳700')).toBeTruthy();
+  });
+});
+
+describe('Overview puts the summary before the details', () => {
+  it('reads position, budget, spent and left before the expense summary and balances', async () => {
+    const { service, ui, tour, nirob, ayon } = await setup();
+    service.recordContribution(tour.id, ayon, nirob, 100000, '2026-01-02');
+    service.addExpense({ tourId: tour.id, title: 'Jeep', category: 'Transport', amount: 150000, payerId: nirob, sharedBy: [nirob, ayon], date: '2026-01-02' });
+    await render(ui(<Overview />));
+    const order = screen.getAllByText(/./).map((n) => [n.props.children].flat().join(''));
+    const at = ['Budget', 'Spent', 'Over by', 'Expense summary', 'Balances'].map((s) => order.indexOf(s));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(order.findIndex((s) => s.startsWith('You '))).toBeLessThan(at[0]);
+  });
+
+  it('shows the summary even before anything is recorded', async () => {
+    const { ui } = await setup();
+    await render(ui(<Overview />));
+    expect(screen.getByLabelText('Tour budget')).toBeTruthy();
+    expect(screen.getByText('Not set')).toBeTruthy();
   });
 });

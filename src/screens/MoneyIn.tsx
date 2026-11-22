@@ -104,7 +104,7 @@ export default function MoneyIn() {
       service.deleteTransfer(transferId);
       setListError('');
     } catch (e) {
-      setListError(e instanceof Error ? e.message : 'Could not delete the money in.');
+      setListError(e instanceof Error ? e.message : 'Could not remove it from the budget.');
     } finally {
       deleting.current = false;
       setConfirmDeleteId(null);
@@ -114,8 +114,8 @@ export default function MoneyIn() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScreenHeader title="Add to tour budget" subtitle="Money put into the tour budget, kept by the treasurer. The treasurer can add their own money too." onBack={guard.back} />
       <ScrollView ref={fields.scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <ScreenHeader title="Add to tour budget" subtitle="Money put into the tour budget, kept by the treasurer. The treasurer can add their own money too." onBack={guard.back} />
 
         <View style={styles.amountRow} onLayout={fields.at('amount')}>
           <Text style={styles.currency} maxFontSizeMultiplier={1.3}>
@@ -199,7 +199,7 @@ export default function MoneyIn() {
                         <Button
                           title="Delete"
                           variant="outline"
-                          accessibilityLabel={`Delete money in, ${line}`}
+                          accessibilityLabel={`Remove from budget, ${line}`}
                           style={styles.small}
                           onPress={() => setConfirmDeleteId(t.id)}
                         />
@@ -224,7 +224,7 @@ export default function MoneyIn() {
         {/* Next to Save, so it is in view whichever way the user tried to leave. */}
         {guard.asking ? <DiscardPrompt onKeep={guard.keepEditing} onDiscard={guard.discard} /> : null}
         <FieldMessage message={error} />
-        <Button title="Save" accessibilityLabel="Save money in" variant="teal" onPress={save} disabled={saving} />
+        <Button title="Save" accessibilityLabel="Save to budget" variant="teal" onPress={save} disabled={saving} />
       </View>
     </KeyboardAvoidingView>
   );
@@ -232,7 +232,7 @@ export default function MoneyIn() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { padding: space.lg, paddingTop: 0, paddingBottom: space.xl, gap: space.sm },
+  content: { padding: space.lg, paddingBottom: space.xl, gap: space.sm },
   field: { gap: space.sm },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   currency: { fontFamily: fontFamily.extrabold, fontSize: fontSize.amount, color: colors.forest },

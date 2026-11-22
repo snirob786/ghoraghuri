@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { describeActivity } from '../features/activity/describe';
 import { useTourService } from '../providers/providers';
-import { colors, radius, space, text } from '../theme/tokens';
+import { colors, space, text } from '../theme/tokens';
 import { EmptyState } from '../ui/EmptyState';
 import { formatDateTime } from '../ui/formatDate';
 import { ListRow } from '../ui/ListRow';
@@ -38,14 +38,12 @@ export default function Activity() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <ScreenHeader title="Activity log" onBack={() => router.back()} />
-      </View>
+      <ScreenHeader title="Activity log" onBack={() => router.back()} />
       {lines.length === 0 ? (
         <EmptyState title="Nothing has happened yet" body="Changes to this tour will show up here, newest first." />
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
-          <Text style={text.small}>Every change is kept here so you can see why a number moved.</Text>
+          <Text style={[text.small, styles.intro]}>Every change is kept here so you can see why a number moved.</Text>
           <View style={styles.card}>
             {lines.map((l) => (
               <ListRow key={l.id} title={l.sentence} subtitle={l.when} />
@@ -59,7 +57,7 @@ export default function Activity() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  header: { paddingHorizontal: space.lg },
-  content: { paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.md },
-  card: { borderRadius: radius.card, overflow: 'hidden' },
+  content: { paddingBottom: space.xl, gap: space.md },
+  intro: { padding: space.lg, paddingBottom: 0 },
+  card: { borderTopWidth: 1, borderTopColor: colors.line },
 });

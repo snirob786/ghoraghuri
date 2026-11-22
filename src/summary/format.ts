@@ -50,6 +50,14 @@ export function ownerSentence(
   return receiver ? { kind: 'owe', amount: -balance, to: receiver.name } : { kind: 'owe', amount: -balance };
 }
 
+/** A person's own money in words; null when they have none and spent none. */
+export function personalMoneyText(p: TourSummary['personal'][string] | undefined): string | null {
+  if (!p || (p.fund === 0 && p.spent === 0)) return null;
+  if (p.fund === 0) return `Personal money: ${formatTaka(p.spent)} spent`;
+  if (p.left < 0) return `Personal money: over by ${formatTaka(-p.left)} of ${formatTaka(p.fund)}`;
+  return `Personal money: ${formatTaka(p.left)} left of ${formatTaka(p.fund)}`;
+}
+
 export function ownerSentenceText(o: OwnerSentence): string {
   switch (o.kind) {
     case 'owe':

@@ -87,6 +87,7 @@ export default function ExpenseForm() {
   if (expenseId && !existing) {
     return (
       <View style={styles.screen}>
+        <ScreenHeader title="Edit expense" />
         <Text style={styles.error}>This expense no longer exists.</Text>
         <Button title="Back" variant="outline" onPress={() => router.back()} />
       </View>
@@ -192,8 +193,8 @@ export default function ExpenseForm() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScreenHeader title={existing ? 'Edit expense' : 'New expense'} onBack={guard.back} />
       <ScrollView ref={fields.scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <ScreenHeader title={existing ? 'Edit expense' : 'New expense'} onBack={guard.back} />
 
         <View style={styles.amountRow} onLayout={fields.at('amount')}>
           <Text style={styles.currency} maxFontSizeMultiplier={1.3}>
@@ -302,7 +303,7 @@ export default function ExpenseForm() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { padding: space.lg, paddingTop: 0, paddingBottom: space.xl, gap: space.sm },
+  content: { padding: space.lg, paddingBottom: space.xl, gap: space.sm },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   currency: { fontFamily: fontFamily.extrabold, fontSize: fontSize.amount, color: colors.forest },
   amountInput: { flex: 1, minHeight: 64, fontFamily: fontFamily.extrabold, fontSize: fontSize.amount, color: colors.forest },

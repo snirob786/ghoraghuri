@@ -15,6 +15,7 @@ import {
 import { colors, fontFamily, fontSize, minTap, radius, space } from '../theme/tokens';
 import { Chip } from './Chip';
 import { Icon } from './Icon';
+import { ripple } from './press';
 
 export type DateFieldProps = {
   label: string;
@@ -111,6 +112,7 @@ export function DateField({
         accessibilityLabel={`${label}, ${spoken}`}
         accessibilityState={{ expanded: isOpen }}
         onPress={() => setOpen(!isOpen)}
+        android_ripple={ripple}
         style={styles.row}
       >
         <Icon icon={Calendar} />
@@ -293,6 +295,7 @@ function DayCell({ iso, selected, isToday, disabled, onPress }: DayProps) {
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
+      android_ripple={ripple}
       style={styles.cell}
     >
       <View style={[styles.dayCircle, isToday && !selected && styles.todayRing, selected && styles.selectedFill]}>
@@ -343,7 +346,7 @@ const styles = StyleSheet.create({
     color: colors.muted,
     paddingVertical: space.xs,
   },
-  cell: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  cell: { flex: 1, minHeight: minTap, alignItems: 'center', justifyContent: 'center' },
   dayCircle: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   dayText: { fontFamily: fontFamily.medium, fontSize: fontSize.body, color: colors.forest },
   todayRing: { borderWidth: 2, borderColor: colors.teal },

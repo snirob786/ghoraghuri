@@ -2,17 +2,20 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from '../navigation/r
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DEFAULT_CATEGORIES } from '../money/categories';
+import { formatTaka } from '../money/taka';
 import type { Expense } from '../money/types';
 import { useTourService } from '../providers/providers';
 import { dayLabel } from '../features/expenses/dates';
 import type { TourSummary } from '../services/tourService';
 import { colors, fontFamily, fontSize, inset, radius, space } from '../theme/tokens';
 import { Button } from '../ui/Button';
+import { CategoryIcon } from '../ui/CategoryIcon';
 import { Chip } from '../ui/Chip';
 import { EmptyState } from '../ui/EmptyState';
 import { ListRow } from '../ui/ListRow';
 import { Money } from '../ui/Money';
 import { ScreenHeader } from '../ui/ScreenHeader';
+import { Figures, SummaryPanel } from '../ui/Summary';
 
 const MAX_CHIPS = 4; // including "All"
 
@@ -69,7 +72,7 @@ export default function Expenses() {
   if (all.length === 0) {
     return (
       <View style={styles.screen}>
-        <View style={styles.emptyHeader}>{header}</View>
+        {header}
         <EmptyState title="No expenses yet" body="Add the first expense to see who owes whom.">
           <Button title="Add first expense" onPress={() => goToForm()} />
         </EmptyState>
@@ -83,12 +86,21 @@ export default function Expenses() {
   const visibleCats = expanded ? categories : categories.slice(0, MAX_CHIPS - 1);
   const hiddenCount = categories.length - visibleCats.length;
   const names = new Map(summary.members.map((m) => [m.id, m.name]));
+  const personalTotal = summary.personalExpenses.reduce((sum, e) => sum + e.amount, 0);
   const shown = active ? all.filter((e) => e.category === active) : all;
 
   return (
     <View style={styles.screen}>
+      {header}
       <ScrollView contentContainerStyle={styles.content}>
-        {header}
+        <SummaryPanel>
+          <Figures
+            items={[
+              { label: 'Tour spending', value: formatTaka(summary.budget.spent) },
+              { label: 'Personal spending', value: formatTaka(personalTotal) },
+            ]}
+          />
+        </SummaryPanel>
         <View style={styles.chips}>
           <Chip label="All" accessibilityLabel="Show all expenses" selected={active === null} onPress={() => setFilter(null)} />
           {visibleCats.map((c) => (
@@ -107,6 +119,7 @@ export default function Expenses() {
                 <ListRow
                   key={e.id}
                   title={e.title}
+                  left={<CategoryIcon category={e.category} />}
                   subtitle={
                     e.personalOf
                       ? `Personal · ${names.get(e.personalOf) ?? 'Someone'}`
@@ -126,7 +139,7 @@ export default function Expenses() {
         ))}
       </ScrollView>
       <View style={styles.fab}>
-        <Button title="+ Expense" accessibilityLabel="Add expense" onPress={() => goToForm()} />
+        <Button title="+ Expense" accessibilityLabel="Add expense" style={styles.fabButton} onPress={() => goToForm()} />
       </View>
     </View>
   );
@@ -134,13 +147,13 @@ export default function Expenses() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { padding: space.lg, paddingTop: 0, paddingBottom: inset.listBottom, gap: space.md },
-  emptyHeader: { paddingHorizontal: space.lg },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  content: { paddingBottom: inset.listBottom, gap: space.lg },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.lg },
   group: { gap: space.xs },
-  header: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.muted },
-  card: { borderRadius: radius.card, overflow: 'hidden' },
+  header: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.muted, paddingHorizontal: space.lg },
+  card: { borderTopWidth: 1, borderTopColor: colors.line },
   amount: { alignItems: 'flex-end' },
   edited: { fontFamily: fontFamily.medium, fontSize: 12, color: colors.muted },
+  fabButton: { minHeight: 56, borderRadius: radius.card, elevation: 3 },
   fab: { position: 'absolute', right: space.lg, bottom: space.lg },
 });

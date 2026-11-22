@@ -85,7 +85,7 @@ async function openMoneyIn(seed = true) {
 }
 
 const markButtons = () => screen.getAllByRole('button', { name: /^Mark paid,/ });
-const saveButton = () => screen.getByRole('button', { name: 'Save money in' });
+const saveButton = () => screen.getByRole('button', { name: 'Save to budget' });
 const saveDisabled = () => saveButton().props.accessibilityState.disabled;
 
 beforeEach(() => {
@@ -468,7 +468,7 @@ describe('Money in list', () => {
   it('asks before deleting, and Cancel keeps the money in', async () => {
     const { service, tour } = await openMoneyIn();
     const before = transfers(service, tour.id).length;
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete money in, Ayon → Sagar Da ৳3,500' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove from budget, Ayon → Sagar Da ৳3,500' }));
     expect(screen.getByText('Remove this from the budget?')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByText('Remove this from the budget?')).toBeNull();
@@ -480,7 +480,7 @@ describe('Money in list', () => {
     const ayon = idOf(service, tour.id, 'Ayon');
     const sagar = idOf(service, tour.id, 'Sagar Da');
     const before = service.tourSummary(tour.id);
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete money in, Ayon → Sagar Da ৳3,500' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove from budget, Ayon → Sagar Da ৳3,500' }));
     const yes = screen.getByRole('button', { name: 'Yes, delete' });
     await fireEvent.press(yes);
     await fireEvent.press(yes);

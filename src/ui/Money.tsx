@@ -25,6 +25,6 @@ export function Money({ value, signed = false, style, accessibilityLabel }: Prop
 }
 
 const styles = StyleSheet.create({
-  base: { fontFamily: fontFamily.extrabold, fontSize: 15, color: colors.forest, ...tabular },
+  base: { flexShrink: 1, textAlign: 'right', fontFamily: fontFamily.extrabold, fontSize: 15, color: colors.forest, ...tabular },
   word: { fontFamily: fontFamily.semibold, fontSize: 12 },
 });

@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   heading: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest },
   toggles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   toggle: {
-    minHeight: 44,
+    minHeight: minTap,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
   amount: { fontFamily: fontFamily.extrabold, fontSize: 15, color: colors.forest, ...tabular },
   shareInput: {
     minWidth: 110,
-    minHeight: 44,
+    minHeight: minTap,
     paddingHorizontal: space.sm,
     borderWidth: 1,
     borderColor: colors.line,

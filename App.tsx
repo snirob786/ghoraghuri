@@ -11,7 +11,7 @@ export default function App() {
       <ErrorBoundary>
         <AppProviders>
           <SnackbarProvider>
-            <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
             <AppNavigator />
           </SnackbarProvider>
         </AppProviders>

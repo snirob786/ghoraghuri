@@ -53,7 +53,7 @@ export function ShareBar({ getText }: Props) {
 
   return (
     <View style={styles.wrap}>
-      <Button title="Share" onPress={share} />
+      <Button title="Share" variant="teal" onPress={share} />
       <View style={styles.row}>
         <Button title="Copy details" variant="outline" style={styles.btn} onPress={() => copy('full')} />
         <Button title="Copy short version" variant="outline" style={styles.btn} onPress={() => copy('short')} />

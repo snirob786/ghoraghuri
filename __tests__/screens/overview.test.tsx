@@ -92,7 +92,7 @@ describe('Overview', () => {
     mockParams = { id: seedBandarban(service).id };
     await render(ui(<Overview />));
     expect(screen.getByText('You')).toBeTruthy();
-    for (const name of ['Sagar Da', 'Dip', 'Ayon', 'Arif']) expect(screen.getAllByText(name).length).toBeGreaterThan(0); // also listed under Put in by
+    for (const name of ['Sagar Da', 'Dip', 'Ayon', 'Arif']) expect(screen.getByText(name)).toBeTruthy();
     expect(screen.getAllByText(/gets/)).toHaveLength(1);
     expect(screen.getAllByText(/owes/)).toHaveLength(4);
     expect(screen.getByText(/\+৳4,504/)).toBeTruthy();
@@ -221,7 +221,7 @@ describe('Overview', () => {
     expect(screen.getByText('Total ৳0')).toBeTruthy();
     expect(screen.getByText(/\+৳500/)).toBeTruthy();
     expect(screen.getByText(/−৳500/)).toBeTruthy();
-    expect(screen.getByText('Sagar Da: Treasurer has ৳500 left')).toBeTruthy();
+    expect(screen.getByText('Sagar Da: Treasurer is holding ৳500')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add to tour budget' })).toBeTruthy();
   });
 
@@ -233,7 +233,7 @@ describe('Overview', () => {
     await render(ui(<Overview />));
     expect(screen.queryByText(/No expenses/)).toBeNull();
     expect(screen.getByText('You are owed ৳3,560')).toBeTruthy();
-    expect(screen.getByText('Sagar Da: Treasurer has ৳13,960 left')).toBeTruthy();
+    expect(screen.getByText('Sagar Da: Treasurer is holding ৳13,960')).toBeTruthy();
   });
 
   it('shows no each figure once a 6th person joins', async () => {
@@ -306,7 +306,7 @@ describe('Share bar', () => {
   it('makes Share the main button and the two copies secondary', async () => {
     await shown();
     const bg = (name: string) => StyleSheet.flatten(screen.getByRole('button', { name }).props.style).backgroundColor;
-    expect(bg('Share')).toBe(colors.marigold);
+    expect(bg('Share')).toBe(colors.teal);
     expect(bg('Copy details')).toBe('transparent');
     expect(bg('Copy short version')).toBe('transparent');
   });

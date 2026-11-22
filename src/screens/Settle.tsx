@@ -16,6 +16,7 @@ import { EmptyState } from '../ui/EmptyState';
 import { ListRow } from '../ui/ListRow';
 import { Money } from '../ui/Money';
 import { ScreenHeader } from '../ui/ScreenHeader';
+import { SummaryHeadline, SummaryPanel } from '../ui/Summary';
 
 const keyOf = (p: Payment) => `${p.fromId}:${p.toId}:${p.amount}`;
 
@@ -47,8 +48,8 @@ export default function Settle() {
   if (isEmptyTour(summary)) {
     return (
       <View style={styles.screen}>
-        <View style={styles.emptyHeader}>{header}</View>
-        <EmptyState title="Nothing to settle yet" body="Add an expense or record money in first, then come back to even everyone out.">
+        {header}
+        <EmptyState title="Nothing to settle yet" body="Add an expense or add to the tour budget first, then come back to even everyone out.">
           <Button title="Add expense" onPress={() => router.push(`/tour/${id}/expense-form`)} />
         </EmptyState>
       </View>
@@ -105,15 +106,19 @@ export default function Settle() {
   const allEven = Object.values(balances).every((b) => b === 0);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      {header}
+    <View style={styles.screen}>
+    {header}
+    <ScrollView style={styles.screen}>
       {addsUp ? (
-        <Text style={text.say}>
-          {payments.length === 0 && allEven
-            ? 'Everyone is settled'
-            : `${payments.length} ${payments.length === 1 ? 'payment' : 'payments'} left to even everyone out`}
-        </Text>
+        <SummaryPanel>
+          <SummaryHeadline>
+            {payments.length === 0 && allEven
+              ? 'Everyone is settled'
+              : `${payments.length} ${payments.length === 1 ? 'payment' : 'payments'} left to even everyone out`}
+          </SummaryHeadline>
+        </SummaryPanel>
       ) : null}
+      <View style={styles.content}>
 
       {reopened ? (
         <Text style={styles.notice}>Payments were recorded, but balances changed. A few payments are needed again.</Text>
@@ -185,14 +190,15 @@ export default function Settle() {
           ))}
         </View>
       ) : null}
+      </View>
     </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { padding: space.lg, paddingTop: 0, paddingBottom: space.xl, gap: space.md },
-  emptyHeader: { paddingHorizontal: space.lg },
+  content: { padding: space.lg, paddingBottom: space.xl, gap: space.md },
   card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: space.lg, gap: space.md },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm },
   who: { flex: 1, fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.forest },

@@ -50,7 +50,7 @@ describe('tour routes', () => {
     await fireEvent.press(screen.getByRole('button', { name: /Add to tour budget/ }));
     await settle();
     expect(where()).toBe('MoneyIn');
-    expect(screen.getByRole('button', { name: 'Save money in' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save to budget' })).toBeTruthy();
     await back();
     expect(where()).toBe('Overview');
   });

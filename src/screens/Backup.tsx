@@ -62,8 +62,8 @@ export default function Backup() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScreenHeader title="Backup" onBack={() => router.back()} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <ScreenHeader title="Backup" onBack={() => router.back()} />
         <Text style={text.body}>
           Your trips are stored only on this phone. Export a backup now and then so a lost phone doesn't lose them.
         </Text>
@@ -115,7 +115,7 @@ export default function Backup() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { padding: space.lg, paddingTop: 0, paddingBottom: space.xl, gap: space.md },
+  content: { padding: space.lg, paddingBottom: space.xl, gap: space.md },
   restoreTitle: { ...text.title, paddingTop: space.lg },
   actions: { flexDirection: 'row', gap: space.sm },
   action: { flex: 1 },

@@ -3,8 +3,10 @@ import { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { asciiDigits, formatTaka, parseTaka, plainTaka } from '../money/taka';
 import { useTourService } from '../providers/providers';
+import { personalMoneyText } from '../summary/format';
 import { MAX_MEMBERS, MemberHasBalanceError, type TourSummary } from '../services/tourService';
 import { colors, fontFamily, fontSize, minTap, radius, space, text } from '../theme/tokens';
+import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { FieldMessage } from '../ui/FieldMessage';
 import { Money } from '../ui/Money';
@@ -102,11 +104,11 @@ export default function People() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <ScreenHeader eyebrow={tourName} title="People" />
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <ScreenHeader eyebrow={tourName} title="People" />
-
       <View style={styles.form}>
         <Text style={styles.label}>Add person</Text>
+        <View style={styles.addRow}>
         <TextInput
           accessibilityLabel="Name"
           value={name}
@@ -124,8 +126,10 @@ export default function People() {
           autoCorrect={false}
           placeholder="Name"
           placeholderTextColor={colors.grey}
-          style={styles.input}
+          style={[styles.input, styles.addInput]}
         />
+        <Button title="Add" variant="teal" onPress={add} disabled={atCap} />
+        </View>
         <FieldMessage message={addError} />
         <View style={styles.switchRow}>
           <View style={styles.main}>
@@ -140,17 +144,14 @@ export default function People() {
           />
         </View>
         {atCap ? <Text style={styles.error}>{`A tour can have up to ${MAX_MEMBERS} people.`}</Text> : null}
-        <Button title="Add" onPress={add} disabled={atCap} />
       </View>
 
       <View style={styles.list}>
         {active.map((m) => (
           <View key={m.id} style={styles.item}>
             <View style={styles.row}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarLetter}>{m.name.charAt(0).toUpperCase()}</Text>
-              </View>
-              <View style={styles.main}>
+              <Avatar id={m.id} name={m.name} />
+              <View style={styles.person}>
                 <Text style={styles.name}>{m.name}</Text>
                 {m.isOwner || m.isPotHolder ? (
                   <View style={styles.tags}>
@@ -165,7 +166,7 @@ export default function People() {
               <View style={styles.actions}>
                 <Button
                   title="Edit"
-                  variant="outline"
+                  variant="quiet"
                   accessibilityLabel={`Edit ${m.name}`}
                   onPress={() => startEdit(m)}
                   style={styles.actionButton}
@@ -173,7 +174,7 @@ export default function People() {
                 {!m.isOwner ? (
                   <Button
                     title="Remove"
-                    variant="outline"
+                    variant="quiet"
                     accessibilityLabel={`Remove ${m.name}`}
                     onPress={() => {
                       setRemoveError(null);
@@ -187,10 +188,8 @@ export default function People() {
             {(summary.contributed[m.id] ?? 0) > 0 && editId !== m.id ? (
               <Text style={[text.small, styles.personalLine]}>{`Put into tour budget: ${formatTaka(summary.contributed[m.id])}`}</Text>
             ) : null}
-            {summary.personal[m.id] && (summary.personal[m.id].fund > 0 || summary.personal[m.id].spent > 0) && editId !== m.id ? (
-              <Text style={[text.small, styles.personalLine]}>
-                {`Personal money: ${formatTaka(summary.personal[m.id].left)} left of ${formatTaka(summary.personal[m.id].fund)}`}
-              </Text>
+            {editId !== m.id && personalMoneyText(summary.personal[m.id]) ? (
+              <Text style={[text.small, styles.personalLine]}>{personalMoneyText(summary.personal[m.id])}</Text>
             ) : null}
             {editId === m.id ? (
               <View style={styles.edit}>
@@ -271,9 +270,7 @@ export default function People() {
           <Text style={[styles.label, styles.sectionLabel]}>Removed</Text>
           {removed.map((m) => (
             <View key={m.id} style={styles.row}>
-              <View style={[styles.avatar, styles.avatarRemoved]}>
-                <Text style={styles.avatarLetter}>{m.name.charAt(0).toUpperCase()}</Text>
-              </View>
+              <Avatar id={m.id} name={m.name} muted />
               <Text style={[text.body, styles.removedName]}>{m.name}</Text>
             </View>
           ))}
@@ -286,8 +283,10 @@ export default function People() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { padding: space.lg, paddingTop: 0, paddingBottom: space.xl, gap: space.md },
-  form: { backgroundColor: colors.surface, borderRadius: radius.card, padding: space.lg, gap: space.sm },
+  content: { paddingBottom: space.xl, gap: space.md },
+  form: { backgroundColor: colors.surface, padding: space.lg, gap: space.sm },
+  addRow: { flexDirection: 'row', gap: space.sm },
+  addInput: { flex: 1 },
   label: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest },
   sectionLabel: { paddingHorizontal: space.lg, paddingTop: space.md },
   input: {
@@ -303,8 +302,9 @@ const styles = StyleSheet.create({
   },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, minHeight: minTap },
   error: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.owes },
-  list: { backgroundColor: colors.surface, borderRadius: radius.card, overflow: 'hidden' },
-  item: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  list: { backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line },
+  person: { flex: 1, minWidth: 96, gap: space.xs },
+  item: { borderBottomWidth: 1, borderBottomColor: colors.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: 10 },
   main: { flex: 1, gap: space.xs },
   tags: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
@@ -318,24 +318,13 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     overflow: 'hidden',
   },
-  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.teal, alignItems: 'center', justifyContent: 'center' },
-  avatarRemoved: { backgroundColor: colors.muted },
-  avatarLetter: { fontFamily: fontFamily.extrabold, fontSize: 15, color: colors.surface },
-  removeButton: { minHeight: 44, paddingHorizontal: space.md },
+  removeButton: { minHeight: minTap, paddingHorizontal: space.md },
   name: { fontFamily: fontFamily.bold, fontSize: 16, color: colors.forest },
   tagTreasurer: { backgroundColor: colors.tealTint },
-  actions: { flexDirection: 'row', gap: space.sm, paddingLeft: 36 + space.sm + space.lg, paddingRight: space.lg, paddingBottom: space.md },
-  actionButton: { minHeight: 44, paddingHorizontal: space.lg },
-  potRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: minTap,
-    paddingLeft: 36 + space.sm + space.lg,
-    paddingRight: space.lg,
-  },
+  actions: { flexDirection: 'row', gap: space.sm, paddingLeft: 40 + space.sm, paddingRight: space.lg },
+  actionButton: { minHeight: minTap, paddingHorizontal: space.lg },
   rowError: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.owes, paddingHorizontal: space.lg, paddingBottom: 10 },
-  personalLine: { paddingLeft: 36 + space.sm + space.lg, paddingRight: space.lg, paddingBottom: space.sm },
+  personalLine: { paddingLeft: 40 + space.sm + space.lg, paddingRight: space.lg, paddingBottom: space.sm },
   edit: { gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.md },
   editButtons: { flexDirection: 'row', gap: space.sm, justifyContent: 'flex-end' },
   confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: 10 },
