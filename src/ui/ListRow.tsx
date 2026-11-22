@@ -3,9 +3,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fontFamily, fontSize, minTap, space } from '../theme/tokens';
 import { ripple, withPressed } from './press';
 
-type Props = { title: string; subtitle?: string; left?: ReactNode; right?: ReactNode; onPress?: () => void; accessibilityLabel?: string };
+type Props = { title: string; subtitle?: string; left?: ReactNode; detail?: ReactNode; right?: ReactNode; onPress?: () => void; accessibilityLabel?: string };
 
-export function ListRow({ title, subtitle, left, right, onPress, accessibilityLabel }: Props) {
+export function ListRow({ title, subtitle, left, detail, right, onPress, accessibilityLabel }: Props) {
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
@@ -19,6 +19,7 @@ export function ListRow({ title, subtitle, left, right, onPress, accessibilityLa
       <View style={styles.main}>
         <Text style={styles.title}>{title}</Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        {detail}
       </View>
       {right}
     </Pressable>

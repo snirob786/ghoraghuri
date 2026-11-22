@@ -104,14 +104,18 @@ export default function Tours() {
                   title={tour.name}
                   subtitle={subtitle}
                   right={<Money value={balance} signed />}
+                  detail={
+                    <>
+                      {money ? <Text style={styles.money}>{money}</Text> : null}
+                      {warnings.map((w) => (
+                        <Text key={w} style={styles.warning}>
+                          {w}
+                        </Text>
+                      ))}
+                    </>
+                  }
                   onPress={() => router.push(`/tour/${tour.id}`)}
                 />
-                {money ? <Text style={styles.money}>{money}</Text> : null}
-                {warnings.map((w) => (
-                  <Text key={w} style={styles.warning}>
-                    {w}
-                  </Text>
-                ))}
               </View>
             ))}
             <View style={styles.backup}>{backupRow}</View>
@@ -138,10 +142,10 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: space.lg, paddingBottom: inset.listBottom, gap: space.md },
   brand: { ...text.title, fontSize: fontSize.large, color: colors.surface },
   section: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body, color: colors.forest, paddingHorizontal: space.lg, paddingTop: space.xl, paddingBottom: space.sm },
-  money: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.teal, paddingHorizontal: space.lg, paddingBottom: space.md },
+  money: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.teal },
   backup: { marginTop: space.xl },
   fabButton: { minHeight: 56, borderRadius: radius.card, elevation: 3 },
   card: { backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.line },
-  warning: { fontFamily: fontFamily.semibold, fontSize: fontSize.small, color: colors.owes, paddingHorizontal: space.lg, paddingBottom: space.sm },
+  warning: { fontFamily: fontFamily.semibold, fontSize: fontSize.small, color: colors.owes },
   fab: { position: 'absolute', right: space.lg },
 });

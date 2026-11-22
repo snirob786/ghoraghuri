@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StatusBar, StyleSheet, Text, View } from 'react-native';
 import { colors, space, text } from '../theme/tokens';
 import { Button } from './Button';
 
@@ -7,6 +7,7 @@ import { Button } from './Button';
 export function ErrorScreen({ error, retry }: { error: Error; retry: () => void }) {
   return (
     <View style={styles.error}>
+      <StatusBar barStyle="dark-content" />
       <Text accessibilityRole="header" style={text.title}>
         Couldn't open your data
       </Text>

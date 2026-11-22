@@ -25,6 +25,7 @@ export default function TourTabs({ route }: { route: RouteProp<{ Tour: { id: str
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.teal,
         tabBarInactiveTintColor: colors.muted,
         // Fixed height + bottom padding: the labels were being clipped by the gesture bar.

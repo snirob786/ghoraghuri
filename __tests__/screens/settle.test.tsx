@@ -263,7 +263,7 @@ describe('Forms sit inside the safe area', () => {
     expect(StyleSheet.flatten(screen.getByTestId('form-footer').props.style).paddingBottom).toBe(testInsets.bottom + space.lg);
     expect(StyleSheet.flatten(screen.getByTestId('screen-header').props.style).paddingTop).toBe(testInsets.top + space.md);
     expect(screen.getByRole('header', { name: 'Add to tour budget' })).toBeTruthy();
-    expect(screen.getByText('Money put into the tour budget, kept by the treasurer. The treasurer can add their own money too.')).toBeTruthy();
+    expect(screen.getByText('Kept by the treasurer, who can add their own money too.')).toBeTruthy();
   });
 
   it('keeps the 40px amount readable at large text sizes', async () => {

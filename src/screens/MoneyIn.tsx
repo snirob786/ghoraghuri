@@ -114,7 +114,7 @@ export default function MoneyIn() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScreenHeader title="Add to tour budget" subtitle="Money put into the tour budget, kept by the treasurer. The treasurer can add their own money too." onBack={guard.back} />
+      <ScreenHeader title="Add to tour budget" subtitle="Kept by the treasurer, who can add their own money too." onBack={guard.back} />
       <ScrollView ref={fields.scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
 
         <View style={styles.amountRow} onLayout={fields.at('amount')}>
