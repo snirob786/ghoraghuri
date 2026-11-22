@@ -1,0 +1,260 @@
+import type { Db } from '../db/db';
+import { formatTaka } from '../money/taka';
+import type { Expense, Member, Tour, Transfer } from '../money/types';
+
+export const BACKUP_VERSION = 1;
+
+/** Thrown for any problem with backup text; the message is safe to show to the owner. */
+export class BackupError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'BackupError';
+  }
+}
+
+interface ActivityRow {
+  id: string;
+  tourId: string;
+  action: 'create' | 'edit' | 'delete';
+  entityType: 'tour' | 'member' | 'expense' | 'transfer';
+  entityId: string;
+  oldValue: string | null;
+  newValue: string | null;
+  at: string;
+}
+
+interface Backup {
+  version: 1;
+  exportedAt: string;
+  tours: Tour[];
+  members: Member[];
+  expenses: Expense[];
+  transfers: Transfer[];
+  activity: ActivityRow[];
+}
+
+const all = <T>(db: Db, table: string): T[] => db.all<T>(`SELECT * FROM ${table} ORDER BY rowid`);
+
+export function exportAll(db: Db, now: () => string = () => new Date().toISOString()): string {
+  const backup: Backup = {
+    version: BACKUP_VERSION,
+    exportedAt: now(),
+    tours: all<Tour>(db, 'tours'),
+    members: all<Record<string, unknown>>(db, 'members').map((m) => ({
+      ...m, isPotHolder: !!m.isPotHolder, isOwner: !!m.isOwner, removed: !!m.removed,
+    })) as unknown as Member[],
+    expenses: all<Record<string, unknown>>(db, 'expenses').map((e) => ({
+      ...e, shares: JSON.parse(e.shares as string),
+    })) as unknown as Expense[],
+    transfers: all<Transfer>(db, 'transfers'),
+    activity: all<ActivityRow>(db, 'activity'),
+  };
+  return JSON.stringify(backup);
+}
+
+// ---- validation ----
+
+type Rec = Record<string, unknown>;
+
+function fail(what: string, index: number, problem: string): never {
+  throw new BackupError(`This backup looks damaged: ${what} #${index + 1} ${problem}.`);
+}
+
+function list(doc: Rec, key: string): Rec[] {
+  const v = doc[key];
+  if (!Array.isArray(v)) throw new BackupError(`This backup looks damaged: "${key}" is missing.`);
+  v.forEach((r, i) => {
+    if (typeof r !== 'object' || r === null || Array.isArray(r)) fail(key, i, 'is not a record');
+  });
+  return v as Rec[];
+}
+
+const str = (r: Rec, k: string, what: string, i: number): string => {
+  if (typeof r[k] !== 'string') fail(what, i, `has no valid "${k}"`);
+  return r[k] as string;
+};
+const id = (r: Rec, k: string, what: string, i: number): string => {
+  if (typeof r[k] !== 'string' || r[k] === '') fail(what, i, `has no valid "${k}"`);
+  return r[k] as string;
+};
+const int = (r: Rec, k: string, what: string, i: number): number => {
+  if (!Number.isSafeInteger(r[k])) fail(what, i, `has an amount that is not a whole number of paisa ("${k}")`);
+  return r[k] as number;
+};
+const bool = (r: Rec, k: string, what: string, i: number): boolean => {
+  if (typeof r[k] !== 'boolean') fail(what, i, `has no valid "${k}"`);
+  return r[k] as boolean;
+};
+const strOrNull = (r: Rec, k: string, what: string, i: number): string | null => {
+  if (r[k] !== null && typeof r[k] !== 'string') fail(what, i, `has no valid "${k}"`);
+  return r[k] as string | null;
+};
+const oneOf = <T extends string>(r: Rec, k: string, allowed: readonly T[], what: string, i: number): T => {
+  if (!allowed.includes(r[k] as T)) fail(what, i, `has an unknown "${k}"`);
+  return r[k] as T;
+};
+
+/** Meaning checks: amounts, splits and references must make sense so restored balances always add up. */
+function checkMeaning(b: Pick<Backup, 'tours' | 'members' | 'expenses' | 'transfers' | 'activity'>): void {
+  const unique = (table: string, rows: { id: string }[]) => {
+    const seen = new Set<string>();
+    for (const r of rows) {
+      if (seen.has(r.id)) throw new BackupError(`This backup looks damaged: the ${table} list has the id "${r.id}" more than once.`);
+      seen.add(r.id);
+    }
+  };
+  unique('tours', b.tours);
+  unique('people', b.members);
+  unique('expenses', b.expenses);
+  unique('transfers', b.transfers);
+  unique('log entries', b.activity);
+
+  const memberTour = new Map(b.members.map((m) => [m.id, m.tourId]));
+  for (const t of b.tours) {
+    if (memberTour.get(t.ownerMemberId) !== t.id) {
+      throw new BackupError(`Tour "${t.name}" has an owner who is not one of its people.`);
+    }
+  }
+  for (const e of b.expenses) {
+    if (!Number.isSafeInteger(e.amount) || e.amount <= 0) {
+      throw new BackupError(`Expense "${e.title}" (${e.id}) must have an amount greater than zero.`);
+    }
+    const sum = Object.values(e.shares).reduce((a, v) => a + v, 0);
+    if (Object.values(e.shares).some((v) => v < 0)) throw new BackupError(`Expense "${e.title}" (${e.id}) has a negative share.`);
+    if (sum !== e.amount) {
+      throw new BackupError(`Expense "${e.title}" has shares that add up to ${formatTaka(sum)} but the amount is ${formatTaka(e.amount)}.`);
+    }
+    const refs = [...Object.keys(e.shares), ...(e.payerId === null ? [] : [e.payerId])];
+    if (refs.some((m) => memberTour.get(m) !== e.tourId)) {
+      throw new BackupError(`Expense "${e.title}" (${e.id}) refers to someone who is not on its tour.`);
+    }
+  }
+  for (const t of b.transfers) {
+    if (!Number.isSafeInteger(t.amount) || t.amount <= 0) {
+      throw new BackupError(`Transfer ${t.id} must have an amount greater than zero.`);
+    }
+    if (t.fromId === t.toId) throw new BackupError(`Transfer ${t.id} is from and to the same person.`);
+    if (memberTour.get(t.fromId) !== t.tourId || memberTour.get(t.toId) !== t.tourId) {
+      throw new BackupError(`Transfer ${t.id} refers to someone who is not on its tour.`);
+    }
+  }
+}
+
+function parseBackup(json: string): Backup {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(json);
+  } catch {
+    throw new BackupError('This is not a valid backup. Paste the whole backup text you exported.');
+  }
+  if (typeof doc !== 'object' || doc === null || Array.isArray(doc)) {
+    throw new BackupError('This is not a valid backup. Paste the whole backup text you exported.');
+  }
+  const d = doc as Rec;
+  if (d.version !== BACKUP_VERSION) {
+    throw new BackupError(`This backup has version ${String(d.version)}, which this app cannot read. It only reads version ${BACKUP_VERSION}.`);
+  }
+
+  const tours: Tour[] = list(d, 'tours').map((r, i) => ({
+    id: id(r, 'id', 'tour', i), name: str(r, 'name', 'tour', i), startDate: str(r, 'startDate', 'tour', i),
+    endDate: strOrNull(r, 'endDate', 'tour', i), ownerMemberId: str(r, 'ownerMemberId', 'tour', i), updatedAt: str(r, 'updatedAt', 'tour', i),
+  }));
+  const tourIds = new Set(tours.map((t) => t.id));
+  const tourId = (r: Rec, what: string, i: number) => {
+    const v = id(r, 'tourId', what, i);
+    if (!tourIds.has(v)) fail(what, i, 'belongs to a tour that is not in the backup');
+    return v;
+  };
+
+  const members: Member[] = list(d, 'members').map((r, i) => ({
+    id: id(r, 'id', 'person', i), tourId: tourId(r, 'person', i), name: str(r, 'name', 'person', i),
+    isPotHolder: bool(r, 'isPotHolder', 'person', i), isOwner: bool(r, 'isOwner', 'person', i),
+    removed: bool(r, 'removed', 'person', i), updatedAt: str(r, 'updatedAt', 'person', i),
+  }));
+
+  const expenses: Expense[] = list(d, 'expenses').map((r, i) => {
+    const shares = r.shares;
+    if (typeof shares !== 'object' || shares === null || Array.isArray(shares)) fail('expense', i, 'has no valid "shares"');
+    for (const v of Object.values(shares as Rec)) {
+      if (!Number.isSafeInteger(v)) fail('expense', i, 'has a share that is not a whole number of paisa');
+    }
+    return {
+      id: id(r, 'id', 'expense', i), tourId: tourId(r, 'expense', i), title: str(r, 'title', 'expense', i),
+      category: str(r, 'category', 'expense', i), amount: int(r, 'amount', 'expense', i), payerId: strOrNull(r, 'payerId', 'expense', i),
+      shares: shares as Record<string, number>, date: str(r, 'date', 'expense', i), updatedAt: str(r, 'updatedAt', 'expense', i),
+    };
+  });
+
+  const transfers: Transfer[] = list(d, 'transfers').map((r, i) => ({
+    id: id(r, 'id', 'transfer', i), tourId: tourId(r, 'transfer', i), fromId: id(r, 'fromId', 'transfer', i),
+    toId: id(r, 'toId', 'transfer', i), amount: int(r, 'amount', 'transfer', i),
+    kind: oneOf(r, 'kind', ['contribution', 'payment'] as const, 'transfer', i), date: str(r, 'date', 'transfer', i),
+    note: str(r, 'note', 'transfer', i), updatedAt: str(r, 'updatedAt', 'transfer', i),
+  }));
+
+  const activity: ActivityRow[] = list(d, 'activity').map((r, i) => ({
+    id: id(r, 'id', 'log entry', i), tourId: tourId(r, 'log entry', i),
+    action: oneOf(r, 'action', ['create', 'edit', 'delete'] as const, 'log entry', i),
+    entityType: oneOf(r, 'entityType', ['tour', 'member', 'expense', 'transfer'] as const, 'log entry', i),
+    entityId: str(r, 'entityId', 'log entry', i), oldValue: strOrNull(r, 'oldValue', 'log entry', i),
+    newValue: strOrNull(r, 'newValue', 'log entry', i), at: str(r, 'at', 'log entry', i),
+  }));
+
+  checkMeaning({ tours, members, expenses, transfers, activity });
+
+  return { version: BACKUP_VERSION, exportedAt: typeof d.exportedAt === 'string' ? d.exportedAt : '', tours, members, expenses, transfers, activity };
+}
+
+/**
+ * Restores a backup in one transaction. Tours already on this phone are skipped whole, never overwritten.
+ * Activity is inserted as written, not logged again. Anything invalid aborts with nothing written.
+ */
+export function importAll(db: Db, json: string): { tours: number; skipped: number } {
+  const backup = parseBackup(json);
+  let table = 'tours';
+  try {
+    return db.transaction(() => {
+      const existing = new Set(db.all<{ id: string }>('SELECT id FROM tours').map((t) => t.id));
+      const fresh = new Set(backup.tours.filter((t) => !existing.has(t.id)).map((t) => t.id));
+      const mine = <T extends { tourId: string }>(rows: T[]) => rows.filter((r) => fresh.has(r.tourId));
+
+      for (const t of backup.tours.filter((x) => fresh.has(x.id))) {
+        db.run('INSERT INTO tours (id, name, startDate, endDate, ownerMemberId, updatedAt) VALUES (?, ?, ?, ?, ?, ?)', [
+          t.id, t.name, t.startDate, t.endDate, t.ownerMemberId, t.updatedAt,
+        ]);
+      }
+      table = 'people';
+      for (const m of mine(backup.members)) {
+        db.run('INSERT INTO members (id, tourId, name, isPotHolder, isOwner, removed, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+          m.id, m.tourId, m.name, +m.isPotHolder, +m.isOwner, +m.removed, m.updatedAt,
+        ]);
+      }
+      table = 'expenses';
+      for (const e of mine(backup.expenses)) {
+        db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, date, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+          e.id, e.tourId, e.title, e.category, e.amount, e.payerId, JSON.stringify(e.shares), e.date, e.updatedAt,
+        ]);
+      }
+      table = 'transfers';
+      for (const t of mine(backup.transfers)) {
+        db.run('INSERT INTO transfers (id, tourId, fromId, toId, amount, kind, date, note, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+          t.id, t.tourId, t.fromId, t.toId, t.amount, t.kind, t.date, t.note, t.updatedAt,
+        ]);
+      }
+      table = 'log entries';
+      for (const a of mine(backup.activity)) {
+        db.run('INSERT INTO activity (id, tourId, action, entityType, entityId, oldValue, newValue, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
+          a.id, a.tourId, a.action, a.entityType, a.entityId, a.oldValue, a.newValue, a.at,
+        ]);
+      }
+      return { tours: fresh.size, skipped: backup.tours.length - fresh.size };
+    });
+  } catch (e) {
+    // The transaction has rolled back, so nothing was changed.
+    const reason = e instanceof Error ? e.message : String(e);
+    if (/constraint|unique/i.test(reason)) {
+      throw new BackupError(`This backup could not be restored because some ${table} clash with ones already on this phone. Nothing was changed.`);
+    }
+    throw new BackupError(`The backup could not be restored: ${reason}. Nothing was changed.`);
+  }
+}

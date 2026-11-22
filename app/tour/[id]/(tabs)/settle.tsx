@@ -1,0 +1,178 @@
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { dayLabel, todayIso } from '../../../../src/features/expenses/dates';
+import type { Payment } from '../../../../src/money/settle';
+import { formatTaka } from '../../../../src/money/taka';
+import { openBkash } from '../../../../src/platform/bkash';
+import { useTourService } from '../../../../src/providers/providers';
+import type { TourSummary } from '../../../../src/services/tourService';
+import { isEmptyTour } from '../../../../src/summary/format';
+import { colors, fontFamily, minTap, radius, space, text } from '../../../../src/theme/tokens';
+import { Button } from '../../../../src/ui/Button';
+import { EmptyState } from '../../../../src/ui/EmptyState';
+import { ListRow } from '../../../../src/ui/ListRow';
+import { Money } from '../../../../src/ui/Money';
+
+const keyOf = (p: Payment) => `${p.fromId}:${p.toId}:${p.amount}`;
+
+export default function Settle() {
+  const service = useTourService();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [summary, setSummary] = useState<TourSummary | null>(null);
+  const [error, setError] = useState('');
+  const [confirmUndoId, setConfirmUndoId] = useState<string | null>(null);
+  const undoing = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      setSummary(service.tourSummary(id));
+      setConfirmUndoId(null);
+    }, [service, id]),
+  );
+
+  if (!summary) return <View style={styles.screen} />;
+
+  const { members, transfers, balances, addsUp, payments, reopened } = summary;
+  const name = (memberId: string) => members.find((m) => m.id === memberId)?.name ?? 'Someone';
+
+  if (isEmptyTour(summary)) {
+    return (
+      <View style={styles.screen}>
+        <EmptyState title="Nothing to settle yet" body="Add an expense or record money in first, then come back to even everyone out." />
+      </View>
+    );
+  }
+
+  function markPaid(payment: Payment) {
+    // Check against the live plan so a repeated tap on a stale row cannot record twice.
+    const key = keyOf(payment);
+    if (!service.tourSummary(id).payments.some((p) => keyOf(p) === key)) return;
+    try {
+      service.recordPayment(id, payment.fromId, payment.toId, payment.amount, todayIso());
+      setError('');
+      setSummary(service.tourSummary(id));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not record the payment.');
+    }
+  }
+
+  function undoPayment(transferId: string) {
+    // Guard a double tap: only delete a payment that is still recorded.
+    if (undoing.current || !service.tourSummary(id).transfers.some((t) => t.id === transferId)) return;
+    undoing.current = true;
+    try {
+      service.deleteTransfer(transferId);
+      setError('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not undo the payment.');
+    } finally {
+      undoing.current = false;
+      setConfirmUndoId(null);
+      setSummary(service.tourSummary(id));
+    }
+  }
+
+  const paid = transfers.filter((t) => t.kind === 'payment');
+  const imbalance = Math.abs(Object.values(balances).reduce((sum, b) => sum + b, 0));
+  const allEven = Object.values(balances).every((b) => b === 0);
+
+  return (
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <Text style={styles.title}>Settle up</Text>
+      {addsUp ? (
+        <Text style={text.say}>
+          {payments.length === 0 && allEven ? 'Everyone is settled' : 'A few payments left to even everyone out'}
+        </Text>
+      ) : null}
+
+      {reopened ? (
+        <Text style={styles.notice}>Payments were recorded, but balances changed. A few payments are needed again.</Text>
+      ) : null}
+      {error ? <Text accessibilityRole="alert" style={styles.warning}>{error}</Text> : null}
+
+      {addsUp ? (
+        <>
+          {payments.map((p) => (
+            <View key={keyOf(p)} style={styles.card}>
+              <View style={styles.head}>
+                <Text style={styles.who}>{`${name(p.fromId)} pays ${name(p.toId)}`}</Text>
+                <Money value={Math.abs(p.amount)} />
+              </View>
+              <View style={styles.actions}>
+                <Button
+                  title="Pay with bKash"
+                  variant="outline"
+                  accessibilityLabel={`Pay with bKash, ${name(p.fromId)} to ${name(p.toId)}`}
+                  style={styles.action}
+                  onPress={() => void openBkash()}
+                />
+                <Button
+                  title="Mark paid"
+                  variant="teal"
+                  accessibilityLabel={`Mark paid, ${name(p.fromId)} to ${name(p.toId)}`}
+                  style={styles.action}
+                  onPress={() => markPaid(p)}
+                />
+              </View>
+            </View>
+          ))}
+          <Text style={[text.small, styles.check]}>{"Everyone's balances add up to ৳0"}</Text>
+        </>
+      ) : (
+        <Text accessibilityRole="alert" style={styles.warning}>{`Balances do not add up by ${formatTaka(imbalance)}`}</Text>
+      )}
+
+      {paid.length > 0 ? (
+        <View style={styles.paid}>
+          <Text style={styles.section}>Paid</Text>
+          {paid.map((t) => (
+            <View key={t.id}>
+              <ListRow
+                title={`${name(t.fromId)} paid ${name(t.toId)} ${formatTaka(t.amount)}`}
+                subtitle={dayLabel(t.date)}
+                right={
+                  confirmUndoId === t.id ? null : (
+                    <Button
+                      title="Undo"
+                      variant="outline"
+                      accessibilityLabel={`Undo payment, ${name(t.fromId)} to ${name(t.toId)} ${formatTaka(t.amount)}`}
+                      style={styles.small}
+                      onPress={() => setConfirmUndoId(t.id)}
+                    />
+                  )
+                }
+              />
+              {confirmUndoId === t.id ? (
+                <View style={styles.confirm}>
+                  <Text style={[text.body, styles.confirmText]}>Undo this payment?</Text>
+                  <Button title="Cancel" variant="outline" style={styles.small} onPress={() => setConfirmUndoId(null)} />
+                  <Button title="Yes, undo" style={styles.small} onPress={() => undoPayment(t.id)} />
+                </View>
+              ) : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.sand },
+  content: { padding: space.lg, paddingBottom: space.xl, gap: space.md },
+  title: { ...text.title, paddingTop: 36 },
+  card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: space.lg, gap: space.md },
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm },
+  who: { flex: 1, fontFamily: fontFamily.bold, fontSize: 16, color: colors.forest },
+  actions: { flexDirection: 'row', gap: space.sm },
+  action: { flex: 1 },
+  check: { textAlign: 'center' },
+  notice: { backgroundColor: colors.warnTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: 13, color: colors.forest },
+  warning: { backgroundColor: colors.owesTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes },
+  paid: { borderRadius: radius.card, overflow: 'hidden' },
+  small: { minHeight: minTap, paddingHorizontal: space.md },
+  confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, backgroundColor: colors.surface },
+  confirmText: { flex: 1 },
+  section: { fontFamily: fontFamily.extrabold, fontSize: 14, color: colors.forest, paddingVertical: space.sm },
+});
