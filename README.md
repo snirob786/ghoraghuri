@@ -4,6 +4,8 @@
 
 Ghoraghuri is a small trip-cost splitter for friends travelling together in Bangladesh. One owner keeps the books on their own phone: add people, note who holds the money pot, record contributions and expenses, and the app works out who owes whom and a short list of payments to settle up. Everything is stored locally in SQLite (no account, no server) and the tour details can be copied or shared as text, for example into a WhatsApp group. Built with Expo / React Native, TypeScript and expo-router, for Android and iPhone only.
 
+On Settle up, **Pay with bKash** copies the amount to the clipboard before opening bKash, so it can be pasted into bKash's amount box.
+
 ## Run
 
 ```bash

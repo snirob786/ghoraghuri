@@ -34,6 +34,15 @@ describe('Backup screen', () => {
     expect(screen.getByText(/stored only on this phone/)).toBeTruthy();
   });
 
+  it('has a Backup header and a Back arrow', async () => {
+    const { ui } = await setupApp();
+    await render(ui(<Backup />));
+    expect(screen.getByRole('header', { name: 'Backup' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Restore from backup' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
   it('copies the exported JSON and shows Copied', async () => {
     const app = await setupApp();
     seedBandarban(app.service);
@@ -73,7 +82,7 @@ describe('Backup screen', () => {
     await render(target.ui(<Backup />));
     await fireEvent.changeText(pasteBox(), json);
     await fireEvent.press(restoreButton());
-    expect(screen.getByText('Restored 1 tour(s)')).toBeTruthy();
+    expect(screen.getByText('Restored 1 tour')).toBeTruthy();
     expect(target.service.listTours()).toHaveLength(1);
   });
 
@@ -86,7 +95,7 @@ describe('Backup screen', () => {
     expect(pasteBox().props.value).toBe('');
     await fireEvent.changeText(pasteBox(), json);
     await fireEvent.press(restoreButton());
-    expect(screen.getByText('Restored 0 tour(s)')).toBeTruthy();
+    expect(screen.getByText('Restored 0 tours')).toBeTruthy();
     expect(screen.getByText('1 already on this phone were skipped')).toBeTruthy();
     expect(target.service.listTours()).toHaveLength(1);
   });

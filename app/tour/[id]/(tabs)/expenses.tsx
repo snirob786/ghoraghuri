@@ -6,16 +6,17 @@ import type { Expense } from '../../../../src/money/types';
 import { useTourService } from '../../../../src/providers/providers';
 import { dayLabel } from '../../../../src/features/expenses/dates';
 import type { TourSummary } from '../../../../src/services/tourService';
-import { colors, fontFamily, radius, space, text } from '../../../../src/theme/tokens';
+import { colors, fontFamily, fontSize, inset, radius, space } from '../../../../src/theme/tokens';
 import { Button } from '../../../../src/ui/Button';
 import { Chip } from '../../../../src/ui/Chip';
 import { EmptyState } from '../../../../src/ui/EmptyState';
 import { ListRow } from '../../../../src/ui/ListRow';
 import { Money } from '../../../../src/ui/Money';
+import { ScreenHeader } from '../../../../src/ui/ScreenHeader';
 
 const MAX_CHIPS = 4; // including "All"
 
-type Loaded = { summary: TourSummary; edited: Set<string> };
+type Loaded = { summary: TourSummary; edited: Set<string>; tourName: string };
 
 function orderedCategories(expenses: Expense[]): string[] {
   const used = new Set(expenses.map((e) => e.category));
@@ -51,20 +52,21 @@ export default function Expenses() {
           .filter((a) => a.entityType === 'expense' && a.action === 'edit')
           .map((a) => a.entityId),
       );
-      setData({ summary: service.tourSummary(id), edited });
+      setData({ summary: service.tourSummary(id), edited, tourName: service.getTour(id)?.name ?? '' });
     }, [service, id]),
   );
 
   if (!data) return <View style={styles.screen} />;
 
-  const { summary, edited } = data;
+  const { summary, edited, tourName } = data;
+  const header = <ScreenHeader eyebrow={tourName} title="Expenses" />;
   const goToForm = (expenseId?: string) =>
     router.push(`/tour/${id}/expense-form${expenseId ? `?expenseId=${expenseId}` : ''}`);
 
   if (summary.expenses.length === 0) {
     return (
       <View style={styles.screen}>
-        <Text style={styles.title}>Expenses</Text>
+        <View style={styles.emptyHeader}>{header}</View>
         <EmptyState title="No expenses yet" body="Add the first expense to see who owes whom.">
           <Button title="Add first expense" onPress={() => goToForm()} />
         </EmptyState>
@@ -83,7 +85,7 @@ export default function Expenses() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>Expenses</Text>
+        {header}
         <View style={styles.chips}>
           <Chip label="All" accessibilityLabel="Show all expenses" selected={active === null} onPress={() => setFilter(null)} />
           {visibleCats.map((c) => (
@@ -102,7 +104,7 @@ export default function Expenses() {
                 <ListRow
                   key={e.id}
                   title={e.title}
-                  subtitle={`${e.payerId ? (names.get(e.payerId) ?? 'Someone') : 'No payer'} paid · split ${Object.keys(e.shares).length}`}
+                  subtitle={`${e.payerId ? (names.get(e.payerId) ?? 'Someone') : 'No payer'} paid · shared by ${Object.keys(e.shares).length}`}
                   onPress={() => goToForm(e.id)}
                   right={
                     <View style={styles.amount}>
@@ -125,11 +127,11 @@ export default function Expenses() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { padding: space.lg, paddingBottom: 96, gap: space.md },
-  title: { ...text.title, paddingTop: 36 },
+  content: { padding: space.lg, paddingTop: 0, paddingBottom: inset.listBottom, gap: space.md },
+  emptyHeader: { paddingHorizontal: space.lg },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   group: { gap: space.xs },
-  header: { fontFamily: fontFamily.bold, fontSize: 13, color: colors.muted },
+  header: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.muted },
   card: { borderRadius: radius.card, overflow: 'hidden' },
   amount: { alignItems: 'flex-end' },
   edited: { fontFamily: fontFamily.medium, fontSize: 12, color: colors.muted },

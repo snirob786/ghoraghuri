@@ -6,7 +6,9 @@ import { Icon } from './Icon';
 /** Tab label: the active tab is bold, so colour is not the only cue. */
 export function TabLabel({ title, focused, color }: { title: string; focused: boolean; color: string }) {
   return (
-    <Text style={[styles.label, { color, fontFamily: focused ? fontFamily.bold : fontFamily.semibold }]}>{title}</Text>
+    <Text maxFontSizeMultiplier={1.3} style={[styles.label, { color, fontFamily: focused ? fontFamily.bold : fontFamily.semibold }]}>
+      {title}
+    </Text>
   );
 }
 

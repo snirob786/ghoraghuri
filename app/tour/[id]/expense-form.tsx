@@ -1,33 +1,38 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { dayLabel, isRealDate, todayIso } from '../../../src/features/expenses/dates';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { todayIso } from '../../../src/features/expenses/dates';
+import { DiscardPrompt, useLeaveGuard } from '../../../src/features/forms/leaveGuard';
+import { useFieldScroll } from '../../../src/features/forms/useFieldScroll';
 import { CategoryPicker, PayerPicker } from '../../../src/features/expenses/pickers';
 import { SplitSection } from '../../../src/features/expenses/SplitSection';
 import { DEFAULT_CATEGORIES } from '../../../src/money/categories';
 import { checkCustomSplit, equalSplit } from '../../../src/money/split';
-import { parseTaka } from '../../../src/money/taka';
+import { asciiDigits, formatTaka, parseTaka, plainTaka as plainAmount } from '../../../src/money/taka';
 import type { Paisa } from '../../../src/money/types';
 import { useTourService } from '../../../src/providers/providers';
-import { colors, fontFamily, minTap, radius, space, text } from '../../../src/theme/tokens';
+import { useSnackbar } from '../../../src/providers/snackbar';
+import { colors, fontFamily, fontSize, minTap, radius, space, text } from '../../../src/theme/tokens';
 import { Button } from '../../../src/ui/Button';
-import { Icon } from '../../../src/ui/Icon';
+import { DateField } from '../../../src/ui/DateField';
+import { FieldMessage } from '../../../src/ui/FieldMessage';
+import { ScreenHeader } from '../../../src/ui/ScreenHeader';
 
 /** A custom share box may be left blank or 0 (counts as 0); anything unreadable is null. */
 function parseShare(value: string): Paisa | null {
-  if (/^[৳,\s]*0*(\.0{0,2})?$/.test(value)) return 0;
+  if (/^[৳,\s]*0*(\.0{0,2})?$/.test(asciiDigits(value))) return 0;
   return parseTaka(value);
 }
 
-const plainAmount = (p: Paisa) => {
-  const rem = p % 100;
-  return `${Math.floor(p / 100)}${rem ? `.${String(rem).padStart(2, '0')}` : ''}`;
-};
+type Field = 'amount' | 'title' | 'payer' | 'split';
+
 
 export default function ExpenseForm() {
   const router = useRouter();
   const service = useTourService();
+  const insets = useSafeAreaInsets();
+  const snackbar = useSnackbar();
   const { id, expenseId } = useLocalSearchParams<{ id: string; expenseId?: string }>();
   const [summary] = useState(() => service.tourSummary(id));
   const existing = expenseId ? summary.expenses.find((e) => e.id === expenseId) : undefined;
@@ -41,7 +46,9 @@ export default function ExpenseForm() {
   const [title, setTitle] = useState(existing?.title ?? '');
   const [category, setCategory] = useState(existing?.category ?? DEFAULT_CATEGORIES[0]);
   const [addedCategories, setAddedCategories] = useState<string[]>([]);
-  const [payerId, setPayerId] = useState(existing?.payerId ?? '');
+  // A new expense starts with the pot holder as payer when there is exactly one.
+  const holders = summary.members.filter((m) => !m.removed && m.isPotHolder);
+  const [payerId, setPayerId] = useState(existing ? (existing.payerId ?? '') : holders.length === 1 ? holders[0].id : '');
   const [date, setDate] = useState(existing?.date ?? todayIso());
   const [sharedIds, setSharedIds] = useState<string[]>(
     existing ? Object.keys(existing.shares) : people.map((p) => p.id),
@@ -64,6 +71,14 @@ export default function ExpenseForm() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const busy = useRef(false);
   const [saving, setSaving] = useState(false);
+  // The amount message waits until the field is left (or Save is pressed): "12." is still being typed.
+  const [amountLeft, setAmountLeft] = useState(false);
+  const [shown, setShown] = useState<Field | null>(null);
+
+  const snapshot = JSON.stringify([amountText, title, category, payerId, date, sharedIds, custom, customText]);
+  const [initialSnapshot] = useState(snapshot);
+  const guard = useLeaveGuard(snapshot !== initialSnapshot);
+  const fields = useFieldScroll<Field>();
 
   useEffect(() => setError(''), [amountText, title, category, payerId, date, sharedIds, custom, customText]);
 
@@ -80,8 +95,6 @@ export default function ExpenseForm() {
     ...new Set([...DEFAULT_CATEGORIES, ...summary.expenses.map((e) => e.category), ...addedCategories, category]),
   ];
   const amount = parseTaka(amountText);
-  const amountInvalid = amountText.trim() !== '' && amount === null;
-  const dateOk = isRealDate(date.trim());
   const sharers = people.filter((p) => sharedIds.includes(p.id));
 
   const equal = !custom && amount !== null && sharers.length > 0 ? equalSplit(amount, sharers.map((p) => p.id)) : null;
@@ -92,7 +105,21 @@ export default function ExpenseForm() {
   const customCheck = custom && amount !== null ? checkCustomSplit(amount, customShares) : null;
   const splitOk = custom ? !!customCheck?.ok && !invalidShare : equal !== null;
 
-  const canSave = amount !== null && title.trim() !== '' && payerId !== '' && sharers.length > 0 && dateOk && splitOk;
+
+  // In screen order; Save points at the first one. Split problems are already spelled out under the
+  // split, except shares that do not add up, which get their own line.
+  const problems: { field: Field; message: string | null }[] = [];
+  if (amount === null) problems.push({ field: 'amount', message: 'Enter an amount greater than zero.' });
+  if (title.trim() === '') problems.push({ field: 'title', message: 'Add what this was for.' });
+  if (payerId === '') problems.push({ field: 'payer', message: 'Choose who paid.' });
+  if (!splitOk) {
+    const short = custom && !invalidShare && amount !== null && sharers.length > 0;
+    problems.push({ field: 'split', message: short ? `The shares must add up to ${formatTaka(amount)}.` : null });
+  }
+  const messageFor = (field: Field) =>
+    shown === field ? (problems.find((p) => p.field === field)?.message ?? null) : null;
+  const amountMessage =
+    amountLeft && amountText.trim() !== '' && amount === null ? 'Enter an amount greater than zero.' : messageFor('amount');
 
   function toggleShared(personId: string) {
     setSharedIds((ids) => (ids.includes(personId) ? ids.filter((x) => x !== personId) : [...ids, personId]));
@@ -111,7 +138,15 @@ export default function ExpenseForm() {
   }
 
   function save() {
-    if (amount === null || busy.current) return;
+    if (busy.current) return;
+    const first = problems[0];
+    if (first || amount === null) {
+      if (first) {
+        setShown(first.field);
+        fields.scrollTo(first.field);
+      }
+      return;
+    }
     busy.current = true;
     setSaving(true);
     const input = {
@@ -122,12 +157,13 @@ export default function ExpenseForm() {
       payerId,
       sharedBy: sharers.map((p) => p.id),
       customShares: custom ? customShares : undefined,
-      date: date.trim(),
+      date,
     };
     try {
       if (existing) service.updateExpense(existing.id, input);
       else service.addExpense(input);
-      router.back();
+      snackbar.show(`Expense saved · ${formatTaka(amount)}`);
+      guard.leave(() => router.back());
     } catch (e) {
       busy.current = false;
       setSaving(false);
@@ -141,7 +177,8 @@ export default function ExpenseForm() {
     setSaving(true);
     try {
       service.deleteExpense(existing.id);
-      router.back();
+      snackbar.show(`Expense deleted · ${existing.title}`);
+      guard.leave(() => router.back());
     } catch (e) {
       busy.current = false;
       setSaving(false);
@@ -152,77 +189,79 @@ export default function ExpenseForm() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.top}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.back}>
-            <Icon icon={ArrowLeft} />
-          </Pressable>
-          <Text style={text.title}>{existing ? 'Edit expense' : 'New expense'}</Text>
-        </View>
+      <ScrollView ref={fields.scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScreenHeader title={existing ? 'Edit expense' : 'New expense'} onBack={guard.back} />
 
-        <View style={styles.amountRow}>
-          <Text style={styles.currency}>৳</Text>
+        <View style={styles.amountRow} onLayout={fields.at('amount')}>
+          <Text style={styles.currency} maxFontSizeMultiplier={1.3}>
+            ৳
+          </Text>
           <TextInput
             accessibilityLabel="Amount"
             value={amountText}
             onChangeText={(v) => {
               setAmountText(v);
+              setAmountLeft(false);
+              if (shown === 'amount') setShown(null);
               setError('');
             }}
+            onBlur={() => setAmountLeft(true)}
+            maxFontSizeMultiplier={1.3}
+            autoFocus={!existing}
+            selectTextOnFocus
             keyboardType="decimal-pad"
             placeholder="0"
-            placeholderTextColor={colors.muted}
+            placeholderTextColor={colors.grey}
             style={styles.amountInput}
           />
         </View>
-        {amountInvalid ? (
-          <Text accessibilityRole="alert" style={styles.error}>Enter an amount greater than zero.</Text>
-        ) : null}
+        <FieldMessage message={amountMessage} />
 
-        <Text style={styles.label}>What for</Text>
-        <TextInput
-          accessibilityLabel="What for"
-          value={title}
-          onChangeText={setTitle}
-          placeholder="e.g. Guide fee"
-          placeholderTextColor={colors.muted}
-          style={styles.input}
-        />
+        <View style={styles.field} onLayout={fields.at('title')}>
+          <Text style={styles.label}>What for</Text>
+          <TextInput
+            accessibilityLabel="What for"
+            value={title}
+            onChangeText={setTitle}
+            placeholder="e.g. Guide fee"
+            placeholderTextColor={colors.grey}
+            style={styles.input}
+          />
+          <FieldMessage message={messageFor('title')} />
+        </View>
+
+        <Text style={styles.label}>Date</Text>
+        <DateField label="Date" value={date} onChange={(v) => v && setDate(v)} shortcuts={['today', 'yesterday']} />
 
         <Text style={styles.label}>Category</Text>
         <CategoryPicker categories={categories} value={category} onPick={setCategory} onAdd={addCategory} />
 
-        <Text style={styles.label}>Who paid?</Text>
-        <PayerPicker people={people} payerId={payerId} onPick={setPayerId} />
+        <View style={styles.field} onLayout={fields.at('payer')}>
+          <Text style={styles.label}>Who paid?</Text>
+          <PayerPicker people={people} payerId={payerId} onPick={setPayerId} />
+          <FieldMessage message={messageFor('payer')} />
+        </View>
 
-        <SplitSection
-          people={people}
-          sharedIds={sharedIds}
-          onToggle={toggleShared}
-          custom={custom}
-          onCustom={switchCustom}
-          equal={equal}
-          customText={customText}
-          onCustomText={(k, v) => setCustomText((t) => ({ ...t, [k]: v }))}
-          difference={customCheck ? (customCheck.ok ? 0 : customCheck.difference) : null}
-          invalidShare={invalidShare}
-          total={amount}
-        />
-
-        <Text style={styles.label}>Date</Text>
-        <TextInput
-          accessibilityLabel="Date"
-          value={date}
-          onChangeText={setDate}
-          placeholder="YYYY-MM-DD"
-          placeholderTextColor={colors.muted}
-          style={styles.input}
-        />
-        {dateOk ? <Text style={text.small}>{dayLabel(date.trim())}</Text> : <Text style={styles.error}>Date must look like YYYY-MM-DD.</Text>}
+        <View style={styles.field} onLayout={fields.at('split')}>
+          <SplitSection
+            people={people}
+            sharedIds={sharedIds}
+            onToggle={toggleShared}
+            custom={custom}
+            onCustom={switchCustom}
+            equal={equal}
+            customText={customText}
+            onCustomText={(k, v) => setCustomText((t) => ({ ...t, [k]: v }))}
+            difference={customCheck ? (customCheck.ok ? 0 : customCheck.difference) : null}
+            invalidShare={invalidShare}
+            total={amount}
+          />
+          <FieldMessage message={messageFor('split')} />
+        </View>
 
         {existing ? (
           confirmDelete ? (
-            <View style={styles.confirm}>
+            <View testID="confirm-delete" accessibilityLiveRegion="polite" style={styles.confirm}>
               <Text style={[text.body, styles.confirmText]}>Delete this expense?</Text>
               <Button title="Cancel" variant="outline" accessibilityLabel="Cancel delete" onPress={() => setConfirmDelete(false)} />
               <Button title="Yes, delete" accessibilityLabel="Confirm delete" onPress={remove} disabled={saving} />
@@ -233,9 +272,11 @@ export default function ExpenseForm() {
         ) : null}
       </ScrollView>
 
-      <View style={styles.footer}>
-        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-        <Button title="Save expense" variant="teal" onPress={save} disabled={!canSave || saving} />
+      <View testID="form-footer" style={[styles.footer, { paddingBottom: insets.bottom + space.lg }]}>
+        {/* Next to Save, so it is in view whichever way the user tried to leave. */}
+        {guard.asking ? <DiscardPrompt onKeep={guard.keepEditing} onDiscard={guard.discard} /> : null}
+        <FieldMessage message={error} />
+        <Button title="Save expense" variant="teal" onPress={save} disabled={saving} />
       </View>
     </KeyboardAvoidingView>
   );
@@ -243,13 +284,12 @@ export default function ExpenseForm() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { padding: space.lg, paddingBottom: space.xl, gap: space.sm },
-  top: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingTop: 28 },
-  back: { width: minTap, height: minTap, alignItems: 'center', justifyContent: 'center' },
+  content: { padding: space.lg, paddingTop: 0, paddingBottom: space.xl, gap: space.sm },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  currency: { fontFamily: fontFamily.extrabold, fontSize: 40, color: colors.forest },
-  amountInput: { flex: 1, minHeight: 64, fontFamily: fontFamily.extrabold, fontSize: 40, color: colors.forest },
-  label: { fontFamily: fontFamily.bold, fontSize: 13, color: colors.forest, marginTop: space.sm },
+  currency: { fontFamily: fontFamily.extrabold, fontSize: fontSize.amount, color: colors.forest },
+  amountInput: { flex: 1, minHeight: 64, fontFamily: fontFamily.extrabold, fontSize: fontSize.amount, color: colors.forest },
+  field: { gap: space.sm },
+  label: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest, marginTop: space.sm },
   input: {
     minHeight: minTap,
     borderRadius: radius.button,
@@ -261,7 +301,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.forest,
   },
-  error: { fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes },
+  error: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.owes },
   confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.md },
   confirmText: { flex: 1 },
   footer: { padding: space.lg, gap: space.sm, backgroundColor: colors.sand, borderTopWidth: 1, borderTopColor: colors.line },

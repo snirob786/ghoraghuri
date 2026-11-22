@@ -1,45 +1,58 @@
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRef, useState, type Ref } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { todayIso } from '../src/features/expenses/dates';
+import { useFieldScroll } from '../src/features/forms/useFieldScroll';
 import { useTourService } from '../src/providers/providers';
-import { colors, fontFamily, fontSize, inset, minTap, radius, space, text } from '../src/theme/tokens';
+import type { TourService } from '../src/services/tourService';
+import { colors, fontFamily, fontSize, minTap, radius, space } from '../src/theme/tokens';
 import { Button } from '../src/ui/Button';
+import { DateField } from '../src/ui/DateField';
+import { FieldMessage } from '../src/ui/FieldMessage';
+import { ScreenHeader } from '../src/ui/ScreenHeader';
 
-function isRealDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const d = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
-}
+type Field = 'name' | 'owner';
 
-function todayIso(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** The owner of the most recent tour, so a regular organiser does not retype their name. */
+function lastOwnerName(service: TourService): string {
+  const [latest] = service.listTours();
+  if (!latest) return '';
+  return service.tourSummary(latest.id).members.find((m) => m.isOwner)?.name ?? '';
 }
 
 export default function NewTour() {
   const router = useRouter();
   const service = useTourService();
+  const insets = useSafeAreaInsets();
   const [name, setName] = useState('');
-  const [ownerName, setOwnerName] = useState('');
+  const [ownerName, setOwnerName] = useState(() => lastOwnerName(service));
   const [startDate, setStartDate] = useState(todayIso);
-  const [endDate, setEndDate] = useState('');
+  const [endDate, setEndDate] = useState<string | null>(null);
+  const [openDate, setOpenDate] = useState<'start' | 'end' | null>(null);
   const [ownerHoldsPot, setOwnerHoldsPot] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [shown, setShown] = useState<Field | null>(null);
   const busy = useRef(false);
+  const ownerRef = useRef<TextInputInstance>(null);
+  const fields = useFieldScroll<Field>();
 
-  const canSave = name.trim() !== '' && ownerName.trim() !== '';
+  const problems: { field: Field; message: string }[] = [];
+  if (name.trim() === '') problems.push({ field: 'name', message: 'Give the tour a name.' });
+  if (ownerName.trim() === '') problems.push({ field: 'owner', message: 'Add your name.' });
+  const messageFor = (field: Field) => (shown === field ? (problems.find((p) => p.field === field)?.message ?? null) : null);
 
   function save() {
     if (busy.current) return;
-    const start = startDate.trim();
-    const end = endDate.trim();
-    if (!isRealDate(start)) return setError('Start date must look like YYYY-MM-DD.');
-    if (end && !isRealDate(end)) return setError('End date must look like YYYY-MM-DD, or be left empty.');
-    if (end && end < start) return setError('End date cannot be before the start date.');
+    const first = problems[0];
+    if (first) {
+      setShown(first.field);
+      fields.scrollTo(first.field);
+      return;
+    }
     busy.current = true;
     try {
-      const tour = service.startTour(name, ownerName, start, end || undefined, ownerHoldsPot);
+      const tour = service.startTour(name, ownerName, startDate, endDate ?? undefined, ownerHoldsPot);
       router.replace(`/tour/${tour.id}`);
     } catch (e) {
       busy.current = false;
@@ -49,54 +62,118 @@ export default function NewTour() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Text style={text.title}>New tour</Text>
-      <Field label="Tour name" value={name} onChangeText={setName} placeholder="e.g. Bandarban Tour" />
-      <Field label="Your name" value={ownerName} onChangeText={setOwnerName} placeholder="e.g. Nirob" />
-      <Field label="Start date" value={startDate} onChangeText={setStartDate} placeholder="YYYY-MM-DD" />
-      <Field label="End date (optional)" value={endDate} onChangeText={setEndDate} placeholder="YYYY-MM-DD" />
-      <View style={styles.switchRow}>
-        <Text style={styles.switchText}>I hold the pot</Text>
-        <Switch
-          accessibilityLabel="I hold the pot"
-          value={ownerHoldsPot}
-          onValueChange={setOwnerHoldsPot}
-          trackColor={{ true: colors.teal, false: colors.lightGrey }}
-        />
+      <ScrollView
+        ref={fields.scrollRef}
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <ScreenHeader title="New tour" onBack={() => router.back()} />
+        <View style={styles.field} onLayout={fields.at('name')}>
+          <NameField
+            label="Tour name"
+            value={name}
+            onChangeText={setName}
+            placeholder="e.g. Bandarban Tour"
+            autoFocus
+            returnKeyType="next"
+            onSubmitEditing={() => ownerRef.current?.focus()}
+          />
+          <FieldMessage message={messageFor('name')} />
+        </View>
+        <View style={styles.field} onLayout={fields.at('owner')}>
+          <NameField
+            label="Your name"
+            value={ownerName}
+            onChangeText={setOwnerName}
+            placeholder="e.g. Nirob"
+            inputRef={ownerRef}
+            returnKeyType="done"
+          />
+          <FieldMessage message={messageFor('owner')} />
+        </View>
+        <View style={styles.field}>
+          <Text style={styles.label}>Start date</Text>
+          <DateField
+            label="Start date"
+            value={startDate}
+            onChange={(v) => v && setStartDate(v)}
+            max={endDate ?? undefined}
+            open={openDate === 'start'}
+            onOpenChange={(o) => setOpenDate(o ? 'start' : null)}
+          />
+        </View>
+        <View style={styles.field}>
+          <Text style={styles.label}>End date (optional)</Text>
+          <DateField
+            label="End date"
+            value={endDate}
+            onChange={setEndDate}
+            min={startDate}
+            optional
+            emptyText="No end date"
+            open={openDate === 'end'}
+            onOpenChange={(o) => setOpenDate(o ? 'end' : null)}
+          />
+        </View>
+        <View style={styles.switchRow}>
+          <View style={styles.switchLabel}>
+            <Text style={styles.switchText}>I hold the pot</Text>
+            <Text style={styles.help}>Turn on if friends hand you cash up front to pay for things.</Text>
+          </View>
+          <Switch
+            accessibilityLabel="I hold the pot"
+            value={ownerHoldsPot}
+            onValueChange={setOwnerHoldsPot}
+            trackColor={{ true: colors.teal, false: colors.lightGrey }}
+          />
+        </View>
+      </ScrollView>
+
+      <View testID="form-footer" style={[styles.footer, { paddingBottom: insets.bottom + space.lg }]}>
+        <FieldMessage message={error} />
+        <View style={styles.footerRow}>
+          <Button title="Cancel" variant="outline" style={styles.footerButton} onPress={() => router.back()} />
+          <Button title="Save" style={styles.footerButton} onPress={save} />
+        </View>
       </View>
-      {error ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      ) : null}
-      <Button title="Save" onPress={save} disabled={!canSave} />
-      <Button title="Cancel" variant="outline" onPress={() => router.back()} />
-    </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-type FieldProps = { label: string; value: string; onChangeText: (v: string) => void; placeholder: string };
+type NameFieldProps = {
+  label: string;
+  value: string;
+  onChangeText: (v: string) => void;
+  placeholder: string;
+  inputRef?: Ref<TextInputInstance>;
+  autoFocus?: boolean;
+  returnKeyType: 'next' | 'done';
+  onSubmitEditing?: () => void;
+};
 
-function Field({ label, value, onChangeText, placeholder }: FieldProps) {
+function NameField({ label, inputRef, onSubmitEditing, ...rest }: NameFieldProps) {
   return (
-    <View style={styles.field}>
+    <>
       <Text style={styles.label}>{label}</Text>
       <TextInput
+        ref={inputRef}
         accessibilityLabel={label}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={colors.muted}
+        autoCapitalize="words"
+        autoCorrect={false}
+        submitBehavior={onSubmitEditing ? 'submit' : 'blurAndSubmit'}
+        onSubmitEditing={onSubmitEditing}
+        placeholderTextColor={colors.grey}
         style={styles.input}
+        {...rest}
       />
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { padding: space.lg, paddingTop: inset.formTop, gap: space.md },
+  content: { padding: space.lg, paddingTop: 0, gap: space.md },
   field: { gap: space.xs },
   label: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest },
   input: {
@@ -110,7 +187,11 @@ const styles = StyleSheet.create({
     fontSize: fontSize.body,
     color: colors.forest,
   },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: minTap },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, minHeight: minTap },
+  switchLabel: { flex: 1, gap: 2 },
+  help: { fontFamily: fontFamily.medium, fontSize: fontSize.small, color: colors.muted },
   switchText: { fontFamily: fontFamily.semibold, fontSize: fontSize.body, color: colors.forest },
-  error: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.owes },
+  footer: { padding: space.lg, gap: space.sm, backgroundColor: colors.sand, borderTopWidth: 1, borderTopColor: colors.line },
+  footerRow: { flexDirection: 'row', gap: space.sm },
+  footerButton: { flex: 1 },
 });

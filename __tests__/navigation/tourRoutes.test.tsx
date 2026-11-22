@@ -134,6 +134,25 @@ describe('tour routes', () => {
     expect(titles).toEqual(expect.arrayContaining(['Boat', 'Jeep']));
   });
 
+  it('system back on a form with typed input asks first, and Discard then leaves', async () => {
+    const { tour } = await start((t) => `/tour/${t}/expenses`);
+    await go(() => router.push(`/tour/${tour.id}/expense-form`));
+    await fireEvent.changeText(screen.getByLabelText('What for'), 'Boat');
+    await go(() => router.back());
+    expect(view.getPathname()).toBe(`/tour/${tour.id}/expense-form`);
+    expect(screen.getByText('Discard changes?')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Discard' }));
+    await settle();
+    expect(view.getPathname()).toBe(`/tour/${tour.id}/expenses`);
+  });
+
+  it('system back on an untouched money in form leaves at once', async () => {
+    const { tour } = await start((t) => `/tour/${t}/expenses`);
+    await go(() => router.push(`/tour/${tour.id}/money-in`));
+    await go(() => router.back());
+    expect(view.getPathname()).toBe(`/tour/${tour.id}/expenses`);
+  });
+
   it('Overview has a Back to tours control that leaves the tour', async () => {
     await start((t) => `/tour/${t}`);
     await fireEvent.press(screen.getByRole('button', { name: 'Back to tours' }));

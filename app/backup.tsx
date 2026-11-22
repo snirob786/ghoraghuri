@@ -1,16 +1,19 @@
 import * as Clipboard from 'expo-clipboard';
+import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BackupError, exportAll, importAll } from '../src/backup/backup';
 import { useDb } from '../src/providers/providers';
-import { colors, fontFamily, minTap, radius, space, text } from '../src/theme/tokens';
+import { colors, fontFamily, fontSize, minTap, radius, space, text } from '../src/theme/tokens';
 import { Button } from '../src/ui/Button';
+import { ScreenHeader } from '../src/ui/ScreenHeader';
 
 const COPIED_MS = 2000;
 
 type Result = { kind: 'ok'; tours: number; skipped: number } | { kind: 'error'; message: string };
 
 export default function Backup() {
+  const router = useRouter();
   const db = useDb();
   const [pasted, setPasted] = useState('');
   const [result, setResult] = useState<Result | null>(null);
@@ -60,7 +63,7 @@ export default function Backup() {
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>Backup</Text>
+        <ScreenHeader title="Backup" onBack={() => router.back()} />
         <Text style={text.body}>
           Your trips are stored only on this phone. Export a backup now and then so a lost phone doesn't lose them.
         </Text>
@@ -74,7 +77,9 @@ export default function Backup() {
           {exportError ? <Text accessibilityRole="alert" style={styles.error}>{exportError}</Text> : null}
         </View>
 
-        <Text style={[styles.title, styles.restoreTitle]}>Restore from backup</Text>
+        <Text accessibilityRole="header" style={styles.restoreTitle}>
+          Restore from backup
+        </Text>
         <Text style={text.small}>
           Paste the backup text here. Trips already on this phone are left as they are.
         </Text>
@@ -86,7 +91,7 @@ export default function Backup() {
             setResult(null);
           }}
           placeholder="Paste backup text"
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={colors.grey}
           multiline
           autoCapitalize="none"
           autoCorrect={false}
@@ -97,7 +102,7 @@ export default function Backup() {
         <View accessibilityLiveRegion="polite" style={styles.results}>
           {result?.kind === 'ok' ? (
             <>
-              <Text style={styles.ok}>{`Restored ${result.tours} tour(s)`}</Text>
+              <Text style={styles.ok}>{`Restored ${result.tours} ${result.tours === 1 ? 'tour' : 'tours'}`}</Text>
               {result.skipped > 0 ? <Text style={text.small}>{`${result.skipped} already on this phone were skipped`}</Text> : null}
             </>
           ) : null}
@@ -110,9 +115,8 @@ export default function Backup() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { padding: space.lg, paddingBottom: space.xl, gap: space.md },
-  title: { ...text.title, paddingTop: 36 },
-  restoreTitle: { paddingTop: space.lg },
+  content: { padding: space.lg, paddingTop: 0, paddingBottom: space.xl, gap: space.md },
+  restoreTitle: { ...text.title, paddingTop: space.lg },
   actions: { flexDirection: 'row', gap: space.sm },
   action: { flex: 1 },
   input: {
@@ -125,10 +129,10 @@ const styles = StyleSheet.create({
     padding: space.md,
     textAlignVertical: 'top',
     fontFamily: fontFamily.medium,
-    fontSize: 14,
+    fontSize: fontSize.callout,
     color: colors.forest,
   },
   results: { gap: space.xs, minHeight: minTap },
-  ok: { fontFamily: fontFamily.semibold, fontSize: 14, color: colors.gets },
-  error: { backgroundColor: colors.owesTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes },
+  ok: { fontFamily: fontFamily.semibold, fontSize: fontSize.callout, color: colors.gets },
+  error: { backgroundColor: colors.owesTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.owes },
 });

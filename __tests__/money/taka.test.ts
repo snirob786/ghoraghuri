@@ -1,4 +1,4 @@
-import { formatTaka, parseTaka } from '../../src/money/taka';
+import { formatTaka, parseTaka, plainTaka } from '../../src/money/taka';
 
 describe('parseTaka', () => {
   it('parses valid amounts to paisa', () => {
@@ -13,6 +13,29 @@ describe('parseTaka', () => {
     expect(parseTaka('10.999')).toBeNull();
     expect(parseTaka('-5')).toBeNull();
     expect(parseTaka('0')).toBeNull();
+  });
+});
+
+describe('parseTaka with Bangla digits', () => {
+  it('reads Bangla digits the same as ASCII ones', () => {
+    expect(parseTaka('১২০')).toBe(12000);
+    expect(parseTaka('১,১০০')).toBe(110000);
+    expect(parseTaka('৳ ৯৯.৫০')).toBe(9950);
+    expect(parseTaka('১2০')).toBe(12000);
+  });
+
+  it('still rejects zero and bad input written in Bangla digits', () => {
+    expect(parseTaka('০')).toBeNull();
+    expect(parseTaka('১০.৯৯৯')).toBeNull();
+  });
+});
+
+describe('plainTaka', () => {
+  it('writes paisa as digits a payment app accepts, with no symbol or commas', () => {
+    expect(plainTaka(105600)).toBe('1056');
+    expect(plainTaka(110050)).toBe('1100.50');
+    expect(plainTaka(5)).toBe('0.05');
+    expect(parseTaka(plainTaka(123456))).toBe(123456);
   });
 });
 

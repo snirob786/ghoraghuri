@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, fontFamily, fontSize, minTap, radius, space } from '../theme/tokens';
+import { ripple, withPressed } from './press';
 
 type Variant = 'primary' | 'teal' | 'outline';
 type Props = {
@@ -19,7 +20,8 @@ export function Button({ title, onPress, variant = 'primary', disabled, style, a
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.base, containerStyles[variant], disabled && styles.disabled, style]}
+      android_ripple={ripple}
+      style={withPressed(styles.base, containerStyles[variant], disabled && styles.disabled, style)}
     >
       <Text style={[styles.label, { color: labelColor[variant] }]}>{title}</Text>
     </Pressable>

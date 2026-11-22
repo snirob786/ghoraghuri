@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useEffect, useRef, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 import type { TextMode } from '../summary/format';
-import { colors, fontFamily, space } from '../theme/tokens';
+import { colors, fontFamily, fontSize, space } from '../theme/tokens';
 import { Button } from './Button';
 
 type Props = {
@@ -53,10 +53,10 @@ export function ShareBar({ getText }: Props) {
 
   return (
     <View style={styles.wrap}>
+      <Button title="Share" onPress={share} />
       <View style={styles.row}>
         <Button title="Copy details" variant="outline" style={styles.btn} onPress={() => copy('full')} />
         <Button title="Copy short version" variant="outline" style={styles.btn} onPress={() => copy('short')} />
-        <Button title="Share" variant="outline" style={styles.btn} onPress={share} />
       </View>
       <View accessibilityLiveRegion="polite">
         {copied && <Text style={styles.copied}>Copied</Text>}
@@ -70,6 +70,6 @@ const styles = StyleSheet.create({
   wrap: { gap: space.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   btn: { flexGrow: 1 },
-  copied: { fontFamily: fontFamily.semibold, fontSize: 13, color: colors.gets },
-  error: { fontFamily: fontFamily.semibold, fontSize: 13, color: colors.owes },
+  copied: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.gets },
+  error: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.owes },
 });

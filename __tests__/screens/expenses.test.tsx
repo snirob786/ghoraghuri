@@ -7,6 +7,10 @@ import { createTourService } from '../../src/services/tourService';
 import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
 import { createTestDb } from '../helpers/testDb';
 import { setClock } from '../../src/features/expenses/dates';
+import { colors, space } from '../../src/theme/tokens';
+import { StyleSheet } from 'react-native';
+import { testInsets, withInsets } from '../helpers/safeArea';
+import { withSnackbar } from '../helpers/snackbar';
 import ExpenseForm from '../../app/tour/[id]/expense-form';
 import Expenses from '../../app/tour/[id]/(tabs)/expenses';
 
@@ -16,6 +20,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, []),
+  usePreventRemove: () => () => {},
 }));
 
 type Svc = ReturnType<typeof createTourService>;
@@ -70,6 +75,7 @@ async function openList() {
 
 const saveButton = () => screen.getByRole('button', { name: 'Save expense' });
 const saveDisabled = () => saveButton().props.accessibilityState.disabled;
+const titles = (svc: Svc, tourId: string) => svc.tourSummary(tourId).expenses.map((e) => e.title);
 
 async function fillBasics(amount: string, title = 'Guide fee') {
   await fireEvent.changeText(screen.getByLabelText('Amount'), amount);
@@ -103,16 +109,21 @@ describe('Expense form', () => {
     expect(screen.getByText('Shares add up to ৳1,000')).toBeTruthy();
   });
 
-  it('disables Save and shows what is left when custom shares are 100 short', async () => {
-    await openForm();
+  it('shows what is left when custom shares are 100 short and will not save until they add up', async () => {
+    const { service, tour } = await openForm();
     await fillBasics('1100');
     await fireEvent(screen.getByLabelText('Custom amounts'), 'valueChange', true);
     expect(saveDisabled()).toBe(false);
     await fireEvent.changeText(screen.getByLabelText('Amount for Ayon'), '120');
     expect(screen.getByText('৳100 left to assign')).toBeTruthy();
-    expect(saveDisabled()).toBe(true);
+    await fireEvent.press(saveButton());
+    expect(screen.getByText('The shares must add up to ৳1,100.')).toBeTruthy();
+    expect(titles(service, tour.id)).not.toContain('Guide fee');
+    expect(mockRouter.back).not.toHaveBeenCalled();
     await fireEvent.changeText(screen.getByLabelText('Amount for Ayon'), '220');
-    expect(saveDisabled()).toBe(false);
+    expect(screen.queryByText('The shares must add up to ৳1,100.')).toBeNull();
+    await fireEvent.press(saveButton());
+    expect(titles(service, tour.id)).toContain('Guide fee');
   });
 
   it('saves custom shares that add up', async () => {
@@ -128,38 +139,119 @@ describe('Expense form', () => {
   });
 
   it.each([
-    ['amount 0', async () => fireEvent.changeText(screen.getByLabelText('Amount'), '0')],
-    ['blank title', async () => fireEvent.changeText(screen.getByLabelText('What for'), '  ')],
-    ['no payer', async () => fireEvent.press(screen.getByRole('button', { name: 'Paid by Sagar Da' }))],
-  ])('disables Save for %s', async (_name, breakIt) => {
-    await openForm();
+    ['amount 0', async () => fireEvent.changeText(screen.getByLabelText('Amount'), '0'), 'Enter an amount greater than zero.'],
+    ['blank title', async () => fireEvent.changeText(screen.getByLabelText('What for'), '  '), 'Add what this was for.'],
+  ])('keeps Save enabled but asks for the missing field instead of saving (%s)', async (_name, breakIt, message) => {
+    const { service, tour } = await openForm();
+    const before = titles(service, tour.id).length;
     await fillBasics('500');
-    expect(saveDisabled()).toBe(false);
     await breakIt();
-    expect(saveDisabled()).toBe(true);
+    expect(saveDisabled()).toBe(false);
+    expect(screen.queryByText(message)).toBeNull();
+    await fireEvent.press(saveButton());
+    expect(screen.getByText(message)).toBeTruthy();
+    expect(titles(service, tour.id)).toHaveLength(before);
+    expect(mockRouter.back).not.toHaveBeenCalled();
   });
 
-  it('shows an inline message for an amount of 0', async () => {
+  it('shows only the first missing field when several are missing', async () => {
     await openForm();
-    await fireEvent.changeText(screen.getByLabelText('Amount'), '0');
+    await fireEvent.press(saveButton());
     expect(screen.getByText('Enter an amount greater than zero.')).toBeTruthy();
+    expect(screen.queryByText('Add what this was for.')).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '500');
+    expect(screen.queryByText('Enter an amount greater than zero.')).toBeNull();
+    await fireEvent.press(saveButton());
+    expect(screen.getByText('Add what this was for.')).toBeTruthy();
   });
 
-  it('keeps Save disabled until a payer is chosen', async () => {
+  it('shows the amount message only after leaving the field, never while typing', async () => {
     await openForm();
+    const amount = () => screen.getByLabelText('Amount');
+    await fireEvent.changeText(amount(), '12.');
+    expect(screen.queryByText('Enter an amount greater than zero.')).toBeNull();
+    await fireEvent.changeText(amount(), '0');
+    expect(screen.queryByText('Enter an amount greater than zero.')).toBeNull();
+    await fireEvent(amount(), 'blur');
+    expect(screen.getByText('Enter an amount greater than zero.')).toBeTruthy();
+    await fireEvent.changeText(amount(), '12.5');
+    expect(screen.queryByText('Enter an amount greater than zero.')).toBeNull();
+  });
+
+  it('reads an amount typed in Bangla digits', async () => {
+    const { service, tour } = await openForm();
+    await fillBasics('১,১০০');
+    expect(screen.getAllByText('৳220')).toHaveLength(5);
+    await fireEvent.press(saveButton());
+    expect(service.tourSummary(tour.id).expenses.find((e) => e.title === 'Guide fee')!.amount).toBe(110000);
+  });
+
+  it('starts a new expense with the only pot holder as the payer', async () => {
+    await openForm();
+    expect(screen.getByRole('button', { name: 'Paid by Sagar Da' }).props.accessibilityState.selected).toBe(true);
+  });
+
+  it('keeps the payer chosen when it is tapped again (one payer, like a radio button)', async () => {
+    await openForm();
+    await fireEvent.press(screen.getByRole('button', { name: 'Paid by Dip' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Paid by Dip' }));
+    expect(screen.getByRole('button', { name: 'Paid by Dip' }).props.accessibilityState.selected).toBe(true);
+    expect(screen.getByRole('button', { name: 'Paid by Sagar Da' }).props.accessibilityState.selected).toBe(false);
+  });
+
+  it('asks who paid when nobody holds the pot and no payer is chosen', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    const sagar = service.tourSummary(tour.id).members.find((m) => m.name === 'Sagar Da')!;
+    service.setPotHolder(tour.id, sagar.id, false);
+    mockParams = { id: tour.id };
+    await render(ui(<ExpenseForm />));
+    expect(screen.getByRole('button', { name: 'Paid by Sagar Da' }).props.accessibilityState.selected).toBe(false);
     await fireEvent.changeText(screen.getByLabelText('Amount'), '500');
     await fireEvent.changeText(screen.getByLabelText('What for'), 'Tea');
-    expect(saveDisabled()).toBe(true);
+    await fireEvent.press(saveButton());
+    expect(screen.getByText('Choose who paid.')).toBeTruthy();
+    expect(titles(service, tour.id)).not.toContain('Tea');
+    await fireEvent.press(screen.getByRole('button', { name: 'Paid by Arif' }));
+    expect(screen.queryByText('Choose who paid.')).toBeNull();
+    await fireEvent.press(saveButton());
+    expect(titles(service, tour.id)).toContain('Tea');
   });
 
   it('needs at least one person to share', async () => {
-    await openForm();
+    const { service, tour } = await openForm();
     await fillBasics('500');
     for (const name of ['Nirob', 'Ayon', 'Arif', 'Sagar Da', 'Dip']) {
       await fireEvent.press(screen.getByRole('checkbox', { name: `Split with ${name}` }));
     }
-    expect(saveDisabled()).toBe(true);
     expect(screen.getByText('Choose at least one person to share the expense.')).toBeTruthy();
+    await fireEvent.press(saveButton());
+    expect(titles(service, tour.id)).not.toContain('Guide fee');
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it('focuses the amount for a new expense only, and selects it on focus', async () => {
+    const { view } = await openForm();
+    expect(screen.getByLabelText('Amount').props.autoFocus).toBe(true);
+    expect(screen.getByLabelText('Amount').props.selectTextOnFocus).toBe(true);
+    await view.unmount();
+    await openForm('Lunch');
+    expect(screen.getByLabelText('Amount').props.autoFocus).toBeFalsy();
+  });
+
+  it('gives the custom share boxes a visible border and selects their text on focus', async () => {
+    await openForm();
+    await fillBasics('1100');
+    await fireEvent(screen.getByLabelText('Custom amounts'), 'valueChange', true);
+    const box = screen.getByLabelText('Amount for Ayon');
+    expect(box.props.selectTextOnFocus).toBe(true);
+    expect(box).toHaveStyle({ borderColor: colors.line });
+  });
+
+  it('uses the light grey for placeholders so an empty amount does not look like a value', async () => {
+    await openForm();
+    expect(screen.getByLabelText('Amount').props.placeholderTextColor).toBe(colors.grey);
+    expect(screen.getByLabelText('What for').props.placeholderTextColor).toBe(colors.grey);
   });
 
   it('does not offer a removed member as payer or sharer', async () => {
@@ -175,6 +267,24 @@ describe('Expense form', () => {
     expect(screen.getByRole('button', { name: 'Paid by Dip' })).toBeTruthy();
   });
 
+  it('adds a category from the keyboard, can cancel, and stays open on an empty name', async () => {
+    await openForm();
+    await fireEvent.press(screen.getByRole('button', { name: '+ Add category' }));
+    const input = screen.getByLabelText('New category');
+    expect(input.props.autoFocus).toBe(true);
+    expect(input.props.autoCapitalize).toBe('words');
+    expect(input.props.returnKeyType).toBe('done');
+    await fireEvent(input, 'submitEditing');
+    expect(screen.getByLabelText('New category')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel new category' }));
+    expect(screen.queryByLabelText('New category')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: '+ Add category' }));
+    await fireEvent.changeText(screen.getByLabelText('New category'), 'Snacks');
+    await fireEvent(screen.getByLabelText('New category'), 'submitEditing');
+    expect(screen.queryByLabelText('New category')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Category Snacks' }).props.accessibilityState.selected).toBe(true);
+  });
+
   it('adds a custom category and saves with it', async () => {
     const { service, tour } = await openForm();
     await fillBasics('300');
@@ -185,12 +295,17 @@ describe('Expense form', () => {
     expect(service.tourSummary(tour.id).expenses.find((e) => e.title === 'Guide fee')!.category).toBe('Souvenirs');
   });
 
-  it('rejects an impossible date', async () => {
-    await openForm();
+  it('picks the date from the calendar and cannot enter an impossible one', async () => {
+    setClock(() => new Date(2026, 0, 20, 12));
+    const { service, tour } = await openForm();
     await fillBasics('300');
-    await fireEvent.changeText(screen.getByLabelText('Date'), '2026-02-31');
-    expect(screen.getByText('Date must look like YYYY-MM-DD.')).toBeTruthy();
-    expect(saveDisabled()).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: /^Date, / }));
+    expect(screen.queryByLabelText('Saturday 31 January 2026')).toBeTruthy();
+    expect(screen.queryByLabelText('Sunday 31 February 2026')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Saturday 31 January 2026'));
+    expect(saveDisabled()).toBe(false);
+    await fireEvent.press(saveButton());
+    expect(service.tourSummary(tour.id).expenses.find((e) => e.title === 'Guide fee')!.date).toBe('2026-01-31');
   });
 
   it('shows a service error inline instead of leaving', async () => {
@@ -247,11 +362,81 @@ describe('Expense form', () => {
   });
 });
 
+describe('Expense form: confirmations', () => {
+  it('says Expense saved with the amount after saving', async () => {
+    const { service, ui } = await setup();
+    mockParams = { id: seedBandarban(service).id };
+    await render(withSnackbar(ui(<ExpenseForm />)));
+    await fillBasics('1,100');
+    await fireEvent.press(saveButton());
+    expect(screen.getByText('Expense saved · ৳1,100')).toBeTruthy();
+  });
+
+  it('says Expense deleted after deleting', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    mockParams = { id: tour.id, expenseId: service.tourSummary(tour.id).expenses.find((e) => e.title === 'Lunch')!.id };
+    await render(withSnackbar(ui(<ExpenseForm />)));
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete expense' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Confirm delete' }));
+    expect(screen.getByText('Expense deleted · Lunch')).toBeTruthy();
+  });
+
+  it('keeps the 40px amount readable at large text sizes', async () => {
+    await openForm();
+    expect(screen.getByLabelText('Amount').props.maxFontSizeMultiplier).toBe(1.3);
+  });
+
+  it('wraps the confirm-delete row in a polite live region', async () => {
+    await openForm('Lunch');
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete expense' }));
+    expect(screen.getByTestId('confirm-delete').props.accessibilityLiveRegion).toBe('polite');
+  });
+});
+
+describe('Expense form: leaving with unsaved input', () => {
+  it('goes straight back when nothing was typed', async () => {
+    await openForm();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Discard changes?')).toBeNull();
+  });
+
+  it('asks before throwing away typed input: Keep editing stays, Discard leaves', async () => {
+    await openForm();
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '300');
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByText('Discard changes?')).toBeTruthy();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(screen.queryByText('Discard changes?')).toBeNull();
+    expect(screen.getByLabelText('Amount').props.value).toBe('300');
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Discard' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask after a successful save', async () => {
+    await openForm();
+    await fillBasics('300');
+    await fireEvent.press(saveButton());
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Discard changes?')).toBeNull();
+  });
+
+  it('does not ask when an opened expense was not changed', async () => {
+    await openForm('Lunch');
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('Expenses list', () => {
   it('shows rows with payer, split count and amount', async () => {
     await openList();
     expect(screen.getByText('Resort')).toBeTruthy();
-    expect(screen.getAllByText('Sagar Da paid · split 5').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Sagar Da paid · shared by 5').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/split \d/)).toBeNull();
     expect(screen.getByText('৳7,000')).toBeTruthy();
     expect(screen.queryByText('edited')).toBeNull();
   });
@@ -301,6 +486,20 @@ describe('Expenses list', () => {
     expect(mockRouter.push).toHaveBeenLastCalledWith(
       expect.stringMatching(new RegExp(`^/tour/${tour.id}/expense-form\\?expenseId=`)),
     );
+  });
+
+  it('shows the tour name above the Expenses title', async () => {
+    await openList();
+    expect(screen.getByText('Bandarban')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Expenses' })).toBeTruthy();
+  });
+
+  it('pads the expense form footer above the gesture bar', async () => {
+    const { service, ui } = await setup();
+    mockParams = { id: seedBandarban(service).id };
+    await render(withInsets(ui(<ExpenseForm />)));
+    expect(StyleSheet.flatten(screen.getByTestId('form-footer').props.style).paddingBottom).toBe(testInsets.bottom + space.lg);
+    expect(screen.getByRole('header', { name: 'New expense' })).toBeTruthy();
   });
 
   it('shows the empty state for a tour with no expenses', async () => {

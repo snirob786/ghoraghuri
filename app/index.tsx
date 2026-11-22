@@ -1,5 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { formatTaka } from '../src/money/taka';
 import type { Paisa, Tour } from '../src/money/types';
@@ -23,6 +24,7 @@ interface TourRow {
 export default function Tours() {
   const router = useRouter();
   const service = useTourService();
+  const insets = useSafeAreaInsets();
   const [rows, setRows] = useState<TourRow[]>([]);
   const [loaded, setLoaded] = useState(false);
 
@@ -72,9 +74,11 @@ export default function Tours() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
+      <View testID="tours-header" style={[styles.header, { paddingTop: insets.top + space.md }]}>
         <Logo size={30} decorative />
-        <Text style={text.title}>Ghoraghuri</Text>
+        <Text accessibilityRole="header" style={text.title}>
+          Ghoraghuri
+        </Text>
       </View>
       {!loaded ? null : rows.length === 0 ? (
         <ScrollView contentContainerStyle={styles.list}>
@@ -85,7 +89,7 @@ export default function Tours() {
         </ScrollView>
       ) : (
         <>
-          <ScrollView contentContainerStyle={styles.list}>
+          <ScrollView contentContainerStyle={[styles.list, { paddingBottom: inset.listBottom + insets.bottom }]}>
             <Text style={styles.say}>{sentence}</Text>
             {rows.map(({ tour, balance, subtitle, warnings }) => (
               <View key={tour.id} style={styles.card}>
@@ -104,7 +108,7 @@ export default function Tours() {
             ))}
             {backupRow}
           </ScrollView>
-          <View style={styles.fab}>
+          <View testID="tours-fab" style={[styles.fab, { bottom: insets.bottom + space.lg }]}>
             <Button title="+ New tour" onPress={() => router.push('/new-tour')} />
           </View>
         </>
@@ -120,12 +124,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
     paddingHorizontal: space.lg,
-    paddingTop: inset.headerTop,
     paddingBottom: space.md,
   },
   list: { paddingHorizontal: space.lg, paddingBottom: inset.listBottom, gap: space.md },
   say: text.say,
   card: { borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.surface },
   warning: { fontFamily: fontFamily.semibold, fontSize: fontSize.small, color: colors.owes, paddingHorizontal: space.lg, paddingBottom: space.sm },
-  fab: { position: 'absolute', right: space.lg, bottom: space.xl },
+  fab: { position: 'absolute', right: space.lg },
 });

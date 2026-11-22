@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { describeActivity } from '../../../src/features/activity/describe';
@@ -7,6 +7,7 @@ import { colors, radius, space, text } from '../../../src/theme/tokens';
 import { EmptyState } from '../../../src/ui/EmptyState';
 import { formatDateTime } from '../../../src/ui/formatDate';
 import { ListRow } from '../../../src/ui/ListRow';
+import { ScreenHeader } from '../../../src/ui/ScreenHeader';
 
 interface Line {
   id: string;
@@ -15,6 +16,7 @@ interface Line {
 }
 
 export default function Activity() {
+  const router = useRouter();
   const service = useTourService();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [lines, setLines] = useState<Line[] | null>(null);
@@ -36,7 +38,9 @@ export default function Activity() {
 
   return (
     <View style={styles.screen}>
-      <Text style={styles.title}>Activity log</Text>
+      <View style={styles.header}>
+        <ScreenHeader title="Activity log" onBack={() => router.back()} />
+      </View>
       {lines.length === 0 ? (
         <EmptyState title="Nothing has happened yet" body="Changes to this tour will show up here, newest first." />
       ) : (
@@ -55,7 +59,7 @@ export default function Activity() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  title: { ...text.title, paddingHorizontal: space.lg, paddingTop: 48, paddingBottom: space.md },
+  header: { paddingHorizontal: space.lg },
   content: { paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.md },
   card: { borderRadius: radius.card, overflow: 'hidden' },
 });

@@ -2,12 +2,16 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { migrate } from '../../src/db/migrations';
 import { createRepo } from '../../src/db/repo';
+import { setClock } from '../../src/features/expenses/dates';
 import { ServiceProvider } from '../../src/providers/providers';
 import { createTourService } from '../../src/services/tourService';
 import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
 import { createTestDb } from '../helpers/testDb';
 import Tours from '../../app/index';
 import NewTour from '../../app/new-tour';
+import { StyleSheet } from 'react-native';
+import { space } from '../../src/theme/tokens';
+import { testInsets, withInsets } from '../helpers/safeArea';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 jest.mock('expo-router', () => ({
@@ -68,6 +72,15 @@ describe('Tours list', () => {
     expect(screen.getByText(/Across tours, you owe ৳1,056/)).toBeTruthy();
     await fireEvent.press(screen.getByText('Bandarban'));
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}`);
+  });
+
+  it('keeps the header below the status bar and + New tour above the gesture bar', async () => {
+    const { service, ui } = await setup();
+    service.startTour('Trip', 'Nirob', '2026-03-01');
+    await render(withInsets(ui(<Tours />)));
+    expect(StyleSheet.flatten(screen.getByTestId('tours-header').props.style).paddingTop).toBe(testInsets.top + space.md);
+    expect(StyleSheet.flatten(screen.getByTestId('tours-fab').props.style).bottom).toBe(testInsets.bottom + space.lg);
+    expect(screen.getByRole('header', { name: 'Ghoraghuri' })).toBeTruthy();
   });
 
   it('says all settled when the owner is level, and offers + New tour', async () => {
@@ -156,16 +169,59 @@ describe('Tours list extras', () => {
 });
 
 describe('New tour', () => {
-  it('keeps Save disabled while names are blank', async () => {
-    const { ui } = await setup();
+  it('asks for the names instead of saving while they are blank', async () => {
+    const { service, ui } = await setup();
     await render(ui(<NewTour />));
     const save = () => screen.getByRole('button', { name: 'Save' });
-    expect(save().props.accessibilityState.disabled).toBe(true);
-    await fireEvent.changeText(screen.getByLabelText('Tour name'), '   ');
-    await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
-    expect(save().props.accessibilityState.disabled).toBe(true);
-    await fireEvent.changeText(screen.getByLabelText('Tour name'), 'Trip');
     expect(save().props.accessibilityState.disabled).toBe(false);
+    await fireEvent.press(save());
+    expect(screen.getByText('Give the tour a name.')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Tour name'), '   ');
+    await fireEvent.press(save());
+    expect(screen.getByText('Give the tour a name.')).toBeTruthy();
+    expect(service.listTours()).toHaveLength(0);
+    await fireEvent.changeText(screen.getByLabelText('Tour name'), 'Trip');
+    expect(screen.queryByText('Give the tour a name.')).toBeNull();
+    await fireEvent.press(save());
+    expect(screen.getByText('Add your name.')).toBeTruthy();
+    expect(service.listTours()).toHaveLength(0);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
+    await fireEvent.press(save());
+    expect(service.listTours()).toHaveLength(1);
+  });
+
+  it('focuses the tour name, then Next moves to Your name; names start with capitals', async () => {
+    const { ui } = await setup();
+    await render(ui(<NewTour />));
+    const tourName = screen.getByLabelText('Tour name');
+    expect(tourName.props.autoFocus).toBe(true);
+    expect(tourName.props.returnKeyType).toBe('next');
+    for (const label of ['Tour name', 'Your name']) {
+      expect(screen.getByLabelText(label).props.autoCapitalize).toBe('words');
+      expect(screen.getByLabelText(label).props.autoCorrect).toBe(false);
+    }
+    expect(tourName.props.submitBehavior).toBe('submit');
+    expect(typeof tourName.props.onSubmitEditing).toBe('function');
+    await fireEvent(tourName, 'submitEditing');
+  });
+
+  it('fills Your name from the most recent tour', async () => {
+    const { service, ui } = await setup();
+    service.startTour('Old trip', 'Rafi', '2025-01-01');
+    service.startTour('Bandarban', 'Nirob', '2026-01-01');
+    await render(ui(<NewTour />));
+    expect(screen.getByLabelText('Your name').props.value).toBe('Nirob');
+  });
+
+  it('Cancel and the Back arrow go back', async () => {
+    const { ui } = await setup();
+    await render(withInsets(ui(<NewTour />)));
+    expect(screen.getByRole('header', { name: 'New tour' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(2);
+    expect(StyleSheet.flatten(screen.getByTestId('form-footer').props.style).paddingBottom).toBe(testInsets.bottom + space.lg);
   });
 
   it('creates the tour and opens its overview', async () => {
@@ -179,29 +235,46 @@ describe('New tour', () => {
     expect(mockRouter.replace).toHaveBeenCalledWith(`/tour/${tours[0].id}`);
   });
 
-  it('shows an inline error for a bad date and does not create', async () => {
+  it('saves the start and end dates picked from the calendar', async () => {
+    setClock(() => new Date(2026, 4, 20, 12));
     const { service, ui } = await setup();
     await render(ui(<NewTour />));
     await fireEvent.changeText(screen.getByLabelText('Tour name'), 'Trip');
     await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
-    await fireEvent.changeText(screen.getByLabelText('Start date'), '12/05/2026');
+    await fireEvent.press(screen.getByRole('button', { name: /^Start date, / }));
+    await fireEvent.press(screen.getByLabelText('Sunday 10 May 2026'));
+    await fireEvent.press(screen.getByRole('button', { name: /^End date, / }));
+    await fireEvent.press(screen.getByLabelText('Thursday 14 May 2026'));
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-    expect(screen.getByText(/YYYY-MM-DD/)).toBeTruthy();
-    expect(service.listTours()).toEqual([]);
-    expect(mockRouter.replace).not.toHaveBeenCalled();
+    const [tour] = service.listTours();
+    expect([tour.startDate, tour.endDate]).toEqual(['2026-05-10', '2026-05-14']);
+    setClock();
   });
 
-  it('rejects an end date before the start date', async () => {
+  it('cannot pick an end date before the start date', async () => {
+    setClock(() => new Date(2026, 4, 20, 12));
     const { service, ui } = await setup();
     await render(ui(<NewTour />));
     await fireEvent.changeText(screen.getByLabelText('Tour name'), 'Trip');
     await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
-    await fireEvent.changeText(screen.getByLabelText('Start date'), '2026-05-10');
-    await fireEvent.changeText(screen.getByLabelText('End date (optional)'), '2026-05-01');
+    await fireEvent.press(screen.getByRole('button', { name: /^End date, / }));
+    const early = screen.getByLabelText('Friday 15 May 2026');
+    expect(early.props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(early);
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-    expect(screen.getByText(/before the start/)).toBeTruthy();
-    expect(service.listTours()).toEqual([]);
+    expect(service.listTours()[0].endDate).toBeNull();
+    setClock();
   });
+
+  it('keeps only one date field open at a time', async () => {
+    const { ui } = await setup();
+    await render(ui(<NewTour />));
+    await fireEvent.press(screen.getByRole('button', { name: /^Start date, / }));
+    await fireEvent.press(screen.getByRole('button', { name: /^End date, / }));
+    expect(screen.getByRole('button', { name: /^Start date, / }).props.accessibilityState.expanded).toBe(false);
+    expect(screen.getByRole('button', { name: /^End date, / }).props.accessibilityState.expanded).toBe(true);
+  });
+
   it('creates one tour when Save is tapped twice quickly', async () => {
     const { service, ui } = await setup();
     await render(ui(<NewTour />));
@@ -225,6 +298,12 @@ describe('New tour', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     const [tour] = service.listTours();
     expect(service.tourSummary(tour.id).members[0].isPotHolder).toBe(true);
+  });
+
+  it('explains what holding the pot means', async () => {
+    const { ui } = await setup();
+    await render(ui(<NewTour />));
+    expect(screen.getByText('Turn on if friends hand you cash up front to pay for things.')).toBeTruthy();
   });
 
   it('leaves the owner without the pot by default', async () => {
