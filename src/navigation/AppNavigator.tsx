@@ -5,6 +5,7 @@ import Backup from '../screens/Backup';
 import ExpenseForm from '../screens/ExpenseForm';
 import MoneyIn from '../screens/MoneyIn';
 import NewTour from '../screens/NewTour';
+import Person from '../screens/Person';
 import Tours from '../screens/Tours';
 import { colors } from '../theme/tokens';
 import TourTabs from './tourTabs';
@@ -25,6 +26,7 @@ export default function AppNavigator({ initialState }: { initialState?: InitialS
         <Stack.Screen name="Tour" component={TourTabs as any} />
         <Stack.Screen name="ExpenseForm" component={ExpenseForm} />
         <Stack.Screen name="MoneyIn" component={MoneyIn} />
+        <Stack.Screen name="Person" component={Person} />
         <Stack.Screen name="Activity" component={Activity} />
       </Stack.Navigator>
     </NavigationContainer>

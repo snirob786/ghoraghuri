@@ -1,15 +1,18 @@
-import { useFocusEffect, useLocalSearchParams } from '../navigation/router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from '../navigation/router';
 import { useCallback, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ChevronRight } from 'lucide-react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { asciiDigits, formatTaka, parseTaka, plainTaka } from '../money/taka';
 import { useTourService } from '../providers/providers';
-import { personalMoneyText } from '../summary/format';
+import { balanceWords, personalMoneyText } from '../summary/format';
 import { MAX_MEMBERS, MemberHasBalanceError, type TourSummary } from '../services/tourService';
 import { colors, fontFamily, fontSize, minTap, radius, space, text } from '../theme/tokens';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { FieldMessage } from '../ui/FieldMessage';
+import { Icon } from '../ui/Icon';
 import { Money } from '../ui/Money';
+import { ripple, withPressed } from '../ui/press';
 import { ScreenHeader } from '../ui/ScreenHeader';
 
 type Member = TourSummary['members'][number];
@@ -17,6 +20,7 @@ type Member = TourSummary['members'][number];
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Please try again.');
 
 export default function People() {
+  const router = useRouter();
   const service = useTourService();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [summary, setSummary] = useState<TourSummary | null>(null);
@@ -61,6 +65,8 @@ export default function People() {
       setAddError(errorMessage(e));
     }
   }
+
+  const openPerson = (member: Member) => router.push(`/tour/${id}/person?memberId=${member.id}`);
 
   function startEdit(member: Member) {
     setEditId(member.id);
@@ -149,7 +155,24 @@ export default function People() {
       <View style={styles.list}>
         {active.map((m) => (
           <View key={m.id} style={styles.item}>
-            <View style={styles.row}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${m.name} details`}
+              accessibilityValue={{
+                text: [
+                  m.isOwner && 'Owner',
+                  m.isPotHolder && 'Treasurer',
+                  balanceWords(summary.balances[m.id] ?? 0),
+                  (summary.contributed[m.id] ?? 0) > 0 && `Put into tour budget: ${formatTaka(summary.contributed[m.id])}`,
+                  personalMoneyText(summary.personal[m.id]),
+                ].filter(Boolean).join(', '),
+              }}
+              // Leaving the tab clears the edit panel, so rows wait until the edit is saved or cancelled.
+              disabled={editId !== null}
+              onPress={() => openPerson(m)}
+              android_ripple={ripple}
+              style={withPressed(styles.row)}
+            >
               <Avatar id={m.id} name={m.name} />
               <View style={styles.person}>
                 <Text style={styles.name}>{m.name}</Text>
@@ -161,7 +184,8 @@ export default function People() {
                 ) : null}
               </View>
               <Money value={summary.balances[m.id] ?? 0} signed />
-            </View>
+              <Icon icon={ChevronRight} color={colors.muted} />
+            </Pressable>
             {editId !== m.id && confirmId !== m.id ? (
               <View style={styles.actions}>
                 <Button
@@ -269,10 +293,19 @@ export default function People() {
         <View style={styles.list}>
           <Text style={[styles.label, styles.sectionLabel]}>Removed</Text>
           {removed.map((m) => (
-            <View key={m.id} style={styles.row}>
+            <Pressable
+              key={m.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${m.name} details`}
+              disabled={editId !== null}
+              onPress={() => openPerson(m)}
+              android_ripple={ripple}
+              style={withPressed(styles.row)}
+            >
               <Avatar id={m.id} name={m.name} muted />
               <Text style={[text.body, styles.removedName]}>{m.name}</Text>
-            </View>
+              <Icon icon={ChevronRight} color={colors.muted} />
+            </Pressable>
           ))}
         </View>
       ) : null}
@@ -329,5 +362,5 @@ const styles = StyleSheet.create({
   editButtons: { flexDirection: 'row', gap: space.sm, justifyContent: 'flex-end' },
   confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: 10 },
   confirmText: { flex: 1 },
-  removedName: { color: colors.muted },
+  removedName: { flex: 1, color: colors.muted },
 });

@@ -1,12 +1,13 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from '../navigation/router';
 import { useCallback, useState } from 'react';
-import { Check } from 'lucide-react-native';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Check, ChevronRight } from 'lucide-react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { categoryTotals } from '../money/categories';
 import { formatTaka } from '../money/taka';
 import { useTourService } from '../providers/providers';
 import type { TourSummary } from '../services/tourService';
 import {
+  balanceWords,
   formatTourText,
   isEmptyTour,
   ownerSentence,
@@ -23,6 +24,7 @@ import { CategoryBar } from '../ui/CategoryBar';
 import { Icon } from '../ui/Icon';
 import { formatDateRange } from '../ui/formatDate';
 import { ListRow } from '../ui/ListRow';
+import { ripple, withPressed } from '../ui/press';
 import { Money } from '../ui/Money';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { ShareBar } from '../ui/ShareBar';
@@ -166,7 +168,22 @@ export default function Overview() {
               {rows.map((m, i) => {
                 const own = personalMoneyText(personal[m.id]);
                 return (
-                  <View key={m.id} style={[styles.person, i > 0 && styles.divider]}>
+                  <Pressable
+                    key={m.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${m.name} details`}
+                    accessibilityValue={{
+                      text: [
+                        balanceWords(balances[m.id] ?? 0),
+                        `paid ${formatTaka(paidBy(m.id))}`,
+                        (contributed[m.id] ?? 0) > 0 && `put in ${formatTaka(contributed[m.id])}`,
+                        own,
+                      ].filter(Boolean).join(', '),
+                    }}
+                    onPress={() => router.push(`/tour/${id}/person?memberId=${m.id}`)}
+                    android_ripple={ripple}
+                    style={withPressed(styles.person, i > 0 && styles.divider)}
+                  >
                     <Avatar id={m.id} name={m.name} />
                     <View style={styles.grow}>
                       <Text style={text.body}>{m.isOwner ? 'You' : m.name}</Text>
@@ -175,13 +192,15 @@ export default function Overview() {
                       {own ? <Text style={text.small}>{own}</Text> : null}
                     </View>
                     <Money value={balances[m.id] ?? 0} signed />
-                  </View>
+                    <Icon icon={ChevronRight} color={colors.muted} />
+                  </Pressable>
                 );
               })}
             </View>
 
             <Text accessibilityRole="header" style={styles.section}>Send to the group</Text>
             <View style={styles.share}>
+              <Text style={text.small}>Tour totals and expenses only. No one's individual figures are sent.</Text>
               <ShareBar getText={getText} />
             </View>
           </>
@@ -242,7 +261,7 @@ const styles = StyleSheet.create({
   person: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   divider: { borderTopWidth: 1, borderTopColor: colors.line },
   grow: { flex: 1, minWidth: 96, gap: 2 },
-  share: { paddingHorizontal: space.lg },
+  share: { paddingHorizontal: space.lg, gap: space.sm },
   log: { marginTop: space.xl, borderTopWidth: 1, borderTopColor: colors.line },
   fab: { position: 'absolute', right: space.lg, bottom: space.lg },
   fabButton: { minHeight: 56, borderRadius: radius.card, elevation: 3 },
