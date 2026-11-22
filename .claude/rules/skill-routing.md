@@ -90,6 +90,20 @@ When the request is already clear, brainstorming is a short stated design, not a
 | D6 | End of session | `handover` | none |
 | D7 | Edit this rule or write a skill | `superpowers:writing-skills` | `update-config` if a hook is needed |
 
+## Shipping (standing permission from the user)
+
+Every change that has passed the finish gate is shipped without asking again:
+
+1. Work on a branch, never directly on `develop` or `main`. Name it `feat/...`, `fix/...` or `chore/...`.
+2. Run all the testing that applies first: the finish gate, plus `npx eslint <changed files>`. Do not ship while anything fails. A test that fails only in the full run must be rerun and the flake reported, not hidden.
+3. Commit only the files that belong to the change, by naming them (`git commit -- <paths>`). Never sweep in other staged or untracked files, generated folders (`.expo/`, `android/` leftovers) or secrets.
+4. Push the branch to GitHub (`git push -u origin <branch>`).
+5. Merge it into `develop` with `--no-ff` and push `develop`.
+6. Stop and ask instead of shipping when: tests or types fail, the merge conflicts, the change touches release signing or secrets, or it would go to `main`. Never force-push. Never merge to `main` unasked.
+7. Report the branch, the commit, the test result and what was not verified.
+
+D3, D4 and D5 apply for the mechanics; this rule replaces their "when requested" trigger.
+
 ## Best combinations
 
 Run left to right.
@@ -118,7 +132,7 @@ Run left to right.
 | Mirror the phone for the user | scrcpy | |
 | Library behaviour | installed source in `node_modules`, then Context7, then WebSearch | The installed version is the truth |
 | Decision only the user can make | AskUserQuestion | |
-| GitHub | `gh` | Push only when asked |
+| GitHub | `gh`, `git` | Shipping follows the Shipping rule below; push nothing else unasked |
 
 ## Finish gate (every change)
 
