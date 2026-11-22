@@ -36,10 +36,10 @@ describe('describeActivity', () => {
     );
   });
 
-  it('says edited for a member change that is not a removal', () => {
+  it('says who became treasurer', () => {
     const old = { name: 'Ayon', removed: false, isPotHolder: false };
     expect(describeActivity(entry({ entityType: 'member', action: 'edit', oldValue: old, newValue: { ...old, isPotHolder: true } }), members)).toBe(
-      'Nirob edited Ayon',
+      'Nirob made Ayon a treasurer',
     );
   });
 });

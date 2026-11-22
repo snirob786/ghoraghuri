@@ -145,7 +145,8 @@ export function createTourService(repo: Repo) {
       .slice(lastPayment + 1)
       .some(
         (a) =>
-          (a.entityType === 'expense' && !isPersonal(a.action === 'delete' ? a.oldValue : a.newValue)) ||
+          // Shared before or after the change: either way it moved someone's balance.
+          (a.entityType === 'expense' && [a.oldValue, a.newValue].some((v) => v !== null && !isPersonal(v))) ||
           (a.entityType === 'transfer' && kindOf(a.action === 'delete' ? a.oldValue : a.newValue) === 'contribution'),
       );
   }

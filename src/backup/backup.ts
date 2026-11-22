@@ -110,6 +110,9 @@ function checkMeaning(b: Pick<Backup, 'tours' | 'members' | 'expenses' | 'transf
   unique('log entries', b.activity);
 
   const memberTour = new Map(b.members.map((m) => [m.id, m.tourId]));
+  for (const m of b.members) {
+    if (m.personalFund < 0) throw new BackupError(`"${m.name}" has personal money below zero.`);
+  }
   for (const t of b.tours) {
     if (memberTour.get(t.ownerMemberId) !== t.id) {
       throw new BackupError(`Tour "${t.name}" has an owner who is not one of its people.`);
@@ -122,6 +125,9 @@ function checkMeaning(b: Pick<Backup, 'tours' | 'members' | 'expenses' | 'transf
     const sum = Object.values(e.shares).reduce((a, v) => a + v, 0);
     if (Object.values(e.shares).some((v) => v < 0)) throw new BackupError(`Expense "${e.title}" (${e.id}) has a negative share.`);
     // A personal expense is not split, so it has no shares to add up.
+    if (e.personalOf !== null && (Object.keys(e.shares).length > 0 || e.payerId !== e.personalOf)) {
+      throw new BackupError(`Personal expense "${e.title}" (${e.id}) must belong to one person and have no shares.`);
+    }
     if (e.personalOf === null && sum !== e.amount) {
       throw new BackupError(`Expense "${e.title}" has shares that add up to ${formatTaka(sum)} but the amount is ${formatTaka(e.amount)}.`);
     }

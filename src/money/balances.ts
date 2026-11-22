@@ -12,6 +12,7 @@ export function computeBalances(
 
   for (const m of members) add(m.id, 0);
   for (const e of expenses) {
+    if (e.personalOf !== null) continue;
     if (e.payerId !== null) add(e.payerId, e.amount);
     for (const [id, share] of Object.entries(e.shares)) add(id, -share);
   }
@@ -32,7 +33,7 @@ export function potStatus(holderId: string, expenses: Expense[], transfers: Tran
     if (t.fromId === holderId && t.toId !== holderId) cash -= t.amount;
   }
   for (const e of expenses) {
-    if (e.payerId === holderId) cash -= e.amount;
+    if (e.personalOf === null && e.payerId === holderId) cash -= e.amount;
   }
   return cash;
 }

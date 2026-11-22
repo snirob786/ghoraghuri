@@ -21,14 +21,16 @@ export function useRouter() {
   const go = (href: string, replace: boolean) => {
     const [path, query = ''] = href.split('?');
     const seg = path.split('/').filter(Boolean);
-    const params = Object.fromEntries(new URLSearchParams(query));
+    // Parsed by hand: React Native's URLSearchParams silently ignores string input.
+    const params = Object.fromEntries(query.split('&').filter(Boolean).map((pair) => pair.split('=').map(decodeURIComponent)));
     const act = replace ? StackActions.replace : StackActions.push;
-    if (seg.length === 0) return nav.dispatch(act('Tours'));
+    // Tours is always the root, so going home unwinds instead of stacking a second copy.
+    if (seg.length === 0) return nav.dispatch(StackActions.popToTop());
     if (seg[0] === 'backup') return nav.dispatch(act('Backup'));
     if (seg[0] === 'new-tour') return nav.dispatch(act('NewTour'));
     const id = seg[1];
     if (seg.length === 2) return nav.dispatch(act('Tour', { id }));
-    if (TAB[seg[2]]) return (nav as any).navigate('Tour', { id, screen: TAB[seg[2]], params: { id } });
+    if (TAB[seg[2]]) return (nav as any).navigate('Tour', { id, screen: TAB[seg[2]], params: { id } }, { pop: true });
     if (STACK[seg[2]]) return nav.dispatch(act(STACK[seg[2]], { id, ...params }));
     throw new Error(`Unknown route ${href}`);
   };

@@ -31,6 +31,9 @@ export function describeActivity(entry: ActivityEntry, members: Member[]): strin
       if (oldV && newV && oldV.personalFund !== newV.personalFund) {
         return `${owner} set ${name}'s personal money to ${formatTaka(Number(newV.personalFund ?? 0))}`;
       }
+      if (oldV && newV && oldV.isPotHolder !== newV.isPotHolder) {
+        return newV.isPotHolder ? `${owner} made ${name} a treasurer` : `${owner} removed ${name} as treasurer`;
+      }
       return `${owner} edited ${name}`;
     }
 
@@ -50,6 +53,9 @@ export function describeActivity(entry: ActivityEntry, members: Member[]): strin
       const noun = isPayment ? 'a payment' : 'a contribution';
       if (entry.action === 'create' && !isPayment && cur.fromId === cur.toId) {
         return `${owner} added ${taka(newV)} of ${person(cur.fromId)}'s own money to the tour budget`;
+      }
+      if (entry.action === 'delete' && !isPayment && cur.fromId === cur.toId) {
+        return `${owner} removed ${taka(oldV)} of ${person(cur.fromId)}'s own money from the tour budget`;
       }
       if (entry.action === 'create') {
         return isPayment ? `${owner} recorded a payment of ${taka(newV)} ${route}` : `${owner} recorded ${taka(newV)} ${route}`;
