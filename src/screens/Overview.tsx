@@ -174,7 +174,7 @@ export default function Overview() {
                     accessibilityLabel={`${m.name} details`}
                     accessibilityValue={{
                       text: [
-                        balanceWords(balances[m.id] ?? 0),
+                        balanceWords(balances[m.id] ?? 0, settled),
                         `paid ${formatTaka(paidBy(m.id))}`,
                         (contributed[m.id] ?? 0) > 0 && `put in ${formatTaka(contributed[m.id])}`,
                         own,
@@ -191,7 +191,7 @@ export default function Overview() {
                       {(contributed[m.id] ?? 0) > 0 ? <Text style={text.small}>{`put in ${formatTaka(contributed[m.id])}`}</Text> : null}
                       {own ? <Text style={text.small}>{own}</Text> : null}
                     </View>
-                    <Money value={balances[m.id] ?? 0} signed />
+                    <Money value={balances[m.id] ?? 0} signed settled={settled} />
                     <Icon icon={ChevronRight} color={colors.muted} />
                   </Pressable>
                 );

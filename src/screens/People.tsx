@@ -162,7 +162,7 @@ export default function People() {
                 text: [
                   m.isOwner && 'Owner',
                   m.isPotHolder && 'Treasurer',
-                  balanceWords(summary.balances[m.id] ?? 0),
+                  balanceWords(summary.balances[m.id] ?? 0, summary.settled),
                   (summary.contributed[m.id] ?? 0) > 0 && `Put into tour budget: ${formatTaka(summary.contributed[m.id])}`,
                   personalMoneyText(summary.personal[m.id]),
                 ].filter(Boolean).join(', '),
@@ -183,7 +183,7 @@ export default function People() {
                   </View>
                 ) : null}
               </View>
-              <Money value={summary.balances[m.id] ?? 0} signed />
+              <Money value={summary.balances[m.id] ?? 0} signed settled={summary.settled} />
               <Icon icon={ChevronRight} color={colors.muted} />
             </Pressable>
             {editId !== m.id && confirmId !== m.id ? (

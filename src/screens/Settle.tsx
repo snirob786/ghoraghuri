@@ -113,7 +113,7 @@ export default function Settle() {
         <SummaryPanel>
           <SummaryHeadline>
             {payments.length === 0 && allEven
-              ? 'Everyone is settled'
+              ? summary.settled ? 'Everyone is settled' : 'Everyone is even'
               : `${payments.length} ${payments.length === 1 ? 'payment' : 'payments'} left to even everyone out`}
           </SummaryHeadline>
         </SummaryPanel>

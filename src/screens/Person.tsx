@@ -53,7 +53,7 @@ export default function Person() {
       ? `${member.name} gets ${formatTaka(b.balance)}`
       : b.balance < 0
         ? `${member.name} owes ${formatTaka(-b.balance)}`
-        : `${member.name} is even`;
+        : `${member.name} is ${summary.settled ? 'settled' : 'even'}`;
   const subtitle = [tourName, member.isOwner && 'Owner', member.isPotHolder && 'Treasurer', member.removed && 'Removed']
     .filter(Boolean)
     .join(' · ');
@@ -92,7 +92,7 @@ export default function Person() {
           <Part label="Share of expenses" value={-b.share} />
           <View style={styles.line}>
             <Text style={styles.totalLabel}>Balance</Text>
-            <Money value={b.balance} signed />
+            <Money value={b.balance} signed settled={summary.settled} />
           </View>
         </Section>
 

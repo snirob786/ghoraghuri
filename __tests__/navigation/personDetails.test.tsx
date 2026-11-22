@@ -139,3 +139,38 @@ describe('TalkBack keeps every line of a row', () => {
     expect(spoken()).toBe('owes ৳1,116, Put into tour budget: ৳3,500, Personal money: ৳2,000 left of ৳2,000');
   });
 });
+
+describe('even and settled', () => {
+  it('a settled tour says settled on the rows and at the top of the page', async () => {
+    await open('Overview', (app, tourId) => {
+      for (const p of app.service.tourSummary(tourId).payments) app.service.recordPayment(tourId, p.fromId, p.toId, p.amount, '2026-02-02');
+    });
+    expect(screen.getByRole('button', { name: 'Ayon details' }).props.accessibilityValue.text).toMatch(/^settled/);
+    await tap('Ayon details');
+    expect(screen.getByText('Ayon is settled')).toBeTruthy();
+  });
+
+  it('with no payments a zero balance is even on both', async () => {
+    await open('People', (app, tourId) => {
+      app.service.addMember(tourId, 'Temp', false);
+    });
+    expect(screen.getByRole('button', { name: 'Temp details' }).props.accessibilityValue.text).toBe('even');
+    await tap('Temp details');
+    expect(screen.getByText('Temp is even')).toBeTruthy();
+    expect(screen.queryByText(/settled/)).toBeNull();
+  });
+});
+
+describe('Settle with only equal spending', () => {
+  it('says even, not settled, when nobody had to pay', async () => {
+    const { tour, service } = await open('Overview', (app, tourId) => {
+      for (const e of app.service.tourSummary(tourId).expenses) app.service.deleteExpense(e.id);
+      for (const t of app.service.tourSummary(tourId).transfers) app.service.deleteTransfer(t.id);
+      const me = app.service.tourSummary(tourId).members[0].id;
+      app.service.addExpense({ tourId, title: 'Tea', category: 'Food', amount: 5000, payerId: me, sharedBy: [me], date: '2026-01-02' });
+    });
+    expect(service.tourSummary(tour.id).settled).toBe(false);
+    await tap('Settle up');
+    expect(screen.getByText('Everyone is even')).toBeTruthy();
+  });
+});

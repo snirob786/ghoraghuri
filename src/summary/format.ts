@@ -59,7 +59,8 @@ export function personalMoneyText(p: TourSummary['personal'][string] | undefined
 }
 
 /** A balance as TalkBack should say it, for rows whose label replaces the visible words. */
-export const balanceWords = (b: Paisa) => (b > 0 ? `gets ${formatTaka(b)}` : b < 0 ? `owes ${formatTaka(-b)}` : 'settled');
+export const balanceWords = (b: Paisa, settled: boolean) =>
+  b > 0 ? `gets ${formatTaka(b)}` : b < 0 ? `owes ${formatTaka(-b)}` : settled ? 'settled' : 'even';
 
 export function ownerSentenceText(o: OwnerSentence): string {
   switch (o.kind) {

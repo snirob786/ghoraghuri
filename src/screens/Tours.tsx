@@ -18,6 +18,7 @@ import { Money } from '../ui/Money';
 interface TourRow {
   tour: Tour;
   balance: Paisa;
+  settled: boolean;
   subtitle: string;
   money: string | null;
   warnings: string[];
@@ -50,7 +51,7 @@ export default function Tours() {
               : `${people} ${people === 1 ? 'person' : 'people'} · ${formatDate(tour.startDate)}`;
           const { total: budget, spent } = s.budget;
           const money = budget > 0 ? `Spent ${formatTaka(spent)} of ${formatTaka(budget)}` : spent > 0 ? `Spent ${formatTaka(spent)}` : null;
-          return { tour, balance, subtitle, money, warnings };
+          return { tour, balance, settled: s.settled, subtitle, money, warnings };
         }),
       );
       setLoaded(true);
@@ -63,7 +64,9 @@ export default function Tours() {
       ? `Across tours, you owe ${formatTaka(-total)}`
       : total > 0
         ? `Across tours, you are owed ${formatTaka(total)}`
-        : 'You are all settled';
+        : rows.length > 0 && rows.every((r) => r.settled)
+          ? 'You are all settled'
+          : 'You are even';
 
   const backupRow = (
     <View style={styles.card}>
@@ -98,12 +101,12 @@ export default function Tours() {
               <SummaryHeadline>{sentence}</SummaryHeadline>
             </SummaryPanel>
             <Text accessibilityRole="header" style={styles.section}>Your tours</Text>
-            {rows.map(({ tour, balance, subtitle, money, warnings }) => (
+            {rows.map(({ tour, balance, settled, subtitle, money, warnings }) => (
               <View key={tour.id} style={styles.card}>
                 <ListRow
                   title={tour.name}
                   subtitle={subtitle}
-                  right={<Money value={balance} signed />}
+                  right={<Money value={balance} signed settled={settled} />}
                   detail={
                     <>
                       {money ? <Text style={styles.money}>{money}</Text> : null}

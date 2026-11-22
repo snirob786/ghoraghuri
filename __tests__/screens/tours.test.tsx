@@ -83,13 +83,22 @@ describe('Tours list', () => {
     expect(screen.getByRole('header', { name: 'Ghoraghuri' })).toBeTruthy();
   });
 
-  it('says all settled when the owner is level, and offers + New tour', async () => {
+  it('says even, not settled, when nothing was paid, and offers + New tour', async () => {
     const { service, ui } = await setup();
     service.startTour('Empty trip', 'Nirob', '2026-03-01');
     await render(ui(<Tours />));
-    expect(screen.getByText('You are all settled')).toBeTruthy();
+    expect(screen.getByText('You are even')).toBeTruthy();
+    expect(screen.queryByText(/settled/)).toBeNull();
     await fireEvent.press(screen.getByText('+ New tour'));
     expect(mockRouter.push).toHaveBeenCalledWith('/new-tour');
+  });
+
+  it('says all settled once every tour was paid up', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    for (const p of service.tourSummary(tour.id).payments) service.recordPayment(tour.id, p.fromId, p.toId, p.amount, '2026-02-02');
+    await render(ui(<Tours />));
+    expect(screen.getByText('You are all settled')).toBeTruthy();
   });
 
   it('warns when an expense needs a payer', async () => {
@@ -153,7 +162,7 @@ describe('Tours list extras', () => {
     jest.spyOn(require('react'), 'useEffect').mockImplementationOnce(() => {});
     await render(ui(<Tours />));
     expect(screen.queryByText('No tours yet')).toBeNull();
-    expect(screen.queryByText('You are all settled')).toBeNull();
+    expect(screen.queryByText('You are even')).toBeNull();
     jest.restoreAllMocks();
   });
 
