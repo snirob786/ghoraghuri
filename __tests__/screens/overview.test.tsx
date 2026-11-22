@@ -87,6 +87,88 @@ describe('Overview', () => {
     expect(screen.getByText(/Food ৳6,950/)).toBeTruthy();
   });
 
+  it('opens the Expenses tab from the expense summary', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    await fireEvent.press(screen.getByRole('button', { name: 'View all expenses' }));
+    expect(mockRouter.push).toHaveBeenCalledWith(expect.stringMatching(/\/expenses\?category=&at=\d+$/));
+  });
+
+  it('opens Expenses filtered to a category when its legend item is tapped', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    await fireEvent.press(screen.getByRole('button', { name: 'Show Food expenses' }));
+    const href: string = mockRouter.push.mock.calls[0][0];
+    expect(href.startsWith(`/tour/${tour.id}/expenses?category=Food&at=`)).toBe(true);
+    expect(Number.isInteger(Number(href.split('&at=')[1]))).toBe(true);
+  });
+
+  it('previews the next payments in the Settle up card, at most two, and opens Settle', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    expect(screen.getByText('You pay Sagar Da ৳1,056')).toBeTruthy();
+    const lines = screen.getAllByText(/ pays? .* ৳/);
+    expect(lines.length).toBeLessThanOrEqual(2);
+    expect(screen.getByText(/^\+\d+ more$/)).toBeTruthy();
+  });
+
+  it('shows no Settle up card when nothing needs paying', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    for (const p of service.tourSummary(tour.id).payments) service.recordPayment(tour.id, p.fromId, p.toId, p.amount, '2026-02-02');
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    expect(screen.queryByRole('button', { name: 'Settle up' })).toBeNull();
+  });
+
+  it('keeps a Settle up button when the books need attention and no payments can be previewed', async () => {
+    const { service, repo, ui } = await setup();
+    const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
+    const ayon = service.addMember(tour.id, 'Ayon', false);
+    repo.saveExpense({ tourId: tour.id, title: 'Tea stall', category: 'Food', amount: 1000, payerId: null, shares: { [ayon.id]: 1000 }, date: '2026-03-02' });
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    await fireEvent.press(screen.getByRole('button', { name: 'Settle up' }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/settle`);
+  });
+
+  it('shows spent when no budget is set, since there is no left to show', async () => {
+    const { service, ui } = await setup();
+    const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
+    const o = service.tourSummary(tour.id).members[0].id;
+    service.addExpense({ tourId: tour.id, title: 'Tea', category: 'Food', amount: 1000, payerId: o, sharedBy: [o], date: '2026-03-02' });
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    expect(screen.getByText('Not set')).toBeTruthy();
+    expect(screen.getByText('Spent')).toBeTruthy();
+  });
+
+  it('keeps put-in and personal money off the Overview; they live on the person page', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    const owner = service.tourSummary(tour.id).members.find((m) => m.isOwner)!;
+    service.setPersonalFund(tour.id, owner.id, 200000);
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    expect(screen.queryByText('You put in')).toBeNull();
+    expect(screen.queryByText(/Personal money/)).toBeNull();
+    expect(screen.queryByText(/^put in /)).toBeNull();
+  });
+
+  it('shows budget and what is left, not a second spent figure', async () => {
+    const { service, ui } = await setup();
+    mockParams = { id: seedBandarban(service).id };
+    await render(ui(<Overview />));
+    expect(screen.getByText('Budget')).toBeTruthy();
+    expect(screen.queryByText('Spent')).toBeNull();
+  });
+
   it('lists five balance rows with words', async () => {
     const { service, ui } = await setup();
     mockParams = { id: seedBandarban(service).id };

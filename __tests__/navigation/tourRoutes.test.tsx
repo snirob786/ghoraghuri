@@ -45,6 +45,21 @@ describe('tour routes', () => {
     expect(where()).toBe('Expenses');
   });
 
+  it('opens Expenses already filtered when a category is tapped on the Overview, and all again from View all expenses', async () => {
+    await start('Overview');
+    await fireEvent.press(screen.getByRole('button', { name: 'Show Food expenses' }));
+    await settle();
+    expect(where()).toBe('Expenses');
+    expect(screen.getByText('Lunch')).toBeTruthy();
+    expect(screen.queryByText('Resort')).toBeNull();
+    await act(async () => (navigationRef as any).navigate('Overview', { id: (navigationRef.getCurrentRoute()?.params as any).id }));
+    await settle();
+    await fireEvent.press(screen.getByRole('button', { name: 'View all expenses' }));
+    await settle();
+    expect(where()).toBe('Expenses');
+    expect(screen.getByText('Resort')).toBeTruthy();
+  });
+
   it('opens Record money in and back returns', async () => {
     await start('Overview');
     await fireEvent.press(screen.getByRole('button', { name: /Add to tour budget/ }));

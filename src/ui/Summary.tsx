@@ -1,12 +1,27 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { formatTaka } from '../money/taka';
 import type { TourSummary } from '../services/tourService';
 import { colors, fontFamily, fontSize, radius, space, tabular } from '../theme/tokens';
 
 /** The block under the header that answers the screen's question before any details. */
 export function SummaryPanel({ children }: { children: ReactNode }) {
-  return <View style={styles.panel}>{children}</View>;
+  return (
+    <View style={styles.panel}>
+      {/* A soft teal-to-deeper-teal wash: depth without blur, and text contrast only improves toward the dark end. */}
+      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Defs>
+          <LinearGradient id="panelWash" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={colors.teal} />
+            <Stop offset="1" stopColor={colors.tealWash} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#panelWash)" />
+      </Svg>
+      {children}
+    </View>
+  );
 }
 
 export function SummaryHeadline({ children }: { children: string }) {
@@ -27,7 +42,7 @@ export function Figures({ items }: { items: { label: string; value: string }[] }
   );
 }
 
-/** Budget, spent and left, with a bar for how much of the budget is used. */
+/** Budget and what is left, with a bar for how much is used. Spent is the bar; it is shown as a figure only when there is no budget to compare with. */
 export function BudgetSummary({ budget, settled }: { budget: TourSummary['budget']; settled: boolean }) {
   const { total, spent, left } = budget;
   const over = total > 0 && left < 0;
@@ -38,8 +53,7 @@ export function BudgetSummary({ budget, settled }: { budget: TourSummary['budget
       <Figures
         items={[
           { label: 'Budget', value: total > 0 ? formatTaka(total) : 'Not set' },
-          { label: 'Spent', value: formatTaka(spent) },
-          { label: leftLabel, value: total > 0 ? formatTaka(Math.abs(left)) : '–' },
+          total > 0 ? { label: leftLabel, value: formatTaka(Math.abs(left)) } : { label: 'Spent', value: formatTaka(spent) },
         ]}
       />
       {total > 0 ? (
@@ -54,6 +68,7 @@ export function BudgetSummary({ budget, settled }: { budget: TourSummary['budget
 const styles = StyleSheet.create({
   panel: {
     backgroundColor: colors.teal,
+    overflow: 'hidden',
     paddingHorizontal: space.lg,
     paddingTop: space.xs,
     paddingBottom: space.xl,

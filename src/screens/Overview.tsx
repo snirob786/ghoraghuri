@@ -12,6 +12,7 @@ import {
   isEmptyTour,
   ownerSentence,
   ownerSentenceText,
+  paymentLine,
   perPersonFigure,
   personalMoneyText,
   visiblePots,
@@ -30,7 +31,7 @@ import { ScreenHeader } from '../ui/ScreenHeader';
 import { ShareBar } from '../ui/ShareBar';
 import { BudgetSummary, SummaryHeadline, SummaryPanel } from '../ui/Summary';
 
-/** Summary first (position, budget, spent, left, your own money), then anything wrong, then the details. */
+/** Summary first (position, budget, what is left), then the next payments and anything wrong, then the details. Put-in and personal money live on the person page. */
 export default function Overview() {
   const router = useRouter();
   const service = useTourService();
@@ -55,19 +56,23 @@ export default function Overview() {
 
   if (!summary) return <View style={styles.screen} />;
 
-  const { members, expenses, balances, addsUp, needsPayer, reopened, budget, settled, contributed, personal } = summary;
+  const { members, expenses, balances, addsUp, needsPayer, reopened, budget, settled, payments, contributed, personal } = summary;
   const active = members.filter((m) => !m.removed);
   const owner = members.find((m) => m.isOwner);
   const subtitle = [dates, `${active.length} ${active.length === 1 ? 'person' : 'people'}`].filter(Boolean).join(' · ');
   const empty = isEmptyTour(summary);
   const added = active.filter((m) => !m.isOwner).length;
-  const ownPutIn = owner ? (contributed[owner.id] ?? 0) : 0;
-  const ownPersonal = owner ? personal[owner.id] : undefined;
-  const hasOwnPersonal = !!ownPersonal && (ownPersonal.fund > 0 || ownPersonal.spent > 0);
 
   const openMoneyIn = () => router.push(`/tour/${id}/money-in`);
   const openExpenseForm = () => router.push(`/tour/${id}/expense-form`);
   const openPeople = () => router.push(`/tour/${id}/people`);
+  const openSettle = () => router.push(`/tour/${id}/settle`);
+  const openExpenses = () => router.push(`/tour/${id}/expenses?category=&at=${Date.now()}`);
+  // `at` makes a repeat tap on the same category count as a new request for the Expenses tab.
+  const openCategory = (category: string) => router.push(`/tour/${id}/expenses?category=${encodeURIComponent(category)}&at=${Date.now()}`);
+  // The owner's own payments come first: those are the ones they act on.
+  const involvesOwner = (p: { fromId: string; toId: string }) => p.fromId === owner?.id || p.toId === owner?.id;
+  const nextPayments = !settled && addsUp ? [...payments].sort((a, b) => Number(involvesOwner(b)) - Number(involvesOwner(a))) : [];
 
   const total = expenses.reduce((sum, e) => sum + e.amount, 0);
   const { each } = perPersonFigure(summary);
@@ -87,17 +92,6 @@ export default function Overview() {
         <SummaryPanel>
           {empty ? null : <SummaryHeadline>{ownerSentenceText(ownerSentence(summary, owner?.id))}</SummaryHeadline>}
           <BudgetSummary budget={budget} settled={settled} />
-          {ownPutIn > 0 || hasOwnPersonal ? (
-            <View style={styles.yours}>
-              {ownPutIn > 0 ? <OwnLine label="You put in" value={formatTaka(ownPutIn)} /> : null}
-              {ownPersonal && hasOwnPersonal ? (
-                <OwnLine
-                  label={ownPersonal.fund === 0 ? 'Personal spent' : ownPersonal.left < 0 ? 'Personal money over by' : 'Your personal money left'}
-                  value={formatTaka(ownPersonal.fund === 0 ? ownPersonal.spent : Math.abs(ownPersonal.left))}
-                />
-              ) : null}
-            </View>
-          ) : null}
         </SummaryPanel>
 
         {empty ? (
@@ -134,9 +128,32 @@ export default function Overview() {
           </View>
         ) : (
           <>
+            {nextPayments.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Settle up"
+                accessibilityValue={{ text: nextPayments.map((p) => paymentLine(p, members)).join(', ') }}
+                onPress={openSettle}
+                android_ripple={ripple}
+                style={withPressed(styles.card, styles.settleCard)}
+              >
+                <View style={styles.cardHead}>
+                  <Text style={styles.cardTitle}>Settle up</Text>
+                  <Icon icon={ChevronRight} color={colors.muted} />
+                </View>
+                {nextPayments.slice(0, 2).map((p) => (
+                  <Text key={`${p.fromId}-${p.toId}`} style={text.body}>{paymentLine(p, members)}</Text>
+                ))}
+                {nextPayments.length > 2 ? <Text style={text.small}>{`+${nextPayments.length - 2} more`}</Text> : null}
+              </Pressable>
+            ) : !settled && (!addsUp || needsPayer.length > 0) ? (
+              // Without a payment preview the books need attention; Settle explains what, so keep it one tap away.
+              <View style={styles.actions}>
+                <Button title="Settle up" variant="teal" onPress={openSettle} />
+              </View>
+            ) : null}
             <View style={styles.actions}>
-              <Button title="Add budget" accessibilityLabel="Add to tour budget" variant="outline" style={styles.action} onPress={openMoneyIn} />
-              <Button title="Settle up" variant="teal" style={styles.action} onPress={() => router.push(`/tour/${id}/settle`)} />
+              <Button title="Add budget" accessibilityLabel="Add to tour budget" variant="quiet" onPress={openMoneyIn} />
             </View>
 
             <View style={styles.alerts}>
@@ -159,10 +176,22 @@ export default function Overview() {
               ))}
             </View>
 
-            <Text accessibilityRole="header" style={styles.section}>Expense summary</Text>
-            <View style={styles.breakdown}>
-              <Text style={text.body}>{each !== null ? `Total ${formatTaka(total)} · ${formatTaka(each)} each` : `Total ${formatTaka(total)}`}</Text>
-              <CategoryBar data={categoryTotals(expenses)} />
+            <View style={styles.card}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="View all expenses"
+                accessibilityValue={{ text: each !== null ? `Total ${formatTaka(total)}, ${formatTaka(each)} each` : `Total ${formatTaka(total)}` }}
+                onPress={openExpenses}
+                android_ripple={ripple}
+                style={withPressed(styles.cardTap)}
+              >
+                <View style={styles.cardHead}>
+                  <Text style={styles.cardTitle}>Expense summary</Text>
+                  <Icon icon={ChevronRight} color={colors.muted} />
+                </View>
+                <Text style={text.body}>{each !== null ? `Total ${formatTaka(total)} · ${formatTaka(each)} each` : `Total ${formatTaka(total)}`}</Text>
+              </Pressable>
+              <CategoryBar data={categoryTotals(expenses)} onSelect={openCategory} />
             </View>
 
             <Text accessibilityRole="header" style={styles.section}>Balances</Text>
@@ -190,8 +219,6 @@ export default function Overview() {
                     <View style={styles.grow}>
                       <Text style={text.body}>{m.isOwner ? 'You' : m.name}</Text>
                       <Text style={text.small}>{`paid ${formatTaka(paidBy(m.id))}`}</Text>
-                      {(contributed[m.id] ?? 0) > 0 ? <Text style={text.small}>{`put in ${formatTaka(contributed[m.id])}`}</Text> : null}
-                      {own ? <Text style={text.small}>{own}</Text> : null}
                     </View>
                     <Money value={balances[m.id] ?? 0} signed settled={settled} />
                     <Icon icon={ChevronRight} color={colors.muted} />
@@ -226,22 +253,9 @@ export default function Overview() {
   );
 }
 
-function OwnLine({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.ownLine}>
-      <Text style={styles.ownLabel}>{label}</Text>
-      <Text style={styles.ownValue}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
   roomForButton: { paddingBottom: inset.listBottom },
-  yours: { borderTopWidth: 1, borderTopColor: colors.tealDeep, paddingTop: space.md, gap: space.sm },
-  ownLine: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm },
-  ownLabel: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: fontSize.callout, color: colors.onTeal },
-  ownValue: { fontFamily: fontFamily.extrabold, fontSize: fontSize.callout, color: colors.surface },
   start: { padding: space.lg, paddingTop: space.xl, gap: space.md },
   startTitle: { ...text.say, fontSize: fontSize.large },
   startBody: { fontFamily: fontFamily.medium, fontSize: fontSize.body, lineHeight: 22, color: colors.muted },
@@ -249,7 +263,12 @@ const styles = StyleSheet.create({
   progressMark: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.teal, alignItems: 'center', justifyContent: 'center' },
   progressText: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest },
   row: { flexDirection: 'row', gap: space.sm },
-  actions: { flexDirection: 'row', gap: space.sm, padding: space.lg },
+  actions: { alignItems: 'flex-end', paddingHorizontal: space.lg },
+  card: { marginHorizontal: space.lg, marginTop: space.lg, backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, padding: space.lg, gap: space.sm, overflow: 'hidden' },
+  settleCard: { borderColor: colors.teal },
+  cardTap: { gap: space.xs },
+  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  cardTitle: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body, color: colors.forest },
   action: { flex: 1, paddingHorizontal: space.sm },
   alerts: { paddingHorizontal: space.lg, gap: space.sm },
   banner: { backgroundColor: colors.owesTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.owes },
@@ -258,8 +277,7 @@ const styles = StyleSheet.create({
   notice: { backgroundColor: colors.warnTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.forest },
   holding: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.muted },
   section: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body, color: colors.forest, paddingHorizontal: space.lg, paddingTop: space.xl, paddingBottom: space.sm },
-  breakdown: { backgroundColor: colors.surface, padding: space.lg, gap: space.md, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line },
-  list: { backgroundColor: colors.surface, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line },
+  list: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.card, marginHorizontal: space.lg, overflow: 'hidden' },
   person: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   divider: { borderTopWidth: 1, borderTopColor: colors.line },
   grow: { flex: 1, minWidth: 96, gap: 2 },
