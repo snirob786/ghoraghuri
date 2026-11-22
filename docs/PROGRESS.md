@@ -1,0 +1,98 @@
+# Ghoraghuri: progress
+
+What is built, what is not, and what is next. Update this file in the same change that ships a feature.
+
+Last updated: 2026-11-23. Branch of record: `develop`. Stack: bare React Native CLI, TypeScript, SQLite on the phone, Android first. No account, no server.
+
+Legend: ✅ done · 🟡 partly done · ⬜ not started
+
+## Core
+
+| Feature | Status | Notes |
+|---|---|---|
+| Money maths: integer paisa, equal and custom splits, balances | ✅ | Pure module, heavily unit tested |
+| Settle-up payments (greedy matching, "a few payments") | ✅ | Not a proven minimum |
+| Local SQLite storage with stable ids and updated times | ✅ | Ready for a later cloud phase |
+| Activity log of every change | ✅ | Transactional with the change |
+| Owner rules (one owner per tour, only the owner edits) | ✅ | |
+
+## Tours and people
+
+| Feature | Status | Notes |
+|---|---|---|
+| Create tour, tours list | ✅ | |
+| Edit and delete tour | ✅ | |
+| Add, remove and re-add people | ✅ | Removal needs a zero balance |
+| Treasurer (who holds the pot), changeable | ✅ | |
+| Person details page | ✅ | Put-in and personal money live here |
+
+## Money
+
+| Feature | Status | Notes |
+|---|---|---|
+| Add, edit, delete expenses | ✅ | Payer required |
+| Equal and custom splits (exact amounts) | ✅ | Save is blocked until they add up |
+| Tour budget: money in, spent, left | ✅ | |
+| Personal money and personal expenses | ✅ | Never change who owes whom |
+| Record payments, undo payments, delete money in | ✅ | |
+| Reopen notice when balances change after payments | ✅ | |
+| Pay with bKash (opens the app, copies the amount) | ✅ | No number or amount prefilled |
+
+## Screens and experience
+
+| Feature | Status | Notes |
+|---|---|---|
+| Overview: minimal summary, Settle up preview, tappable expense summary | ✅ | Header shows budget and left only |
+| Category legend opens Expenses filtered to that category | ✅ | |
+| Expenses list with day groups, category chips, edited tag | ✅ | |
+| Calendar date picker, form ergonomics, discard guard | ✅ | |
+| Snackbar, pressed states, safe-area insets, accessibility labels | ✅ | |
+| Brand look: teal, marigold, sand, soft header wash | ✅ | No blur by choice |
+| Copy and share tour text (totals only) | ✅ | No individual figures sent |
+| Activity log screen | ✅ | |
+| Backup and restore (export text, import with checks) | ✅ | |
+
+## Hardening
+
+| Item | Status | Notes |
+|---|---|---|
+| Backup validation: meaning checks, rollback on error | ✅ | |
+| Safe ids and JSON-object activity values in backups | ✅ | |
+| Defensive parsing of activity snapshots | ✅ | |
+| Router params: path id wins over query | ✅ | |
+| Reject `__proto__` / `constructor` ids in backups | ⬜ | From the second security review |
+| Validate fields inside activity values per entity type | ⬜ | Needs a crafted backup to exploit |
+| Real release signing (private keystore, not the debug key) | ⬜ | Required before any distribution |
+
+## Build and device checks
+
+| Item | Status | Notes |
+|---|---|---|
+| Release APK builds and updates in place on an Android phone | ✅ | arm64, signed with the debug key, existing data kept |
+| Overview and header wash seen on a phone | ✅ | 2026-11-23, normal text size |
+| Long names and large text seen on a phone | ⬜ | |
+| Category tap, View all and Settle card tapped on a phone | ⬜ | Covered by Jest only |
+| Launcher icon and cold-start screen seen on a phone | ⬜ | Icon resources changed 2026-11-23 |
+| Faster builds | 🟡 | Gradle tuned. JS bundling is still about 55 s per release build: React Native always passes `--reset-cache` |
+| 32-bit phone, emulator and store builds | ⬜ | arm64 is the default: pass `-PreactNativeArchitectures=...` for others |
+| README matches the bare React Native setup | ⬜ | It still describes Expo, Expo Go and EAS |
+
+## Not started
+
+| Idea | Status | Notes |
+|---|---|---|
+| Spending pace: "budget lasts N more days" | ⬜ | Money logic: test first |
+| Per-day spending strip | ⬜ | |
+| Quick-add expense (remember last payer and category) | ⬜ | |
+| Receipt photos | ⬜ | |
+| Per-category budgets | ⬜ | |
+| Bangla UI toggle (fonts already bundled) | ⬜ | |
+| `PRODUCT.md` for the design tooling | ⬜ | |
+
+## Later phase (out of scope for now)
+
+Google sign-in, cloud sync so members see tours read-only, invites, push notifications, handing over ownership, other currencies.
+
+## Quality gate
+
+`npx tsc --noEmit`, `npx eslint . --ext .ts,.tsx` and `npx jest` all pass on `develop` (492 tests at the last update). Jest cannot see layout: also build and look on the phone.
