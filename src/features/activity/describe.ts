@@ -27,13 +27,18 @@ export function describeActivity(entry: ActivityEntry, members: Member[]): strin
       const name = String(cur.name ?? 'someone');
       if (entry.action === 'create') return `${owner} added ${name} to the tour`;
       if (oldV?.removed === false && newV?.removed === true) return `${owner} removed ${name}`;
+      if (oldV && newV && oldV.name !== newV.name) return `${owner} renamed ${String(oldV.name)} to ${String(newV.name)}`;
+      if (oldV && newV && oldV.personalFund !== newV.personalFund) {
+        return `${owner} set ${name}'s personal money to ${formatTaka(Number(newV.personalFund ?? 0))}`;
+      }
       return `${owner} edited ${name}`;
     }
 
     case 'expense': {
       const title = String(cur.title ?? 'an expense');
-      if (entry.action === 'create') return `${owner} added ${title} ${taka(newV)}`;
-      if (entry.action === 'delete') return `${owner} deleted ${title} ${taka(oldV)}`;
+      const tag = cur.personalOf ? ' (personal)' : '';
+      if (entry.action === 'create') return `${owner} added ${title} ${taka(newV)}${tag}`;
+      if (entry.action === 'delete') return `${owner} deleted ${title} ${taka(oldV)}${tag}`;
       return oldV && newV && oldV.amount !== newV.amount
         ? `${owner} changed ${title} ${taka(oldV)} → ${taka(newV)}`
         : `${owner} edited ${title}`;
@@ -43,6 +48,9 @@ export function describeActivity(entry: ActivityEntry, members: Member[]): strin
       const route = `from ${person(cur.fromId)} to ${person(cur.toId)}`;
       const isPayment = cur.kind === 'payment';
       const noun = isPayment ? 'a payment' : 'a contribution';
+      if (entry.action === 'create' && !isPayment && cur.fromId === cur.toId) {
+        return `${owner} added ${taka(newV)} of ${person(cur.fromId)}'s own money to the tour budget`;
+      }
       if (entry.action === 'create') {
         return isPayment ? `${owner} recorded a payment of ${taka(newV)} ${route}` : `${owner} recorded ${taka(newV)} ${route}`;
       }

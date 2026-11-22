@@ -51,3 +51,15 @@ for (const [name, source] of Object.entries(outputs)) {
   await sharp(source).png().toFile(join(dir, name));
   console.log(`wrote assets/${name}`);
 }
+
+// Android launcher icons (square + round) at each density, written into the native project.
+const res = join(dirname(fileURLToPath(import.meta.url)), '..', 'android', 'app', 'src', 'main', 'res');
+const densities = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 };
+for (const [density, px] of Object.entries(densities)) {
+  const out = join(res, `mipmap-${density}`);
+  await mkdir(out, { recursive: true });
+  await sharp(outputs['icon.png']).resize(px, px).png().toFile(join(out, 'ic_launcher.png'));
+  const circle = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}"><circle cx="${px / 2}" cy="${px / 2}" r="${px / 2}"/></svg>`);
+  await sharp(outputs['icon.png']).resize(px, px).composite([{ input: circle, blend: 'dest-in' }]).png().toFile(join(out, 'ic_launcher_round.png'));
+}
+console.log('wrote Android launcher icons');

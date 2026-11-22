@@ -1,0 +1,32 @@
+import { createNavigationContainerRef, NavigationContainer, type InitialState, type ParamListBase } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import Activity from '../screens/Activity';
+import Backup from '../screens/Backup';
+import ExpenseForm from '../screens/ExpenseForm';
+import MoneyIn from '../screens/MoneyIn';
+import NewTour from '../screens/NewTour';
+import Tours from '../screens/Tours';
+import { colors } from '../theme/tokens';
+import TourTabs from './tourTabs';
+
+const Stack = createNativeStackNavigator();
+
+// test seam: tests drive back/system-back and read the current route through this ref.
+export const navigationRef = createNavigationContainerRef<ParamListBase>();
+
+/** Tours list at the root; a tour is the tabs with the forms and the activity log pushed above them. */
+export default function AppNavigator({ initialState }: { initialState?: InitialState }) {
+  return (
+    <NavigationContainer ref={navigationRef} initialState={initialState}>
+      <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.sand } }}>
+        <Stack.Screen name="Tours" component={Tours} />
+        <Stack.Screen name="NewTour" component={NewTour} />
+        <Stack.Screen name="Backup" component={Backup} />
+        <Stack.Screen name="Tour" component={TourTabs as any} />
+        <Stack.Screen name="ExpenseForm" component={ExpenseForm} />
+        <Stack.Screen name="MoneyIn" component={MoneyIn} />
+        <Stack.Screen name="Activity" component={Activity} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}

@@ -1,4 +1,4 @@
-/** Minimal synchronous database surface, implemented by expo-sqlite and the test adapter. */
+/** Minimal synchronous database surface, implemented by op-sqlite and the test adapter. */
 export interface Db {
   exec(sql: string): void;
   run(sql: string, params?: unknown[]): void;

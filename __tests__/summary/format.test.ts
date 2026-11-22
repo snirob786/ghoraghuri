@@ -10,7 +10,7 @@ function summarise(members: Member[], expenses: Expense[], transfers = bandarban
   const pots: Record<string, number> = {};
   for (const m of members) if (m.isPotHolder) pots[m.id] = potStatus(m.id, expenses, transfers);
   return {
-    members, expenses, transfers, balances, addsUp, pots,
+    members, expenses, transfers, balances, addsUp, pots, personalExpenses: [], personal: {}, contributed: {}, budget: { total: 0, spent: 0, left: 0 },
     needsPayer: expenses.filter((e) => e.payerId === null),
     payments: addsUp ? settlePayments(balances) : [],
     settled: false, reopened: false,
@@ -36,7 +36,7 @@ describe('formatTourText', () => {
       'Ayon → Sagar Da ৳1,116',
       'Nirob → Sagar Da ৳1,056',
       'Arif → Sagar Da ৳716',
-      'Pot (Sagar Da): short ৳9,120',
+      'Treasurer (Sagar Da): short ৳9,120',
     ]) expect(lines).toContain(l);
     expect(lines.indexOf('Sagar Da: gets ৳4,504')).toBeLessThan(lines.indexOf('Dip: owes ৳1,616'));
     expect(lines.indexOf('Dip: owes ৳1,616')).toBeLessThan(lines.indexOf('Arif: owes ৳716'));
@@ -148,10 +148,10 @@ describe('formatTourText', () => {
 });
 
 const member = (id: string, name: string, extra: Partial<Member> = {}): Member => ({
-  id, tourId: 'x', name, isPotHolder: false, isOwner: false, removed: false, updatedAt: '', ...extra,
+  id, tourId: 'x', name, isPotHolder: false, isOwner: false, removed: false, personalFund: 0, updatedAt: '', ...extra,
 });
 const expense = (id: string, payerId: string, amount: number, shares: Record<string, number>): Expense => ({
-  id, tourId: 'x', title: id, category: 'Food', amount, payerId, shares, date: '2026-01-02', updatedAt: '',
+  id, tourId: 'x', title: id, category: 'Food', amount, payerId, shares, personalOf: null, date: '2026-01-02', updatedAt: '',
 });
 
 describe('contributions before any expense', () => {
@@ -162,7 +162,7 @@ describe('contributions before any expense', () => {
   it('shows balances, payments and the pot instead of an empty tour', () => {
     const t = short(s());
     expect(t).not.toContain('No expenses');
-    for (const l of ['Ayon: gets ৳500', 'Sagar Da: owes ৳500', 'Sagar Da → Ayon ৳500', 'Pot (Sagar Da): ৳500 left']) {
+    for (const l of ['Ayon: gets ৳500', 'Sagar Da: owes ৳500', 'Sagar Da → Ayon ৳500', 'Treasurer (Sagar Da): ৳500 left']) {
       expect(t.split('\n')).toContain(l);
     }
     expect(t).toContain('Total ৳0 (3 people)');
@@ -224,8 +224,8 @@ describe('pot lines', () => {
   it('are hidden once the tour is settled', () => {
     const sum = { ...bandarban(), settled: true };
     expect(visiblePots(sum)).toEqual([]);
-    expect(short(sum)).not.toContain('Pot (');
-    expect(full(sum)).not.toContain('Pot (');
+    expect(short(sum)).not.toContain('Treasurer (');
+    expect(full(sum)).not.toContain('Treasurer (');
   });
 
   it('show before settling', () => {
@@ -236,6 +236,6 @@ describe('pot lines', () => {
     const members = bandarbanMembers.map((m) => (m.id === ids.sagar ? { ...m, removed: true } : m));
     const sum = summarise(members, bandarbanExpenses);
     expect(visiblePots(sum)).toEqual([]);
-    expect(short(sum)).not.toContain('Pot (');
+    expect(short(sum)).not.toContain('Treasurer (');
   });
 });

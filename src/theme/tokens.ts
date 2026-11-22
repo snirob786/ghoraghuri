@@ -12,6 +12,8 @@ export const colors = {
   owesTint: '#FDECEC',
   warnTint: '#FFF4DC',
   lightTeal: '#7DD3C8',
+  /** Soft teal behind the active tab icon and the treasurer tag. */
+  tealTint: '#D6EEEA',
   grey: '#8A9594',
   lightGrey: '#B9C1C0',
   /** Pressed-state ripple: Forest at about 12%. */

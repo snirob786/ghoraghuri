@@ -7,7 +7,7 @@ import { Icon } from './Icon';
 
 type Props = {
   title: string;
-  /** Small line above the title, e.g. the tour name on a tab. */
+  /** Small context line under the title, e.g. the tour name on a tab. */
   eyebrow?: string;
   /** Small line below the title, e.g. dates and people. */
   subtitle?: string;
@@ -50,14 +50,14 @@ export function ScreenHeader({ title, eyebrow, subtitle, onBack, backLabel = 'Ba
           </Pressable>
         ) : null}
         <View style={styles.titles}>
-          {eyebrow ? (
-            <Text style={styles.eyebrow} numberOfLines={1}>
-              {eyebrow}
-            </Text>
-          ) : null}
           <Text accessibilityRole="header" style={text.title}>
             {title}
           </Text>
+          {eyebrow ? (
+            <Text style={styles.context} numberOfLines={1}>
+              {eyebrow}
+            </Text>
+          ) : null}
           {subtitle ? <Text style={text.small}>{subtitle}</Text> : null}
         </View>
         {right}
@@ -74,5 +74,5 @@ const styles = StyleSheet.create({
   backText: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.teal },
   pressed: { opacity: 0.85 },
   titles: { flex: 1, gap: 2 },
-  eyebrow: { fontFamily: fontFamily.bold, fontSize: fontSize.small, color: colors.muted },
+  context: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.muted },
 });

@@ -18,7 +18,7 @@ describe('ScreenHeader', () => {
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
 
-  it('shows the tour name above the title and a subtitle below it', async () => {
+  it('shows the tour name and a subtitle below the title', async () => {
     await render(withInsets(<ScreenHeader eyebrow="Bandarban" title="Settle up" subtitle="11 Dec – 14 Dec 2025 · 5 people" />));
     expect(screen.getByText('Bandarban')).toBeTruthy();
     expect(screen.getByText('11 Dec – 14 Dec 2025 · 5 people')).toBeTruthy();

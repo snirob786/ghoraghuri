@@ -1,4 +1,4 @@
-import { usePreventRemove, useRouter } from 'expo-router';
+import { usePreventRemove, useRouter } from '../../navigation/router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, radius, space, text } from '../../theme/tokens';
@@ -8,7 +8,7 @@ type Continue = () => void;
 
 /**
  * Guards a form with unsaved input. The on-screen Back/Cancel go through `back()`; the system
- * back gesture/button is caught by expo-router's `usePreventRemove`. Either way, a dirty form
+ * back gesture/button is caught by React Navigation's `usePreventRemove`. Either way, a dirty form
  * shows an inline "Discard changes?" instead of leaving. `leave(fn)` turns the guard off first
  * (after a save or delete) and then runs `fn`, so a successful save never asks.
  */

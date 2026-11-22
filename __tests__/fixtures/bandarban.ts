@@ -13,7 +13,7 @@ export const ids = {
 };
 
 function member(id: string, name: string, extra: Partial<Member> = {}): Member {
-  return { id, tourId: TOUR_ID, name, isPotHolder: false, isOwner: false, removed: false, updatedAt: UPDATED_AT, ...extra };
+  return { id, tourId: TOUR_ID, name, isPotHolder: false, isOwner: false, removed: false, personalFund: 0, updatedAt: UPDATED_AT, ...extra };
 }
 
 export const bandarbanMembers: Member[] = [
@@ -78,6 +78,7 @@ export const bandarbanExpenses: Expense[] = rows.map(([title, category, taka], i
   amount: taka * 100,
   payerId: ids.sagar,
   shares: equalSplit(taka * 100, everyone),
+  personalOf: null,
   date: '2026-01-02',
   updatedAt: UPDATED_AT,
 }));

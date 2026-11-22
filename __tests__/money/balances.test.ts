@@ -5,10 +5,10 @@ import type { Expense, Member } from '../../src/money/types';
 import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
 
 function expense(over: Partial<Expense> & Pick<Expense, 'amount' | 'payerId' | 'shares'>): Expense {
-  return { id: 'e', tourId: 't', title: 'x', category: 'Food', date: '2026-01-01', updatedAt: '2026-01-01T00:00:00.000Z', ...over };
+  return { id: 'e', tourId: 't', title: 'x', category: 'Food', personalOf: null, date: '2026-01-01', updatedAt: '2026-01-01T00:00:00.000Z', ...over };
 }
 function member(id: string, extra: Partial<Member> = {}): Member {
-  return { id, tourId: 't', name: id, isPotHolder: false, isOwner: false, removed: false, updatedAt: '2026-01-01T00:00:00.000Z', ...extra };
+  return { id, tourId: 't', name: id, isPotHolder: false, isOwner: false, removed: false, personalFund: 0, updatedAt: '2026-01-01T00:00:00.000Z', ...extra };
 }
 
 describe('Bandarban fixture', () => {

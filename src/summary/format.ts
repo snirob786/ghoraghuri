@@ -12,7 +12,8 @@ const HARD_LIMIT = 1990;
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 /** A tour with neither expenses nor money in or out has nothing to show yet. */
-export const isEmptyTour = (s: Pick<TourSummary, 'expenses' | 'transfers'>) => s.expenses.length === 0 && s.transfers.length === 0;
+export const isEmptyTour = (s: Pick<TourSummary, 'expenses' | 'transfers'> & Partial<Pick<TourSummary, 'personalExpenses'>>) =>
+  s.expenses.length === 0 && s.transfers.length === 0 && (s.personalExpenses?.length ?? 0) === 0;
 
 /**
  * The "each" figure, shown only when it is exactly true for everyone: every expense is shared by every
@@ -63,8 +64,8 @@ export function ownerSentenceText(o: OwnerSentence): string {
 }
 
 /**
- * Pot lines worth showing. Once settled a holder's pot is only minus their own share, which is not a
- * real shortfall, so none are shown; a removed holder's pot is never shown.
+ * Treasurer cash lines worth showing. Once settled a treasurer's cash is only minus their own share, which is not a
+ * real shortfall, so none are shown; a removed treasurer's cash is never shown.
  */
 export function visiblePots(summary: Pick<TourSummary, 'members' | 'pots' | 'settled'>): { member: Member; pot: Paisa }[] {
   if (summary.settled) return [];
@@ -112,7 +113,7 @@ export function formatTourText(summary: TourSummary, tourName: string, dateLabel
 
   const potLines = visiblePots(summary).map(({ member, pot }) => {
     const n = clean(member.name);
-    return pot < 0 ? `Pot (${n}): short ${formatTaka(-pot)}` : `Pot (${n}): ${formatTaka(pot)} left`;
+    return pot < 0 ? `Treasurer (${n}): short ${formatTaka(-pot)}` : `Treasurer (${n}): ${formatTaka(pot)} left`;
   });
 
   const more = (n: number) => `…and ${n} more (copy full details to see all)`;

@@ -1,4 +1,4 @@
-import * as Clipboard from 'expo-clipboard';
+import Clipboard from '@react-native-clipboard/clipboard';
 import { useEffect, useRef, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 import type { TextMode } from '../summary/format';
@@ -29,7 +29,7 @@ export function ShareBar({ getText }: Props) {
   const copy = async (mode: TextMode) => {
     setError(null);
     try {
-      await Clipboard.setStringAsync(getText(mode));
+      await Clipboard.setString(getText(mode));
       if (!mounted.current) return;
       setCopied(true);
       if (timer.current) clearTimeout(timer.current);

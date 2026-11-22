@@ -86,7 +86,7 @@ describe('backup export and import', () => {
     ['a negative share', (d: any) => { const k = Object.keys(d.expenses[0].shares); d.expenses[0].shares[k[0]] -= 10000000; d.expenses[0].shares[k[1]] += 10000000; }, /negative share/],
     ['a share for someone not on the tour', (d: any) => { const k = Object.keys(d.expenses[0].shares)[0]; d.expenses[0].shares.ghost = d.expenses[0].shares[k]; delete d.expenses[0].shares[k]; }, /Expense "Resort" .* not on its tour/],
     ['a payer from another tour', (d: any) => { d.expenses[0].payerId = d.tours.find((t: any) => t.name === 'Other').ownerMemberId; }, /Expense "Resort" .* not on its tour/],
-    ['a transfer to the same person', (d: any) => { d.transfers[0].toId = d.transfers[0].fromId; }, /same person/],
+    ['a payment to the same person', (d: any) => { d.transfers[0].kind = 'payment'; d.transfers[0].toId = d.transfers[0].fromId; }, /same person/],
     ['a transfer to someone unknown', (d: any) => { d.transfers[0].toId = 'ghost'; }, /Transfer .* not on its tour/],
     ['a tour owner who is not a person of that tour', (d: any) => { d.tours[1].ownerMemberId = 'ghost'; }, /Tour "Bandarban" has an owner/],
     ['a duplicate expense id', (d: any) => { d.expenses[1].id = d.expenses[0].id; }, /expenses list has the id ".*" more than once/],

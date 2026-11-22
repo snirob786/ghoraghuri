@@ -7,14 +7,14 @@ import { ServiceProvider } from '../../src/providers/providers';
 import { createTourService } from '../../src/services/tourService';
 import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
 import { createTestDb } from '../helpers/testDb';
-import Tours from '../../app/index';
-import NewTour from '../../app/new-tour';
+import Tours from '../../src/screens/Tours';
+import NewTour from '../../src/screens/NewTour';
 import { StyleSheet } from 'react-native';
 import { space } from '../../src/theme/tokens';
 import { testInsets, withInsets } from '../helpers/safeArea';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
-jest.mock('expo-router', () => ({
+jest.mock('../../src/navigation/router', () => ({
   useRouter: () => mockRouter,
   // Run the focus callback once on mount, like a screen gaining focus.
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, []),
@@ -100,10 +100,10 @@ describe('Tours list', () => {
     service.removeMember(tour.id, ayon.id);
     await render(ui(<Tours />));
     expect(screen.getByText('Needs a payer')).toBeTruthy();
-    expect(screen.queryByText('Pot is short')).toBeNull();
+    expect(screen.queryByText('Treasurer is short')).toBeNull();
   });
 
-  it('warns when a pot is short', async () => {
+  it('warns when the treasurer is short', async () => {
     const { service, ui } = await setup();
     const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
     const pot = service.addMember(tour.id, 'Sagar Da', true);
@@ -111,7 +111,7 @@ describe('Tours list', () => {
     service.recordContribution(tour.id, owner.id, pot.id, 1000, '2026-03-02');
     service.addExpense({ tourId: tour.id, title: 'Boat', category: 'Transport', amount: 5000, payerId: pot.id, sharedBy: [owner.id, pot.id], date: '2026-03-02' });
     await render(ui(<Tours />));
-    expect(screen.getByText('Pot is short')).toBeTruthy();
+    expect(screen.getByText('Treasurer is short')).toBeTruthy();
   });
 });
 
@@ -122,14 +122,14 @@ describe('Tours list: owner sentence and pot warnings', () => {
     for (const p of service.tourSummary(tour.id).payments) service.recordPayment(tour.id, p.fromId, p.toId, p.amount, '2026-02-02');
     await render(ui(<Tours />));
     expect(screen.getByText('Bandarban')).toBeTruthy();
-    expect(screen.queryByText('Pot is short')).toBeNull();
+    expect(screen.queryByText('Treasurer is short')).toBeNull();
   });
 
   it('still warns before settling', async () => {
     const { service, ui } = await setup();
     seedBandarban(service);
     await render(ui(<Tours />));
-    expect(screen.getByText('Pot is short')).toBeTruthy();
+    expect(screen.getByText('Treasurer is short')).toBeTruthy();
   });
 
   it('names nobody when the owner owes two people', async () => {
@@ -290,11 +290,11 @@ describe('New tour', () => {
   it('can make the owner the pot holder', async () => {
     const { service, ui } = await setup();
     await render(ui(<NewTour />));
-    expect(screen.getByText('I hold the pot')).toBeTruthy();
-    expect(screen.getByLabelText('I hold the pot').props.value).toBe(false);
+    expect(screen.getByText('I am the treasurer')).toBeTruthy();
+    expect(screen.getByLabelText('I am the treasurer').props.value).toBe(false);
     await fireEvent.changeText(screen.getByLabelText('Tour name'), 'Trip');
     await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
-    await fireEvent(screen.getByLabelText('I hold the pot'), 'valueChange', true);
+    await fireEvent(screen.getByLabelText('I am the treasurer'), 'valueChange', true);
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     const [tour] = service.listTours();
     expect(service.tourSummary(tour.id).members[0].isPotHolder).toBe(true);
@@ -303,7 +303,7 @@ describe('New tour', () => {
   it('explains what holding the pot means', async () => {
     const { ui } = await setup();
     await render(ui(<NewTour />));
-    expect(screen.getByText('Turn on if friends hand you cash up front to pay for things.')).toBeTruthy();
+    expect(screen.getByText('The treasurer keeps the tour money: friends hand them cash and they pay for things.')).toBeTruthy();
   });
 
   it('leaves the owner without the pot by default', async () => {

@@ -3,7 +3,7 @@ import { describeActivity } from '../../src/features/activity/describe';
 import type { Member } from '../../src/money/types';
 
 const member = (id: string, name: string, isOwner = false): Member => ({
-  id, tourId: 't', name, isPotHolder: false, isOwner, removed: false, updatedAt: '',
+  id, tourId: 't', name, isPotHolder: false, isOwner, removed: false, personalFund: 0, updatedAt: '',
 });
 const members = [member('o', 'Nirob', true), member('a', 'Ayon')];
 

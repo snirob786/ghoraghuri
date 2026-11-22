@@ -121,10 +121,11 @@ function checkMeaning(b: Pick<Backup, 'tours' | 'members' | 'expenses' | 'transf
     }
     const sum = Object.values(e.shares).reduce((a, v) => a + v, 0);
     if (Object.values(e.shares).some((v) => v < 0)) throw new BackupError(`Expense "${e.title}" (${e.id}) has a negative share.`);
-    if (sum !== e.amount) {
+    // A personal expense is not split, so it has no shares to add up.
+    if (e.personalOf === null && sum !== e.amount) {
       throw new BackupError(`Expense "${e.title}" has shares that add up to ${formatTaka(sum)} but the amount is ${formatTaka(e.amount)}.`);
     }
-    const refs = [...Object.keys(e.shares), ...(e.payerId === null ? [] : [e.payerId])];
+    const refs = [...Object.keys(e.shares), ...(e.payerId === null ? [] : [e.payerId]), ...(e.personalOf === null ? [] : [e.personalOf])];
     if (refs.some((m) => memberTour.get(m) !== e.tourId)) {
       throw new BackupError(`Expense "${e.title}" (${e.id}) refers to someone who is not on its tour.`);
     }
@@ -133,7 +134,8 @@ function checkMeaning(b: Pick<Backup, 'tours' | 'members' | 'expenses' | 'transf
     if (!Number.isSafeInteger(t.amount) || t.amount <= 0) {
       throw new BackupError(`Transfer ${t.id} must have an amount greater than zero.`);
     }
-    if (t.fromId === t.toId) throw new BackupError(`Transfer ${t.id} is from and to the same person.`);
+    // A treasurer adding their own money to the tour budget is a contribution from and to themselves.
+    if (t.fromId === t.toId && t.kind !== 'contribution') throw new BackupError(`Transfer ${t.id} is from and to the same person.`);
     if (memberTour.get(t.fromId) !== t.tourId || memberTour.get(t.toId) !== t.tourId) {
       throw new BackupError(`Transfer ${t.id} refers to someone who is not on its tour.`);
     }
@@ -170,6 +172,8 @@ function parseBackup(json: string): Backup {
     id: id(r, 'id', 'person', i), tourId: tourId(r, 'person', i), name: str(r, 'name', 'person', i),
     isPotHolder: bool(r, 'isPotHolder', 'person', i), isOwner: bool(r, 'isOwner', 'person', i),
     removed: bool(r, 'removed', 'person', i), updatedAt: str(r, 'updatedAt', 'person', i),
+    // Backups made before personal money have no such field: treat it as 0.
+    personalFund: r.personalFund === undefined ? 0 : int(r, 'personalFund', 'person', i),
   }));
 
   const expenses: Expense[] = list(d, 'expenses').map((r, i) => {
@@ -181,7 +185,7 @@ function parseBackup(json: string): Backup {
     return {
       id: id(r, 'id', 'expense', i), tourId: tourId(r, 'expense', i), title: str(r, 'title', 'expense', i),
       category: str(r, 'category', 'expense', i), amount: int(r, 'amount', 'expense', i), payerId: strOrNull(r, 'payerId', 'expense', i),
-      shares: shares as Record<string, number>, date: str(r, 'date', 'expense', i), updatedAt: str(r, 'updatedAt', 'expense', i),
+      shares: shares as Record<string, number>, personalOf: r.personalOf === undefined ? null : strOrNull(r, 'personalOf', 'expense', i), date: str(r, 'date', 'expense', i), updatedAt: str(r, 'updatedAt', 'expense', i),
     };
   });
 
@@ -225,14 +229,14 @@ export function importAll(db: Db, json: string): { tours: number; skipped: numbe
       }
       table = 'people';
       for (const m of mine(backup.members)) {
-        db.run('INSERT INTO members (id, tourId, name, isPotHolder, isOwner, removed, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?)', [
-          m.id, m.tourId, m.name, +m.isPotHolder, +m.isOwner, +m.removed, m.updatedAt,
+        db.run('INSERT INTO members (id, tourId, name, isPotHolder, isOwner, removed, personalFund, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
+          m.id, m.tourId, m.name, +m.isPotHolder, +m.isOwner, +m.removed, m.personalFund, m.updatedAt,
         ]);
       }
       table = 'expenses';
       for (const e of mine(backup.expenses)) {
-        db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, date, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-          e.id, e.tourId, e.title, e.category, e.amount, e.payerId, JSON.stringify(e.shares), e.date, e.updatedAt,
+        db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, personalOf, date, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+          e.id, e.tourId, e.title, e.category, e.amount, e.payerId, JSON.stringify(e.shares), e.personalOf, e.date, e.updatedAt,
         ]);
       }
       table = 'transfers';

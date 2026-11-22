@@ -36,6 +36,8 @@ export interface ExpenseInput {
   payerId: string;
   sharedBy: string[];
   customShares?: Record<string, Paisa>;
+  /** Paid from `payerId`'s own personal money: not split, and kept out of the tour's balances and totals. */
+  personal?: boolean;
   date: string;
 }
 
@@ -46,6 +48,14 @@ export interface TourSummary {
   balances: Record<string, Paisa>;
   addsUp: boolean;
   pots: Record<string, Paisa>;
+  /** The tour budget: money added to it, what shared expenses have used, and what is left. */
+  budget: { total: Paisa; spent: Paisa; left: Paisa };
+  /** What each person has put into the tour budget (their own figure, apart from personal money). */
+  contributed: Record<string, Paisa>;
+  /** Personal expenses (not in `expenses`, balances or totals). */
+  personalExpenses: Expense[];
+  /** Each person's own money for this tour: what they set aside, spent on personal expenses, and left. */
+  personal: Record<string, { fund: Paisa; spent: Paisa; left: Paisa }>;
   needsPayer: Expense[];
   payments: Payment[];
   settled: boolean;
@@ -72,7 +82,12 @@ export function createTourService(repo: Repo) {
     const title = input.title.trim();
     if (!title) throw new ValidationError('Title is required.');
     requireAmount(input.amount);
-    if (!input.payerId) throw new ValidationError('Choose who paid.');
+    if (!input.payerId) throw new ValidationError(input.personal ? 'Choose whose personal money it is.' : 'Choose who paid.');
+    if (input.personal) {
+      const m = memberMap(input.tourId).get(input.payerId);
+      if (!m || (m.removed && !keep.has(input.payerId))) throw new ValidationError('That person is not a member of this tour.');
+      return { tourId: input.tourId, title, category: input.category, amount: input.amount, payerId: input.payerId, shares: {}, personalOf: input.payerId, date: input.date };
+    }
     if (input.sharedBy.length === 0) throw new ValidationError('Choose at least one person to share the expense.');
     const members = memberMap(input.tourId);
     const usable = (id: string) => {
@@ -96,21 +111,22 @@ export function createTourService(repo: Repo) {
     } else {
       shares = equalSplit(input.amount, input.sharedBy);
     }
-    return { tourId: input.tourId, title, category: input.category, amount: input.amount, payerId: input.payerId, shares, date: input.date };
+    return { tourId: input.tourId, title, category: input.category, amount: input.amount, payerId: input.payerId, shares, personalOf: null, date: input.date };
   }
 
   function recordTransfer(
     tourId: string, fromId: string, toId: string, amount: Paisa, date: string, kind: Transfer['kind'], note: string,
   ): Transfer {
     requireAmount(amount);
-    if (fromId === toId) throw new ValidationError('Sender and receiver must be different people.');
+    // The treasurer may add their own money to the budget; every other transfer needs two different people.
+    if (fromId === toId && kind !== 'contribution') throw new ValidationError('Sender and receiver must be different people.');
     const members = memberMap(tourId);
     if (!members.has(fromId) || !members.has(toId)) throw new ValidationError('Both people must be members of this tour.');
     for (const id of [fromId, toId]) {
       if (members.get(id)!.removed) throw new ValidationError(`${members.get(id)!.name} was removed from this tour.`);
     }
-    if (kind === 'contribution' &&!members.get(toId)!.isPotHolder) {
-      throw new ValidationError('Contributions go to a pot holder.');
+    if (kind === 'contribution' && !members.get(toId)!.isPotHolder) {
+      throw new ValidationError('Money for the tour budget goes to the treasurer.');
     }
     return repo.saveTransfer({ tourId, fromId, toId, amount, kind, date, note });
   }
@@ -118,6 +134,8 @@ export function createTourService(repo: Repo) {
   /** True when an expense or a contribution changed after the most recent payment was recorded. */
   function changedAfterLastPayment(tourId: string): boolean {
     const kindOf = (json: string | null): string | undefined => (json ? (JSON.parse(json) as { kind?: string }).kind : undefined);
+    // Personal expenses never change who owes whom, so they must not "reopen" a settled tour.
+    const isPersonal = (json: string | null): boolean => !!json && (JSON.parse(json) as { personalOf?: string | null }).personalOf != null;
     const log = repo.listActivity(tourId);
     let lastPayment = -1;
     log.forEach((a, i) => {
@@ -127,7 +145,7 @@ export function createTourService(repo: Repo) {
       .slice(lastPayment + 1)
       .some(
         (a) =>
-          a.entityType === 'expense' ||
+          (a.entityType === 'expense' && !isPersonal(a.action === 'delete' ? a.oldValue : a.newValue)) ||
           (a.entityType === 'transfer' && kindOf(a.action === 'delete' ? a.oldValue : a.newValue) === 'contribution'),
       );
   }
@@ -187,6 +205,27 @@ export function createTourService(repo: Repo) {
       return repo.updateMember({ ...member, isPotHolder });
     },
 
+    renameMember(tourId: string, memberId: string, name: string): Member {
+      const member = memberMap(tourId).get(memberId);
+      if (!member) throw new ValidationError('Member not found.');
+      const trimmed = name.trim();
+      if (!trimmed) throw new ValidationError('Member name is required.');
+      if (trimmed === member.name) return member;
+      if (repo.listMembers(tourId).some((m) => m.id !== memberId && !m.removed && m.name.toLowerCase() === trimmed.toLowerCase())) {
+        throw new ValidationError(`${trimmed} is already on this tour.`);
+      }
+      return repo.updateMember({ ...member, name: trimmed });
+    },
+
+    /** The person's own money for this tour (0 clears it). Personal expenses are taken off it. */
+    setPersonalFund(tourId: string, memberId: string, amount: Paisa): Member {
+      const member = memberMap(tourId).get(memberId);
+      if (!member) throw new ValidationError('Member not found.');
+      if (!Number.isSafeInteger(amount) || amount < 0) throw new ValidationError('Personal money cannot be negative.');
+      if (member.personalFund === amount) return member;
+      return repo.updateMember({ ...member, personalFund: amount });
+    },
+
     addExpense(input: ExpenseInput): Expense {
       requireTour(input.tourId);
       return repo.saveExpense(buildExpense(input, new Set()));
@@ -197,6 +236,7 @@ export function createTourService(repo: Repo) {
       if (!old) throw new ValidationError('Expense not found.');
       const keep = new Set(Object.keys(old.shares));
       if (old.payerId) keep.add(old.payerId);
+      if (old.personalOf) keep.add(old.personalOf);
       return repo.saveExpense({ ...buildExpense(input, keep), id });
     },
 
@@ -221,7 +261,9 @@ export function createTourService(repo: Repo) {
 
     tourSummary(tourId: string): TourSummary {
       const members = repo.listMembers(tourId);
-      const expenses = repo.listExpenses(tourId);
+      const everyExpense = repo.listExpenses(tourId);
+      const expenses = everyExpense.filter((e) => e.personalOf === null);
+      const personalExpenses = everyExpense.filter((e) => e.personalOf !== null);
       const transfers = repo.listTransfers(tourId);
       const { balances, addsUp } = computeBalances(members, expenses, transfers);
       const pots: Record<string, Paisa> = {};
@@ -231,10 +273,20 @@ export function createTourService(repo: Repo) {
         ...expensesNeedingPayer(expenses),
         ...expenses.filter((e) => e.payerId !== null && removedIds.has(e.payerId)),
       ];
+      const total = transfers.filter((t) => t.kind === 'contribution').reduce((s, t) => s + t.amount, 0);
+      const spent = expenses.reduce((s, e) => s + e.amount, 0);
+      const contributed: Record<string, Paisa> = {};
+      for (const t of transfers) if (t.kind === 'contribution') contributed[t.fromId] = (contributed[t.fromId] ?? 0) + t.amount;
+      const personal: TourSummary['personal'] = {};
+      for (const m of members) {
+        const used = personalExpenses.filter((e) => e.personalOf === m.id).reduce((s, e) => s + e.amount, 0);
+        personal[m.id] = { fund: m.personalFund, spent: used, left: m.personalFund - used };
+      }
       const allZero = Object.values(balances).every((b) => b === 0);
       const hasPayment = transfers.some((t) => t.kind === 'payment');
       return {
-        members, expenses, transfers, balances, addsUp, pots, needsPayer,
+        members, expenses, transfers, balances, addsUp, pots, needsPayer, personalExpenses, personal, contributed,
+        budget: { total, spent, left: total - spent },
         payments: addsUp ? settlePayments(balances) : [],
         settled: allZero && hasPayment,
         reopened: hasPayment && !allZero && changedAfterLastPayment(tourId),
