@@ -100,15 +100,15 @@ Design: `docs/superpowers/specs/2026-11-23-shared-trips-design.md`. Stack: Supab
 | 2 | Money code shareable with the web: `src/money` and `src/summary` stay in place, guarded by `__tests__/money/boundary.test.ts` (no move to `packages/core`, see design §11) | ✅ | Guard fails on a React Native or service import |
 | 3 | Waiting entries in the money maths: only approved tour entries count. Personal expenses count straight away | ✅ | Test first. Tour budget and personal budget both on the person page |
 | 4 | Cloud schema and row security: tours, members, expenses, transfers, activity, profiles (`isAdmin`), invites, claims | ✅ | pgTAP tests: visibility (member, treasurer, admin), personal money privacy, edit rule (b), approvals |
-| 5 | Login on the phone: Google and email, profile with username, first-sign-in upload of existing trips, sign-out guard | ⬜ | Seen on the phone. `security-review` for session storage |
-| 6 | Sync: push with server version check, pull by server time, `mergedInto` remap, "N changes waiting" line | ⬜ | Tests: newest edit wins, deletes stay deleted, wrong phone clock still syncs. Two phones on one trip |
-| 7 | Treasurer approvals: "Waiting for treasurer" list, approve or reject, logged | ⬜ | Seen on the phone |
-| 8 | Invites: general and personal links, App Links (`assetlinks.json`), "Which one is you?", claims approved by owner | 🟡 | Server side done: `join_tour`, `approve_claim`, long-token check (pgTAP). App screens and App Links still to do; signing fingerprint: ask first |
-| 9 | Search in Add people: username, name, exact email or phone, "findable" switches | 🟡 | Server side done: `search_profiles` never returns email or phone (pgTAP, security review). App screen still to do |
-| 10 | Merge into one: database function, one person per trip | 🟡 | Server side done: `merge_members`, other balances unchanged, kept balance = sum of both (pgTAP). App button still to do |
-| 11 | Web: Next.js sign-in, Tours, trip screens, add/edit expense, approvals, `/j/<token>` | ⬜ | Same numbers as the phone for the same trip |
-| 12 | "See what you owe" page (server route, service key never in the browser) | ⬜ | Shows only that member's figures and trip totals |
-| 13 | "How it works": app screen, web page, `docs/how-it-works.md` | ⬜ | |
+| 5 | Login on the phone: Google and email, profile with username, first-sign-in upload of existing trips, sign-out guard | 🟡 | Built: Google and emailed-code sign-in, username, first upload, sign-out guard, session in the Keychain. Waits for credentials; not seen on a phone |
+| 6 | Sync: push with server version check, pull by server time, `mergedInto` remap, "N changes waiting" line | 🟡 | Built: `sync_push`/`sync_pull` with server version check (pgTAP) and phone sync (Jest, fake client). Not run against a real Supabase or on two phones |
+| 7 | Treasurer approvals: "Waiting for treasurer" list, approve or reject, logged | 🟡 | Built: Waiting for treasurer list, approve and reject. Not seen on a phone |
+| 8 | Invites: general and personal links, App Links (`assetlinks.json`), "Which one is you?", claims approved by owner | 🟡 | Built: general and personal links, `ghoraghuri://j/<token>`, "Which one is you?", claims. https App Links need the web address and signing fingerprint (README) |
+| 9 | Search in Add people: username, name, exact email or phone, "findable" switches | 🟡 | Built: search in Add person, add or link straight to a name (`link_member`). Phone numbers are unverified: decision pending |
+| 10 | Merge into one: database function, one person per trip | 🟡 | Built: Merge into one on the person page, offered when linking would make a second row |
+| 11 | Web: Next.js sign-in, Tours, trip screens, add/edit expense, approvals, `/j/<token>` | 🟡 | Built in `web/` (Next.js): sign-in, trip screens, approvals, people tools. Not run against a real Supabase; not seen in a browser |
+| 12 | "See what you owe" page (server route, service key never in the browser) | 🟡 | Built: `/j/<token>` with `invite_view` (pgTAP). Not seen in a browser |
+| 13 | "How it works": app screen, web page, `docs/how-it-works.md` | 🟡 | Built: phone screen, web page, `docs/how-it-works.md`. Not seen on a phone |
 | 14 | Scheduled jobs: `pg_cron` (expire claims, purge deleted rows after 180 days), GitHub Actions keep-awake ping every 3 days | 🟡 | Built and tested locally (pgTAP). Ping starts once `SUPABASE_URL` and `SUPABASE_ANON_KEY` repo secrets exist; confirm the project stays awake for 2 weeks |
 | 15 | Release check: `security-review`, code review, two-device and web walk-through | ⬜ | |
 
