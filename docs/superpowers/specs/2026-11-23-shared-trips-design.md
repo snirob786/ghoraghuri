@@ -197,8 +197,8 @@ The money code ties everything to `members.id`, not to names. So linking only se
 - Next.js (App Router) and TypeScript, with supabase-js in the browser. Google login uses Supabase OAuth redirect. Email login uses a one-time code or magic link.
 - The same screens and rules as the app. Online only. Data is read and written directly to Supabase, under the same security rules.
 - **Shared money code [Call]:**
-  - Move `src/money` and `src/summary` into a workspace package (`packages/core`). Both the app and the web import it, so every number is computed by one tested module.
-  - Metro needs `watchFolders` for this.
+  - The web imports `src/money` and `src/summary` from this repo as they are (Next.js `transpilePackages`/`externalDir` or a tsconfig path), so every number is computed by one tested module.
+  - **[Call, revised in chunk 2]** They stay where they are instead of moving to a `packages/core` workspace. They are already plain TypeScript, and the move would touch 33 files and the bundler for no gain. `__tests__/money/boundary.test.ts` keeps them free of React, React Native and runtime imports from the rest of the app.
   - Copying the code instead was rejected, because the numbers could drift apart.
 - Pages:
   - sign-in
