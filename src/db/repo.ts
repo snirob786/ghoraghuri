@@ -1,4 +1,4 @@
-import type { Expense, Member, Tour, Transfer } from '../money/types';
+import type { EntryStatus, Expense, Member, Tour, Transfer } from '../money/types';
 import { ACTIVITY_COLS, EXPENSE_COLS, MEMBER_COLS, TOUR_COLS, TRANSFER_COLS } from './columns';
 import type { Db } from './db';
 
@@ -18,8 +18,8 @@ export interface ActivityEntry {
 
 type NewTour = Omit<Tour, 'id' | 'updatedAt'>;
 type NewMember = Omit<Member, 'id' | 'updatedAt' | 'personalFund'> & { personalFund?: number };
-type ExpenseInput = Omit<Expense, 'id' | 'updatedAt' | 'personalOf'> & { id?: string; personalOf?: string | null };
-type TransferInput = Omit<Transfer, 'id' | 'updatedAt'> & { id?: string };
+type ExpenseInput = Omit<Expense, 'id' | 'updatedAt' | 'personalOf' | 'status'> & { id?: string; personalOf?: string | null; status?: EntryStatus };
+type TransferInput = Omit<Transfer, 'id' | 'updatedAt' | 'status'> & { id?: string; status?: EntryStatus };
 
 interface MemberRow extends Omit<Member, 'isPotHolder' | 'isOwner' | 'removed'> {
   isPotHolder: number;
@@ -157,15 +157,15 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
     saveExpense(input: ExpenseInput): Expense {
       return db.transaction(() => {
         const old = input.id ? getExpense(input.id) : null;
-        const e: Expense = { ...input, personalOf: input.personalOf ?? null, id: input.id ?? newId(), updatedAt: now() };
+        const e: Expense = { ...input, personalOf: input.personalOf ?? null, status: input.status ?? old?.status ?? 'approved', id: input.id ?? newId(), updatedAt: now() };
         const shares = JSON.stringify(e.shares);
         if (old) {
-          db.run('UPDATE expenses SET title = ?, category = ?, amount = ?, payerId = ?, shares = ?, personalOf = ?, date = ?, updatedAt = ? WHERE id = ?', [
-            e.title, e.category, e.amount, e.payerId, shares, e.personalOf, e.date, e.updatedAt, e.id,
+          db.run('UPDATE expenses SET title = ?, category = ?, amount = ?, payerId = ?, shares = ?, personalOf = ?, date = ?, status = ?, updatedAt = ? WHERE id = ?', [
+            e.title, e.category, e.amount, e.payerId, shares, e.personalOf, e.date, e.status, e.updatedAt, e.id,
           ]);
         } else {
-          db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, personalOf, date, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-            e.id, e.tourId, e.title, e.category, e.amount, e.payerId, shares, e.personalOf, e.date, e.updatedAt,
+          db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, personalOf, date, status, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+            e.id, e.tourId, e.title, e.category, e.amount, e.payerId, shares, e.personalOf, e.date, e.status, e.updatedAt,
           ]);
         }
         log(e.tourId, old ? 'edit' : 'create', 'expense', e.id, old, e);
@@ -189,14 +189,14 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
     saveTransfer(input: TransferInput): Transfer {
       return db.transaction(() => {
         const old = input.id ? getTransfer(input.id) : null;
-        const t: Transfer = { ...input, id: input.id ?? newId(), updatedAt: now() };
+        const t: Transfer = { ...input, status: input.status ?? old?.status ?? 'approved', id: input.id ?? newId(), updatedAt: now() };
         if (old) {
-          db.run('UPDATE transfers SET fromId = ?, toId = ?, amount = ?, kind = ?, date = ?, note = ?, updatedAt = ? WHERE id = ?', [
-            t.fromId, t.toId, t.amount, t.kind, t.date, t.note, t.updatedAt, t.id,
+          db.run('UPDATE transfers SET fromId = ?, toId = ?, amount = ?, kind = ?, date = ?, note = ?, status = ?, updatedAt = ? WHERE id = ?', [
+            t.fromId, t.toId, t.amount, t.kind, t.date, t.note, t.status, t.updatedAt, t.id,
           ]);
         } else {
-          db.run('INSERT INTO transfers (id, tourId, fromId, toId, amount, kind, date, note, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-            t.id, t.tourId, t.fromId, t.toId, t.amount, t.kind, t.date, t.note, t.updatedAt,
+          db.run('INSERT INTO transfers (id, tourId, fromId, toId, amount, kind, date, note, status, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+            t.id, t.tourId, t.fromId, t.toId, t.amount, t.kind, t.date, t.note, t.status, t.updatedAt,
           ]);
         }
         log(t.tourId, old ? 'edit' : 'create', 'transfer', t.id, old, t);

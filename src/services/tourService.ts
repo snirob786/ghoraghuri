@@ -57,6 +57,8 @@ export interface TourSummary {
   personalExpenses: Expense[];
   /** Each person's own money for this tour: what they set aside, spent on personal expenses, and left. */
   personal: Record<string, { fund: Paisa; spent: Paisa; left: Paisa }>;
+  /** Tour entries a member logged that wait for a treasurer: not in any figure above. */
+  waiting: { expenses: Expense[]; transfers: Transfer[] };
   needsPayer: Expense[];
   payments: Payment[];
   settled: boolean;
@@ -115,9 +117,21 @@ export function createTourService(repo: Repo) {
     return { tourId: input.tourId, title, category: input.category, amount: input.amount, payerId: input.payerId, shares, personalOf: null, date: input.date };
   }
 
+  /** Entries that count: everything approved, plus personal expenses, which never wait. The rest waits for a treasurer. */
+  function counted(tourId: string) {
+    const counts = (x: { status: string; personalOf?: string | null }) => x.status === 'approved' || !!x.personalOf;
+    const expenses = repo.listExpenses(tourId);
+    const transfers = repo.listTransfers(tourId);
+    return {
+      expenses: expenses.filter(counts),
+      transfers: transfers.filter(counts),
+      waiting: { expenses: expenses.filter((e) => !counts(e)), transfers: transfers.filter((t) => !counts(t)) },
+    };
+  }
+
   /** True when `delta` moves the person's balance toward zero without passing it: all a removed person may do. */
   function settlesBalance(tourId: string, memberId: string, delta: Paisa): boolean {
-    const { balances } = computeBalances(repo.listMembers(tourId), repo.listExpenses(tourId), repo.listTransfers(tourId));
+    const { balances } = computeBalances(repo.listMembers(tourId), counted(tourId).expenses, counted(tourId).transfers);
     const balance = balances[memberId] ?? 0;
     return balance * delta < 0 && Math.abs(delta) <= Math.abs(balance);
   }
@@ -233,7 +247,8 @@ export function createTourService(repo: Repo) {
       if (!member) throw new ValidationError('Member not found.');
       if (member.isOwner) throw new ValidationError('The tour owner cannot be removed.');
       if (member.removed) return member;
-      const { balances } = computeBalances(repo.listMembers(tourId), repo.listExpenses(tourId), repo.listTransfers(tourId));
+      const { expenses, transfers } = counted(tourId);
+      const { balances } = computeBalances(repo.listMembers(tourId), expenses, transfers);
       const balance = balances[memberId] ?? 0;
       if (balance !== 0) throw new MemberHasBalanceError(member.name, balance);
       return repo.updateMember({ ...member, removed: true });
@@ -304,10 +319,9 @@ export function createTourService(repo: Repo) {
 
     tourSummary(tourId: string): TourSummary {
       const members = repo.listMembers(tourId);
-      const everyExpense = repo.listExpenses(tourId);
+      const { expenses: everyExpense, transfers, waiting } = counted(tourId);
       const expenses = everyExpense.filter((e) => e.personalOf === null);
       const personalExpenses = everyExpense.filter((e) => e.personalOf !== null);
-      const transfers = repo.listTransfers(tourId);
       const { balances, addsUp } = computeBalances(members, expenses, transfers);
       const pots: Record<string, Paisa> = {};
       for (const m of members) if (m.isPotHolder) pots[m.id] = potStatus(m.id, expenses, transfers);
@@ -328,7 +342,7 @@ export function createTourService(repo: Repo) {
       const allZero = Object.values(balances).every((b) => b === 0);
       const hasPayment = transfers.some((t) => t.kind === 'payment');
       return {
-        members, expenses, transfers, balances, addsUp, pots, needsPayer, personalExpenses, personal, contributed,
+        members, expenses, transfers, balances, addsUp, pots, needsPayer, personalExpenses, personal, contributed, waiting,
         budget: { total, spent, left: total - spent },
         payments: addsUp ? settlePayments(balances) : [],
         settled: allZero && hasPayment,
