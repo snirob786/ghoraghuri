@@ -1,6 +1,6 @@
 -- Access rules for shared trips (design §6). Run with: supabase test db
 begin;
-select plan(31);
+select plan(32);
 
 -- Users: owner, treasurer, member, outsider, admin.
 insert into auth.users (id, email) values
@@ -123,6 +123,12 @@ reset role;
 select is((select name from tours where id = 't1'), 'Rangamati', 'a member cannot edit the tour');
 select is((select array_agg(amount order by member_id) from personal_funds), array[700000, 300000]::bigint[], 'a member edits only their own personal budget');
 
+update members set user_id = null where id = 'zz';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+select throws_ok(
+  $$insert into members (id, tour_id, name, is_pot_holder, is_owner, removed, user_id, updated_at) values ('z2', 't2', 'Zed again', false, true, false, auth.uid(), 'u')$$,
+  '42501', null, 'a creator no longer in the tour cannot make themselves owner again');
+reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 update tours set name = 'Rangamati 2026' where id = 't1';
 reset role;

@@ -159,6 +159,11 @@ create function public.is_treasurer(t text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.members where tour_id = t and user_id = auth.uid() and is_pot_holder and not removed and deleted_at is null)
 $$;
+-- True until the first person is added; only then may the creator add themselves as owner.
+create function public.tour_is_empty(t text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select not exists (select 1 from public.members where tour_id = t)
+$$;
 -- Owner or treasurer: sees all personal money, never needs approval, approves others.
 create function public.runs_money(t text) returns boolean
 language sql stable as $$ select public.is_owner(t) or public.is_treasurer(t) $$;
@@ -227,7 +232,7 @@ revoke update on public.profiles from authenticated, anon;
 grant update (username, display_name, phone, avatar_url, findable_by_email, findable_by_phone) on public.profiles to authenticated;
 
 -- Tours: seen by members and the admin. Created by anyone signed in; edited and deleted (deleted_at) by the owner.
-create policy tours_read on public.tours for select to authenticated using (public.can_see(id) or created_by = auth.uid());
+create policy tours_read on public.tours for select to authenticated using (public.can_see(id) or (created_by = auth.uid() and public.tour_is_empty(id)));
 create policy tours_create on public.tours for insert to authenticated with check (true);
 create policy tours_edit on public.tours for update to authenticated using (public.is_owner(id));
 
@@ -235,7 +240,8 @@ create policy tours_edit on public.tours for update to authenticated using (publ
 create policy members_read on public.members for select to authenticated using (public.can_see(tour_id));
 create policy members_add on public.members for insert to authenticated with check (
   public.is_owner(tour_id)
-  or (is_owner and user_id = auth.uid() and exists (select 1 from public.tours where id = tour_id and created_by = auth.uid()))
+  or (is_owner and user_id = auth.uid() and public.tour_is_empty(tour_id)
+      and exists (select 1 from public.tours where id = tour_id and created_by = auth.uid()))
 );
 create policy members_edit on public.members for update to authenticated using (public.is_owner(tour_id));
 
