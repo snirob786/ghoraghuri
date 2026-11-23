@@ -2,7 +2,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Loading, NotSetUp, safeNext } from '@/lib/session';
+import { safeNext } from '@/lib/redirect';
+import { Loading, NotSetUp } from '@/lib/session';
 import { configured, db } from '@/lib/supabase';
 
 /** Google sends people back here with a one-time code, which the client swaps for a session. */
@@ -12,7 +13,7 @@ export default function Callback() {
   useEffect(() => {
     if (!configured) return;
     const params = new URLSearchParams(window.location.search);
-    const next = safeNext(params.get('next'));
+    const next = safeNext(params.get('next'), window.location.origin);
     const code = params.get('code');
     if (params.get('error_description')) return setError(params.get('error_description')!);
     (async () => {

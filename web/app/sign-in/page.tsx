@@ -1,7 +1,8 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { NotSetUp, safeNext } from '@/lib/session';
+import { safeNext } from '@/lib/redirect';
+import { NotSetUp } from '@/lib/session';
 import { configured, db } from '@/lib/supabase';
 
 export default function SignIn() {
@@ -12,7 +13,7 @@ export default function SignIn() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => setNext(safeNext(new URLSearchParams(window.location.search).get('next'))), []);
+  useEffect(() => setNext(safeNext(new URLSearchParams(window.location.search).get('next'), window.location.origin)), []);
   if (!configured) return <NotSetUp />;
 
   async function google() {

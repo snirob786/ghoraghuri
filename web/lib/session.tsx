@@ -27,8 +27,6 @@ export function useUser(): User | null | undefined {
   return user;
 }
 
-/** Only a same-site path, so a crafted link cannot send someone elsewhere after sign-in. */
-export const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') ? next : '/');
 
 const USERNAME = /^[a-z0-9_]{3,20}$/;
 const suggest = (name: string | null | undefined) => (name ?? '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20);
