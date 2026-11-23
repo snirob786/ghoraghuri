@@ -7,7 +7,9 @@ export function safeNext(next: string | null, origin: string): string {
   if (!next || !next.startsWith('/') || /[\\\u0000-\u001f\u007f]/.test(next)) return '/';
   try {
     const url = new URL(next, origin);
-    return url.origin === origin ? url.pathname + url.search + url.hash : '/';
+    // Check the resolved path too: "/..//evil.com" resolves to "//evil.com", another site to the browser.
+    const path = url.pathname + url.search + url.hash;
+    return url.origin === origin && !path.startsWith('//') ? path : '/';
   } catch {
     return '/';
   }

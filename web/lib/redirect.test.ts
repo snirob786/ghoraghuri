@@ -17,6 +17,9 @@ describe('where to go after sign-in', () => {
     ['/\tevil'],
     ['javascript:alert(1)'],
     ['evil.com'],
+    ['/..//evil.com'], // resolves to //evil.com, which a browser reads as another site
+    ['/a/../..//evil.com'],
+    ['/.//evil.com'],
   ])('sends %j home instead of off-site', (next) => {
     expect(safeNext(next, origin)).toBe('/');
   });
