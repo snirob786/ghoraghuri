@@ -5,8 +5,9 @@ import { createRepo } from '../../src/db/repo';
 import { createTourService } from '../../src/services/tourService';
 import { seedBandarban, setupApp } from '../helpers/appDb';
 
+// Live rows only: a deleted tour's rows stay, marked with deletedAt, so sync can pass the delete on.
 const rowsOf = (db: Db, tourId: string) =>
-  ['members', 'expenses', 'transfers', 'activity'].map((t) => db.all(`SELECT * FROM ${t} WHERE tourId = ?`, [tourId]).length);
+  ['members', 'expenses', 'transfers'].map((t) => db.all(`SELECT id FROM ${t} WHERE tourId = ? AND deletedAt IS NULL`, [tourId]).length);
 
 describe('edit tour', () => {
   it('changes the name and dates and leaves every balance alone', async () => {
@@ -76,7 +77,7 @@ describe('edit tour', () => {
 });
 
 describe('delete tour', () => {
-  it('removes that tour and all of its rows, and not one row of another tour', async () => {
+  it('hides that tour and all of its rows, and not one row of another tour', async () => {
     const { db, service } = await setupApp();
     const doomed = seedBandarban(service);
     const kept = seedBandarban(service);
@@ -84,19 +85,19 @@ describe('delete tour', () => {
     const keptBalances = service.tourSummary(kept.id).balances;
     service.deleteTour(doomed.id);
     expect(service.getTour(doomed.id)).toBeUndefined();
-    expect(rowsOf(db, doomed.id)).toEqual([0, 0, 0, 0]);
+    expect(rowsOf(db, doomed.id)).toEqual([0, 0, 0]);
     expect(rowsOf(db, kept.id)).toEqual(keptRows);
     expect(service.tourSummary(kept.id).balances).toEqual(keptBalances);
   });
 
-  it.each(['members', 'expenses', 'transfers', 'activity', 'tours'])('deletes nothing when clearing %s fails', async (table) => {
+  it.each(['members', 'expenses', 'transfers', 'tours'])('deletes nothing when marking %s fails', async (table) => {
     const { db, service } = await setupApp();
     const tour = seedBandarban(service);
     const before = rowsOf(db, tour.id);
     const failing: Db = {
       ...db,
       run: (sql, params) => {
-        if (sql.startsWith(`DELETE FROM ${table} `)) throw new Error('disk I/O error');
+        if (sql.startsWith(`UPDATE ${table} SET deletedAt`)) throw new Error('disk I/O error');
         db.run(sql, params);
       },
     };

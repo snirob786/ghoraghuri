@@ -89,9 +89,32 @@ Legend: ✅ done · 🟡 partly done · ⬜ not started
 | Bangla UI toggle (fonts already bundled) | ⬜ | |
 | `PRODUCT.md` for the design tooling | ⬜ | |
 
+## Shared trips: release 1 (next)
+
+Design: `docs/superpowers/specs/2026-11-23-shared-trips-design.md`. Stack: Supabase (login with Google and email, Postgres, row security, `pg_cron`), our own sync on op-sqlite, Next.js web on Vercel Hobby. Each chunk ships on its own branch and leaves the app working offline as today.
+
+| # | Chunk | Status | Done when |
+|---|---|---|---|
+| 0 | Accounts and keys: Supabase project, Google Cloud OAuth client, SMTP (Resend), Vercel project name fixed | ⬜ | Owner creates these. Check current free-plan limits first |
+| 1 | Local schema for sync: `deletedAt` instead of `DELETE`, `userId`, `createdBy`/`updatedBy`, `status` (waiting/approved), actor on activity | ✅ | Upgrade test from today's schema. Deleted rows hidden from balances, exports and share text |
+| 2 | Shared money package `packages/core` (`src/money`, `src/summary`), Metro `watchFolders` | ⬜ | All existing tests pass from the new place |
+| 3 | Waiting entries in the money maths: only approved tour entries count. Personal expenses count straight away | ⬜ | Test first. Tour budget and personal budget both on the person page |
+| 4 | Cloud schema and row security: tours, members, expenses, transfers, activity, profiles (`isAdmin`), invites, claims | ⬜ | pgTAP tests: visibility (member, treasurer, admin), personal money privacy, edit rule (b), approvals |
+| 5 | Login on the phone: Google and email, profile with username, first-sign-in upload of existing trips, sign-out guard | ⬜ | Seen on the phone. `security-review` for session storage |
+| 6 | Sync: push with server version check, pull by server time, `mergedInto` remap, "N changes waiting" line | ⬜ | Tests: newest edit wins, deletes stay deleted, wrong phone clock still syncs. Two phones on one trip |
+| 7 | Treasurer approvals: "Waiting for treasurer" list, approve or reject, logged | ⬜ | Seen on the phone |
+| 8 | Invites: general and personal links, App Links (`assetlinks.json`), "Which one is you?", claims approved by owner | ⬜ | Needs the signing fingerprint: ask first |
+| 9 | Search in Add people: username, name, exact email or phone, "findable" switches | ⬜ | Never returns email or phone. `security-review` |
+| 10 | Merge into one: database function, one person per trip | ⬜ | Test: other balances unchanged, kept balance = sum of both |
+| 11 | Web: Next.js sign-in, Tours, trip screens, add/edit expense, approvals, `/j/<token>` | ⬜ | Same numbers as the phone for the same trip |
+| 12 | "See what you owe" page (server route, service key never in the browser) | ⬜ | Shows only that member's figures and trip totals |
+| 13 | "How it works": app screen, web page, `docs/how-it-works.md` | ⬜ | |
+| 14 | Scheduled jobs: `pg_cron` (expire claims, purge deleted rows after 180 days), GitHub Actions keep-awake ping every 3 days | ⬜ | Supabase project stays awake for 2 weeks with no use |
+| 15 | Release check: `security-review`, code review, two-device and web walk-through | ⬜ | |
+
 ## Later phase (out of scope for now)
 
-Google sign-in, cloud sync so members see tours read-only, invites, push notifications, handing over ownership, other currencies.
+Release 2 of shared trips: trip wrap card, push notifications, "same gang, new trip", Bangladesh map, copy a trip budget, handing over ownership (ideas in `feature-suggestions/2026-11-23_1258-ghoraghuri.md`). Also other currencies.
 
 ## Quality gate
 

@@ -43,9 +43,9 @@ async function seedBandarban() {
 type Ctx = Awaited<ReturnType<typeof seedBandarban>>;
 
 const counts = (db: Ctx['db']) => ({
-  expenses: db.all<{ c: number }>('SELECT COUNT(*) AS c FROM expenses')[0].c,
-  transfers: db.all<{ c: number }>('SELECT COUNT(*) AS c FROM transfers')[0].c,
-  members: db.all<{ c: number }>('SELECT COUNT(*) AS c FROM members')[0].c,
+  expenses: db.all<{ c: number }>('SELECT COUNT(*) AS c FROM expenses WHERE deletedAt IS NULL')[0].c,
+  transfers: db.all<{ c: number }>('SELECT COUNT(*) AS c FROM transfers WHERE deletedAt IS NULL')[0].c,
+  members: db.all<{ c: number }>('SELECT COUNT(*) AS c FROM members WHERE deletedAt IS NULL')[0].c,
   activity: db.all<{ c: number }>('SELECT COUNT(*) AS c FROM activity')[0].c,
 });
 
@@ -158,7 +158,7 @@ describe('tourService', () => {
     });
   });
 
-  it('updateExpense validates without writing, and deleteExpense removes the row', async () => {
+  it('updateExpense validates without writing, and deleteExpense hides the row', async () => {
     const { svc, db, tour, expenseIds, idMap } = await seedBandarban();
     const before = counts(db);
     expect(() => svc.updateExpense(expenseIds[0], { ...base({ tour, idMap }), amount: 0 })).toThrow();

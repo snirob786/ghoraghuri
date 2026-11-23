@@ -166,3 +166,63 @@ describe('repo', () => {
     expect(names).toEqual(['listActivity']);
   });
 });
+
+describe('repo soft deletes (sync)', () => {
+  const lunch = (tourId: string, a: string, b: string) => ({
+    tourId, title: 'Lunch', category: 'Food', amount: 10000, payerId: a, shares: { [a]: 5000, [b]: 5000 }, date: '2026-01-10',
+  });
+  const deletedAt = (db: Db, table: string, id: string) =>
+    db.all<{ deletedAt: string | null }>(`SELECT deletedAt FROM ${table} WHERE id = ?`, [id])[0]?.deletedAt;
+
+  it('deleteExpense keeps the row marked deleted and hides it', async () => {
+    const { db, repo, tour, a, b } = await seeded();
+    const e = repo.saveExpense(lunch(tour.id, a.id, b.id));
+    repo.deleteExpense(e.id);
+    expect(repo.getExpense(e.id)).toBeNull();
+    expect(repo.listExpenses(tour.id)).toEqual([]);
+    expect(deletedAt(db, 'expenses', e.id)).toEqual(expect.any(String));
+    expect(repo.listActivity(tour.id).at(-1)).toMatchObject({ action: 'delete', entityId: e.id });
+    expect(() => repo.deleteExpense(e.id)).toThrow('Expense not found');
+  });
+
+  it('deleteTransfer keeps the row marked deleted and hides it', async () => {
+    const { db, repo, tour, a, b } = await seeded();
+    const t = repo.saveTransfer({ tourId: tour.id, fromId: a.id, toId: b.id, amount: 3000, kind: 'contribution', date: '2026-01-10', note: '' });
+    repo.deleteTransfer(t.id);
+    expect(repo.getTransfer(t.id)).toBeNull();
+    expect(repo.listTransfers(tour.id)).toEqual([]);
+    expect(deletedAt(db, 'transfers', t.id)).toEqual(expect.any(String));
+    expect(() => repo.deleteTransfer(t.id)).toThrow('Transfer not found');
+  });
+
+  it('deleteTour marks the tour and its members, expenses and transfers deleted', async () => {
+    const { db, repo, tour, a, b } = await seeded();
+    const e = repo.saveExpense(lunch(tour.id, a.id, b.id));
+    const t = repo.saveTransfer({ tourId: tour.id, fromId: a.id, toId: b.id, amount: 3000, kind: 'contribution', date: '2026-01-10', note: '' });
+    repo.deleteTour(tour.id);
+    expect(repo.getTour(tour.id)).toBeNull();
+    expect(repo.listTours()).toEqual([]);
+    expect(repo.listMembers(tour.id)).toEqual([]);
+    for (const [table, id] of [['tours', tour.id], ['members', a.id], ['members', b.id], ['expenses', e.id], ['transfers', t.id]]) {
+      expect(deletedAt(db, table, id)).toEqual(expect.any(String));
+    }
+  });
+
+  it('returned objects keep their shape, without the sync columns', async () => {
+    const { repo, tour, a, b } = await seeded();
+    const e = repo.saveExpense(lunch(tour.id, a.id, b.id));
+    const t = repo.saveTransfer({ tourId: tour.id, fromId: a.id, toId: b.id, amount: 3000, kind: 'contribution', date: '2026-01-10', note: '' });
+    expect(Object.keys(repo.getTour(tour.id)!).sort()).toEqual(['endDate', 'id', 'name', 'ownerMemberId', 'startDate', 'updatedAt']);
+    expect(Object.keys(repo.listMembers(tour.id)[0]).sort()).toEqual(
+      ['id', 'isOwner', 'isPotHolder', 'name', 'personalFund', 'removed', 'tourId', 'updatedAt']);
+    expect(Object.keys(repo.getExpense(e.id)!).sort()).toEqual(
+      ['amount', 'category', 'date', 'id', 'payerId', 'personalOf', 'shares', 'title', 'tourId', 'updatedAt']);
+    expect(Object.keys(repo.getTransfer(t.id)!).sort()).toEqual(
+      ['amount', 'date', 'fromId', 'id', 'kind', 'note', 'toId', 'tourId', 'updatedAt']);
+    repo.updateMember({ ...a, name: 'Nirob Bhai' });
+    const logged = JSON.parse(repo.listActivity(tour.id).at(-1)!.oldValue!);
+    expect(logged).not.toHaveProperty('deletedAt');
+    expect(Object.keys(repo.listActivity(tour.id)[0]).sort()).toEqual(
+      ['action', 'at', 'entityId', 'entityType', 'id', 'newValue', 'oldValue', 'tourId']);
+  });
+});

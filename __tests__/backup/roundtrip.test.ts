@@ -44,3 +44,21 @@ describe('backup round trip of awkward data', () => {
     expect(b.repo.listExpenses(tour.id).some((e) => e.title === 'Dinner ৳ at Rafi')).toBe(true);
   });
 });
+
+describe('backup and deleted trips (sync marks)', () => {
+  it('export leaves out a deleted trip and everything in it', async () => {
+    const app = await setupApp();
+    const doomed = app.repo.createTourWithOwner({ name: 'Gone', startDate: '2026-01-01', endDate: null, ownerName: 'Nirob' });
+    const kept = app.repo.createTourWithOwner({ name: 'Kept', startDate: '2026-01-01', endDate: null, ownerName: 'Nirob' });
+    const pal = app.repo.addMember({ tourId: doomed.tour.id, name: 'Ayon', isPotHolder: false, isOwner: false, removed: false });
+    app.repo.saveExpense({ tourId: doomed.tour.id, title: 'Tea', category: 'Food', amount: 2000, payerId: pal.id, shares: { [pal.id]: 2000 }, date: '2026-01-01' });
+    app.repo.saveTransfer({ tourId: doomed.tour.id, fromId: pal.id, toId: doomed.owner.id, amount: 1000, kind: 'contribution', date: '2026-01-01', note: '' });
+    app.repo.deleteTour(doomed.tour.id);
+    const out = JSON.parse(exportAll(app.db));
+    expect(out.tours.map((t: { id: string }) => t.id)).toEqual([kept.tour.id]);
+    for (const key of ['members', 'expenses', 'transfers', 'activity']) {
+      expect(out[key].filter((r: { tourId: string }) => r.tourId === doomed.tour.id)).toEqual([]);
+    }
+    expect(out.tours[0]).not.toHaveProperty('deletedAt');
+  });
+});
