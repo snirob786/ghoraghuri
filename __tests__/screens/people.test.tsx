@@ -214,3 +214,10 @@ describe('People', () => {
     expect(screen.queryByLabelText('Temp is the treasurer')).toBeNull();
   });
 });
+
+describe('People rows', () => {
+  it('give everyone a who-owes bar scaled against the largest balance', async () => {
+    await open();
+    expect(screen.getAllByTestId('owes-bar', { includeHiddenElements: true })).toHaveLength(5);
+  });
+});

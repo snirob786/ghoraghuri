@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { formatTaka } from '../money/taka';
 import type { TourSummary } from '../services/tourService';
-import { colors, fontFamily, fontSize, radius, space, tabular } from '../theme/tokens';
+import { ChevronRight } from 'lucide-react-native';
+import { ownerSentenceText, type OwnerSentence } from '../summary/format';
+import { colors, fontFamily, fontSize, minTap, radius, space, tabular } from '../theme/tokens';
+import { Icon } from './Icon';
+import { RickshawRoad } from './Rickshaw';
 
 /** The block under the header that answers the screen's question before any details. */
 export function SummaryPanel({ children }: { children: ReactNode }) {
@@ -29,6 +33,27 @@ export function SummaryPanel({ children }: { children: ReactNode }) {
 
 export function SummaryHeadline({ children }: { children: string }) {
   return <Text style={styles.headline}>{children}</Text>;
+}
+
+/** The owner's balance, first and large: who they owe (or that they are owed), then the amount. */
+export function BalanceHero({ sentence, onOpen }: { sentence: OwnerSentence; onOpen?: () => void }) {
+  const text = ownerSentenceText(sentence);
+  const lead =
+    sentence.kind === 'owe' ? `You owe${sentence.to ? ` ${sentence.to}` : ''}` : sentence.kind === 'owed' ? 'You are owed' : text;
+  return (
+    <View>
+      <View accessible accessibilityLabel={text}>
+        <Text style={sentence.amount > 0 ? styles.heroLead : styles.headline}>{lead}</Text>
+        {sentence.amount > 0 ? <Text style={styles.heroAmount}>{formatTaka(sentence.amount)}</Text> : null}
+      </View>
+      {onOpen ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="See how it adds up" onPress={onOpen} hitSlop={8} style={({ pressed }) => [styles.heroLink, pressed && { opacity: 0.6 }]}>
+          <Text style={styles.heroLinkText}>See how it adds up</Text>
+          <Icon icon={ChevronRight} size={16} color={colors.marigold} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
 }
 
 /** Figures side by side; each wraps onto its own line when large text needs the room. */
@@ -59,11 +84,7 @@ export function BudgetSummary({ budget, settled }: { budget: TourSummary['budget
           total > 0 ? { label: leftLabel, value: formatTaka(Math.abs(left)) } : { label: 'Spent', value: formatTaka(spent) },
         ]}
       />
-      {total > 0 ? (
-        <View style={styles.track} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <View style={[styles.used, over && styles.usedOver, { width: `${Math.min(100, (spent / total) * 100)}%` }]} />
-        </View>
-      ) : null}
+      {total > 0 ? <RickshawRoad budget={budget} /> : null}
     </View>
   );
 }
@@ -85,7 +106,8 @@ const styles = StyleSheet.create({
   figure: { flexGrow: 1, flexBasis: '28%', minWidth: 88, gap: 2 },
   label: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.onTeal },
   value: { fontFamily: fontFamily.extrabold, fontSize: 18, color: colors.surface, ...tabular },
-  track: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: colors.tealDeep },
-  used: { height: 8, borderRadius: 4, backgroundColor: colors.marigold },
-  usedOver: { backgroundColor: colors.owesTint },
+  heroLead: { fontFamily: fontFamily.bold, fontSize: fontSize.large, lineHeight: 26, color: colors.onTeal },
+  heroAmount: { fontFamily: fontFamily.extrabold, fontSize: fontSize.amount, lineHeight: 48, letterSpacing: -1.2, color: colors.surface, ...tabular },
+  heroLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: minTap, gap: 2 },
+  heroLinkText: { fontFamily: fontFamily.bold, fontSize: fontSize.callout, color: colors.marigold },
 });

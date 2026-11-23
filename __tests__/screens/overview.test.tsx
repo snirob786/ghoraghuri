@@ -65,7 +65,7 @@ describe('Overview', () => {
     const tour = seedBandarban(service);
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    expect(screen.getByText('You owe Sagar Da ৳1,056')).toBeTruthy();
+    expect(screen.getByLabelText('You owe Sagar Da ৳1,056')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Settle up' }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/settle`);
   });
@@ -314,7 +314,7 @@ describe('Overview', () => {
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
     expect(screen.queryByText(/No expenses/)).toBeNull();
-    expect(screen.getByText('You are owed ৳3,560')).toBeTruthy();
+    expect(screen.getByLabelText('You are owed ৳3,560')).toBeTruthy();
     expect(screen.getByText('Sagar Da: Treasurer is holding ৳13,960')).toBeTruthy();
   });
 
@@ -334,7 +334,7 @@ describe('Overview', () => {
     for (const p of service.tourSummary(tour.id).payments) service.recordPayment(tour.id, p.fromId, p.toId, p.amount, '2026-02-02');
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    expect(screen.getByText('All settled')).toBeTruthy();
+    expect(screen.getByLabelText('All settled')).toBeTruthy();
     expect(screen.queryByText(/Treasurer/)).toBeNull();
   });
 
@@ -425,12 +425,12 @@ describe('Overview sentence', () => {
 
   it('says you are owed when the owner is ahead', async () => {
     await owned((s, t, o, a) => spend(s, t, o, [o, a]));
-    expect(screen.getByText('You are owed ৳10')).toBeTruthy();
+    expect(screen.getByLabelText('You are owed ৳10')).toBeTruthy();
   });
 
   it('says you are even with a zero balance and no payments', async () => {
     await owned((s, t, o) => spend(s, t, o, [o]));
-    expect(screen.getByText('You are even')).toBeTruthy();
+    expect(screen.getByLabelText('You are even')).toBeTruthy();
   });
 
   it('says all settled after every payment is recorded', async () => {
@@ -438,7 +438,7 @@ describe('Overview sentence', () => {
       spend(s, t, o, [o, a]);
       s.recordPayment(t, a, o, 1000, '2026-03-03');
     });
-    expect(screen.getByText('All settled')).toBeTruthy();
+    expect(screen.getByLabelText('All settled')).toBeTruthy();
   });
 
   it('names nobody when the owner owes two people', async () => {
@@ -451,7 +451,7 @@ describe('Overview sentence', () => {
     service.addExpense({ tourId: tour.id, title: 'Tea', category: 'Food', amount: 30000, payerId: b, sharedBy: [o, b], date: '2026-03-02' });
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    expect(screen.getByText('You owe ৳400')).toBeTruthy();
+    expect(screen.getByLabelText('You owe ৳400')).toBeTruthy();
   });
 
   it('falls back to You owe without a receiver when no payment names one', async () => {
@@ -461,7 +461,7 @@ describe('Overview sentence', () => {
     repo.saveExpense({ tourId: tour.id, title: 'Tea', category: 'Food', amount: 1000, payerId: null, shares: { [owner.id]: 1000 }, date: '2026-03-02' });
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    expect(screen.getByText('You owe ৳10')).toBeTruthy();
+    expect(screen.getByLabelText('You owe ৳10')).toBeTruthy();
   });
 });
 
@@ -489,5 +489,20 @@ describe('CategoryBar', () => {
     expect(screen.getByText('Food ৳8,880')).toBeTruthy();
     expect(screen.getByText('Transport ৳1,000')).toBeTruthy();
     expect(screen.queryByText(/Stay/)).toBeNull();
+  });
+});
+
+describe('balance hero', () => {
+  it('shows the balance first and large, reads as one sentence, and opens your own page', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    const hero = screen.getByLabelText('You owe Sagar Da ৳1,056');
+    expect(hero).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByText('৳1,056').props.style).fontSize).toBeGreaterThanOrEqual(36);
+    await fireEvent.press(screen.getByRole('button', { name: 'See how it adds up' }));
+    const owner = service.tourSummary(tour.id).members.find((m) => m.isOwner)!;
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/person?memberId=${owner.id}`);
   });
 });

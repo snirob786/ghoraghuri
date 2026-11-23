@@ -8,6 +8,7 @@ import { balanceWords, personalMoneyText } from '../summary/format';
 import { MAX_MEMBERS, MemberHasBalanceError, type TourSummary } from '../services/tourService';
 import { colors, fontFamily, fontSize, minTap, radius, space, text } from '../theme/tokens';
 import { Avatar } from '../ui/Avatar';
+import { OwesBar } from '../ui/OwesBar';
 import { Button } from '../ui/Button';
 import { FieldMessage } from '../ui/FieldMessage';
 import { Icon } from '../ui/Icon';
@@ -49,6 +50,7 @@ export default function People() {
   if (!summary) return <View style={styles.screen} />;
 
   const active = summary.members.filter((m) => !m.removed);
+  const maxBalance = Math.max(0, ...active.map((m) => Math.abs(summary.balances[m.id] ?? 0)));
   const removed = summary.members.filter((m) => m.removed);
   const atCap = active.length >= MAX_MEMBERS;
 
@@ -182,6 +184,7 @@ export default function People() {
                     {m.isPotHolder ? <Text style={[styles.tag, styles.tagTreasurer]}>Treasurer</Text> : null}
                   </View>
                 ) : null}
+                <OwesBar balance={summary.balances[m.id] ?? 0} max={maxBalance} />
               </View>
               <Money value={summary.balances[m.id] ?? 0} signed settled={summary.settled} />
               <Icon icon={ChevronRight} color={colors.muted} />

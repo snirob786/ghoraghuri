@@ -11,7 +11,6 @@ import {
   formatTourText,
   isEmptyTour,
   ownerSentence,
-  ownerSentenceText,
   paymentLine,
   perPersonFigure,
   personalMoneyText,
@@ -29,7 +28,7 @@ import { ripple, withPressed } from '../ui/press';
 import { Money } from '../ui/Money';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { ShareBar } from '../ui/ShareBar';
-import { BudgetSummary, SummaryHeadline, SummaryPanel } from '../ui/Summary';
+import { BalanceHero, BudgetSummary, SummaryPanel } from '../ui/Summary';
 
 /** Summary first (position, budget, what is left), then the next payments and anything wrong, then the details. Put-in and personal money live on the person page. */
 export default function Overview() {
@@ -90,7 +89,12 @@ export default function Overview() {
       />
       <ScrollView style={styles.screen} contentContainerStyle={!empty && styles.roomForButton}>
         <SummaryPanel>
-          {empty ? null : <SummaryHeadline>{ownerSentenceText(ownerSentence(summary, owner?.id))}</SummaryHeadline>}
+          {empty ? null : (
+            <BalanceHero
+              sentence={ownerSentence(summary, owner?.id)}
+              onOpen={owner ? () => router.push(`/tour/${id}/person?memberId=${owner.id}`) : undefined}
+            />
+          )}
           <BudgetSummary budget={budget} settled={settled} />
         </SummaryPanel>
 

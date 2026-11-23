@@ -1,5 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { avatarPalette, colors, fontFamily } from '../theme/tokens';
+import { avatarPalette } from '../theme/tokens';
+import { Face } from './Face';
 
 /** The same person keeps the same colour on every screen. */
 export function avatarColor(id: string): string {
@@ -8,19 +8,7 @@ export function avatarColor(id: string): string {
   return avatarPalette[h % avatarPalette.length];
 }
 
-export function Avatar({ id, name, muted = false }: { id: string; name: string; muted?: boolean }) {
-  return (
-    <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={[styles.avatar, { backgroundColor: muted ? colors.muted : avatarColor(id) }]}
-    >
-      <Text maxFontSizeMultiplier={1.2} style={styles.letter}>{name.charAt(0).toUpperCase()}</Text>
-    </View>
-  );
+/** A small cartoon face for a person; decoration, so screen readers skip it. */
+export function Avatar({ id, muted = false }: { id: string; name?: string; muted?: boolean }) {
+  return <Face id={id} muted={muted} />;
 }
-
-const styles = StyleSheet.create({
-  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  letter: { fontFamily: fontFamily.extrabold, fontSize: 15, color: colors.surface },
-});
