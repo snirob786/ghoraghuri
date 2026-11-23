@@ -5,7 +5,7 @@ import { settlePayments } from '../money/settle';
 import type { Payment } from '../money/settle';
 import { checkCustomSplit, equalSplit } from '../money/split';
 import { formatTaka } from '../money/taka';
-import type { Expense, Member, Paisa, Tour, Transfer } from '../money/types';
+import type { EntryStatus, Expense, Member, Paisa, Tour, Transfer } from '../money/types';
 
 export type { ActivityEntry };
 
@@ -75,6 +75,10 @@ export function createTourService(repo: Repo) {
     if (!tour) throw new ValidationError('Tour not found.');
     return tour;
   }
+
+  /** Tour money a plain member logs on a cloud trip waits for a treasurer (design §6); undefined keeps the default. */
+  const statusFor = (tourId: string, ownMoney: boolean): EntryStatus | undefined =>
+    ownMoney ? 'approved' : repo.myRole(tourId) === 'member' ? 'waiting' : undefined;
 
   function memberMap(tourId: string): Map<string, Member> {
     return new Map(repo.listMembers(tourId).map((m) => [m.id, m]));
@@ -153,7 +157,7 @@ export function createTourService(repo: Repo) {
     if (kind === 'contribution' && !members.get(toId)!.isPotHolder) {
       throw new ValidationError('Money for the tour budget goes to the treasurer.');
     }
-    return repo.saveTransfer({ tourId, fromId, toId, amount, kind, date, note });
+    return repo.saveTransfer({ tourId, fromId, toId, amount, kind, date, note, status: statusFor(tourId, fromId === toId) });
   }
 
   /** True when an expense or a contribution changed after the most recent payment was recorded. */
@@ -286,7 +290,7 @@ export function createTourService(repo: Repo) {
 
     addExpense(input: ExpenseInput): Expense {
       requireTour(input.tourId);
-      return repo.saveExpense(buildExpense(input, new Set()));
+      return repo.saveExpense({ ...buildExpense(input, new Set()), status: statusFor(input.tourId, !!input.personal) });
     },
 
     updateExpense(id: string, input: ExpenseInput): Expense {
@@ -295,7 +299,7 @@ export function createTourService(repo: Repo) {
       const keep = new Set(Object.keys(old.shares));
       if (old.payerId) keep.add(old.payerId);
       if (old.personalOf) keep.add(old.personalOf);
-      return repo.saveExpense({ ...buildExpense(input, keep), id });
+      return repo.saveExpense({ ...buildExpense(input, keep), id, status: statusFor(input.tourId, !!input.personal) });
     },
 
     deleteExpense(id: string): void {

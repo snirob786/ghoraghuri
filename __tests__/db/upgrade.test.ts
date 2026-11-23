@@ -51,3 +51,34 @@ it('adds the sync columns to an old database, existing rows approved and not del
   const svc = createTourService(createRepo(db, () => 'x', () => 'now'));
   expect(svc.tourSummary('t').balances).toEqual({ a: 20000, b: -20000 });
 });
+
+/** The shared-trips schema shipped before sync tracking (develop at 6f90fb1), on top of V1. */
+const BEFORE_TRACKING = `
+  ALTER TABLE members ADD COLUMN personalFund INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE expenses ADD COLUMN personalOf TEXT;
+  ${['tours', 'members', 'expenses', 'transfers']
+    .map((t) => `ALTER TABLE ${t} ADD COLUMN deletedAt TEXT; ALTER TABLE ${t} ADD COLUMN createdBy TEXT; ALTER TABLE ${t} ADD COLUMN updatedBy TEXT;`)
+    .join('\n')}
+  ALTER TABLE members ADD COLUMN userId TEXT;
+  ALTER TABLE expenses ADD COLUMN status TEXT NOT NULL DEFAULT 'approved';
+  ALTER TABLE transfers ADD COLUMN status TEXT NOT NULL DEFAULT 'approved';
+  ALTER TABLE activity ADD COLUMN actorUserId TEXT;
+  INSERT INTO activity VALUES ('l', 't', 'create', 'tour', 't', NULL, '{}', 'u', NULL);
+`;
+
+it('upgrades the schema from before sync tracking: trips stay on the phone and nothing waits to upload', async () => {
+  const db = await createTestDb();
+  db.exec(V1 + BEFORE_TRACKING);
+  migrate(db);
+  migrate(db);
+  expect(db.all('SELECT dirty, cloud, serverVersion FROM tours')).toEqual([{ dirty: 0, cloud: 0, serverVersion: null }]);
+  expect(db.all('SELECT DISTINCT dirty, fundDirty, fundVersion, mergedInto FROM members')).toEqual([
+    { dirty: 0, fundDirty: 0, fundVersion: null, mergedInto: null },
+  ]);
+  expect(db.all('SELECT dirty FROM expenses UNION ALL SELECT dirty FROM transfers UNION ALL SELECT dirty FROM activity')).toEqual([
+    { dirty: 0 }, { dirty: 0 }, { dirty: 0 },
+  ]);
+  expect(db.all('SELECT * FROM sync_state')).toEqual([]);
+  const svc = createTourService(createRepo(db, () => 'x', () => 'now'));
+  expect(svc.tourSummary('t').balances).toEqual({ a: 20000, b: -20000 });
+});
