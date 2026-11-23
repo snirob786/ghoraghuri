@@ -177,7 +177,11 @@ export default function People() {
             >
               <Avatar id={m.id} name={m.name} />
               <View style={styles.person}>
-                <Text style={styles.name}>{m.name}</Text>
+                {/* The amount shares the name's line so the tags and the bar below get the full width. */}
+                <View style={styles.nameLine}>
+                  <Text style={[styles.name, styles.grow]}>{m.name}</Text>
+                  <Money value={summary.balances[m.id] ?? 0} signed settled={summary.settled} />
+                </View>
                 {m.isOwner || m.isPotHolder ? (
                   <View style={styles.tags}>
                     {m.isOwner ? <Text style={styles.tag}>Owner</Text> : null}
@@ -186,7 +190,6 @@ export default function People() {
                 ) : null}
                 <OwesBar balance={summary.balances[m.id] ?? 0} max={maxBalance} />
               </View>
-              <Money value={summary.balances[m.id] ?? 0} signed settled={summary.settled} />
               <Icon icon={ChevronRight} color={colors.muted} />
             </Pressable>
             {(summary.contributed[m.id] ?? 0) > 0 && editId !== m.id ? (
@@ -356,6 +359,8 @@ const styles = StyleSheet.create({
   },
   removeButton: { minHeight: minTap, paddingHorizontal: space.md },
   name: { fontFamily: fontFamily.bold, fontSize: 16, color: colors.forest },
+  nameLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: space.sm },
+  grow: { flexGrow: 1, flexShrink: 1 },
   tagTreasurer: { backgroundColor: colors.tealTint },
   actions: { flexDirection: 'row', gap: space.sm, paddingLeft: 40 + space.sm, paddingRight: space.lg },
   actionButton: { minHeight: minTap, paddingHorizontal: space.lg },
