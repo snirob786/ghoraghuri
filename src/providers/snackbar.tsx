@@ -6,10 +6,14 @@ export const SNACKBAR_MS = 4000;
 
 export type SnackAction = { label: string; onPress: () => void };
 type Snack = { message: string; action?: SnackAction; key: number };
-type SnackbarApi = { show: (message: string, action?: SnackAction) => void };
+type SnackbarApi = {
+  show: (message: string, action?: SnackAction) => void;
+  /** Takes away a snackbar that has an action, once the screen that action updates is left. */
+  dismissAction: () => void;
+};
 
 // Outside a provider (a screen rendered on its own in a test) confirmations are simply not shown.
-const SnackbarContext = createContext<SnackbarApi>({ show: () => {} });
+const SnackbarContext = createContext<SnackbarApi>({ show: () => {}, dismissAction: () => {} });
 
 /** Holds one snackbar at a time above every screen; mounted once in the root layout. */
 export function SnackbarProvider({ children }: { children: ReactNode }) {
@@ -32,9 +36,11 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
     }, SNACKBAR_MS);
   }, []);
 
+  const dismissAction = useCallback(() => setSnack((s) => (s?.action ? null : s)), []);
+
   useEffect(() => clear, []);
 
-  const api = useMemo(() => ({ show }), [show]);
+  const api = useMemo(() => ({ show, dismissAction }), [show, dismissAction]);
 
   return (
     <SnackbarContext.Provider value={api}>

@@ -17,7 +17,8 @@ export const isEmptyTour = (s: Pick<TourSummary, 'expenses' | 'transfers'> & Par
 
 /**
  * The "each" figure, shown only when it is exactly true for everyone: every expense is shared by every
- * active member, shares differ by at most 1 paisa, and the total divides exactly.
+ * active member, shares differ by at most 1 paisa, the total divides exactly, and each person's shares
+ * add up to that figure (leftover paisa land on the same people, so they can pile up).
  */
 export function perPersonFigure(summary: Pick<TourSummary, 'members' | 'expenses'>): { activeCount: number; each: Paisa | null } {
   const { members, expenses } = summary;
@@ -28,7 +29,8 @@ export function perPersonFigure(summary: Pick<TourSummary, 'members' | 'expenses
     const vals = active.map((m) => e.shares[m.id]);
     return Math.max(...vals) - Math.min(...vals) <= 1;
   };
-  const show = active.length > 0 && expenses.length > 0 && total % active.length === 0 && expenses.every(evenlyShared);
+  const exactForEveryone = () => active.every((m) => expenses.reduce((sum, e) => sum + e.shares[m.id], 0) === total / active.length);
+  const show = active.length > 0 && expenses.length > 0 && total % active.length === 0 && expenses.every(evenlyShared) && exactForEveryone();
   return { activeCount: active.length, each: show ? total / active.length : null };
 }
 

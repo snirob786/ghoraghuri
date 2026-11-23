@@ -186,6 +186,12 @@ export default function People() {
               <Money value={summary.balances[m.id] ?? 0} signed settled={summary.settled} />
               <Icon icon={ChevronRight} color={colors.muted} />
             </Pressable>
+            {(summary.contributed[m.id] ?? 0) > 0 && editId !== m.id ? (
+              <Text style={[text.small, styles.personalLine]}>{`Put into tour budget: ${formatTaka(summary.contributed[m.id])}`}</Text>
+            ) : null}
+            {editId !== m.id && personalMoneyText(summary.personal[m.id]) ? (
+              <Text style={[text.small, styles.personalLine]}>{personalMoneyText(summary.personal[m.id])}</Text>
+            ) : null}
             {editId !== m.id && confirmId !== m.id ? (
               <View style={styles.actions}>
                 <Button
@@ -208,12 +214,6 @@ export default function People() {
                   />
                 ) : null}
               </View>
-            ) : null}
-            {(summary.contributed[m.id] ?? 0) > 0 && editId !== m.id ? (
-              <Text style={[text.small, styles.personalLine]}>{`Put into tour budget: ${formatTaka(summary.contributed[m.id])}`}</Text>
-            ) : null}
-            {editId !== m.id && personalMoneyText(summary.personal[m.id]) ? (
-              <Text style={[text.small, styles.personalLine]}>{personalMoneyText(summary.personal[m.id])}</Text>
             ) : null}
             {editId === m.id ? (
               <View style={styles.edit}>

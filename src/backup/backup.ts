@@ -31,12 +31,14 @@ interface Backup {
   expenses: Expense[];
   transfers: Transfer[];
   activity: ActivityRow[];
+  /** Ids of log entries with a value that could not be read and was restored as empty. */
+  unreadable: Set<string>;
 }
 
 const all = <T>(db: Db, table: string): T[] => db.all<T>(`SELECT * FROM ${table} ORDER BY rowid`);
 
 export function exportAll(db: Db, now: () => string = () => new Date().toISOString()): string {
-  const backup: Backup = {
+  const backup: Omit<Backup, 'unreadable'> = {
     version: BACKUP_VERSION,
     exportedAt: now(),
     tours: all<Tour>(db, 'tours'),
@@ -80,19 +82,6 @@ const id = (r: Rec, k: string, what: string, i: number): string => {
   return r[k] as string;
 };
 const idOrNull = (r: Rec, k: string, what: string, i: number): string | null => (r[k] === null ? null : id(r, k, what, i));
-/** Activity snapshots are JSON objects written by the app; anything else would break the summaries. */
-const snapshotOrNull = (r: Rec, k: string, what: string, i: number): string | null => {
-  const v = strOrNull(r, k, what, i);
-  if (v === null) return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(v);
-  } catch {
-    fail(what, i, `has an unreadable "${k}"`);
-  }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) fail(what, i, `has an unreadable "${k}"`);
-  return v;
-};
 const int = (r: Rec, k: string, what: string, i: number): number => {
   if (!Number.isSafeInteger(r[k])) fail(what, i, `has an amount that is not a whole number of paisa ("${k}")`);
   return r[k] as number;
@@ -108,6 +97,21 @@ const strOrNull = (r: Rec, k: string, what: string, i: number): string | null =>
 const oneOf = <T extends string>(r: Rec, k: string, allowed: readonly T[], what: string, i: number): T => {
   if (!allowed.includes(r[k] as T)) fail(what, i, `has an unknown "${k}"`);
   return r[k] as T;
+};
+
+/**
+ * A log value is the JSON text of one record. Unreadable text is dropped rather than refused: the log is only
+ * history, and refusing would make every backup from a phone already holding such a row impossible to restore.
+ */
+const recordText = (r: Rec, k: string, what: string, i: number): string | null => {
+  const v = strOrNull(r, k, what, i);
+  if (v === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(v);
+    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? v : null;
+  } catch {
+    return null;
+  }
 };
 
 /** Meaning checks: amounts, splits and references must make sense so restored balances always add up. */
@@ -222,20 +226,22 @@ function parseBackup(json: string): Backup {
     id: id(r, 'id', 'log entry', i), tourId: tourId(r, 'log entry', i),
     action: oneOf(r, 'action', ['create', 'edit', 'delete'] as const, 'log entry', i),
     entityType: oneOf(r, 'entityType', ['tour', 'member', 'expense', 'transfer'] as const, 'log entry', i),
-    entityId: id(r, 'entityId', 'log entry', i), oldValue: snapshotOrNull(r, 'oldValue', 'log entry', i),
-    newValue: snapshotOrNull(r, 'newValue', 'log entry', i), at: str(r, 'at', 'log entry', i),
+    entityId: id(r, 'entityId', 'log entry', i), oldValue: recordText(r, 'oldValue', 'log entry', i),
+    newValue: recordText(r, 'newValue', 'log entry', i), at: str(r, 'at', 'log entry', i),
   }));
 
   checkMeaning({ tours, members, expenses, transfers, activity });
+  const raw = list(d, 'activity');
+  const unreadable = new Set(activity.filter((a, i) => (raw[i].oldValue != null && a.oldValue === null) || (raw[i].newValue != null && a.newValue === null)).map((a) => a.id));
 
-  return { version: BACKUP_VERSION, exportedAt: typeof d.exportedAt === 'string' ? d.exportedAt : '', tours, members, expenses, transfers, activity };
+  return { version: BACKUP_VERSION, exportedAt: typeof d.exportedAt === 'string' ? d.exportedAt : '', tours, members, expenses, transfers, activity, unreadable };
 }
 
 /**
  * Restores a backup in one transaction. Tours already on this phone are skipped whole, never overwritten.
  * Activity is inserted as written, not logged again. Anything invalid aborts with nothing written.
  */
-export function importAll(db: Db, json: string): { tours: number; skipped: number } {
+export function importAll(db: Db, json: string): { tours: number; skipped: number; unreadable: number } {
   const backup = parseBackup(json);
   let table = 'tours';
   try {
@@ -273,7 +279,8 @@ export function importAll(db: Db, json: string): { tours: number; skipped: numbe
           a.id, a.tourId, a.action, a.entityType, a.entityId, a.oldValue, a.newValue, a.at,
         ]);
       }
-      return { tours: fresh.size, skipped: backup.tours.length - fresh.size };
+      const unreadable = mine(backup.activity).filter((a) => backup.unreadable.has(a.id)).length;
+      return { tours: fresh.size, skipped: backup.tours.length - fresh.size, unreadable };
     });
   } catch (e) {
     // The transaction has rolled back, so nothing was changed.

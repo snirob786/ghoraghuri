@@ -117,7 +117,7 @@ describe('delete tour', () => {
     const backup = exportAll(db);
     const balances = service.tourSummary(tour.id).balances;
     service.deleteTour(tour.id);
-    expect(importAll(db, backup)).toEqual({ tours: 1, skipped: 0 });
+    expect(importAll(db, backup)).toEqual({ tours: 1, skipped: 0, unreadable: 0 });
     expect(service.tourSummary(tour.id).balances).toEqual(balances);
   });
 });

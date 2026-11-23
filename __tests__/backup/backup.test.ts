@@ -26,7 +26,7 @@ describe('backup export and import', () => {
     const { a, b } = await twoDbs();
     const tour = seedBandarban(a.service);
     const result = importAll(b.db, exportAll(a.db));
-    expect(result).toEqual({ tours: 1, skipped: 0 });
+    expect(result).toEqual({ tours: 1, skipped: 0, unreadable: 0 });
     expect(balancesOf(b, tour.id)).toEqual(balancesOf(a, tour.id));
     expect(b.repo.listActivity(tour.id)).toEqual(a.repo.listActivity(tour.id));
     expect(b.repo.listMembers(tour.id)).toEqual(a.repo.listMembers(tour.id));
@@ -72,15 +72,18 @@ describe('backup export and import', () => {
     expect(counts(b)).toEqual([0, 0, 0, 0, 0]);
   });
 
-  it('rejects activity values that are not JSON objects and changes nothing', async () => {
-    const { a, b } = await twoDbs();
-    seedBandarban(a.service);
+  // Refusing these would make every backup from a phone that already holds one unrestorable;
+  // the log is only history, so the unreadable value is dropped and everything else restores.
+  it('restores activity values that are not JSON objects as empty, and keeps the rest', async () => {
     for (const bad of ['{oops', '"text"', '[1]']) {
+      const { a, b } = await twoDbs();
+      seedBandarban(a.service);
       const doc = JSON.parse(exportAll(a.db));
       doc.activity[0].newValue = bad;
-      expect(() => importAll(b.db, JSON.stringify(doc))).toThrow(BackupError);
+      expect(importAll(b.db, JSON.stringify(doc))).toEqual({ tours: 1, skipped: 0, unreadable: 1 });
+      expect(b.db.all<{ newValue: string | null }>('SELECT newValue FROM activity WHERE id = ?', [doc.activity[0].id])[0].newValue).toBeNull();
+      expect(counts(b)).toEqual(counts(a));
     }
-    expect(counts(b)).toEqual([0, 0, 0, 0, 0]);
   });
 
   it('rejects an unknown version and changes nothing', async () => {
@@ -164,7 +167,7 @@ describe('backup export and import', () => {
     const doc = JSON.parse(exportAll(a.db));
     doc.tours[0].name = 'Changed in the file';
     const result = importAll(b.db, JSON.stringify(doc));
-    expect(result).toEqual({ tours: 0, skipped: 1 });
+    expect(result).toEqual({ tours: 0, skipped: 1, unreadable: 0 });
     expect(b.repo.getTour(tour.id)?.name).toBe('Bandarban');
     expect(b.repo.listMembers(tour.id).some((m) => m.name === 'Extra Person')).toBe(true);
     expect(counts(b)).toEqual(before);
@@ -175,7 +178,7 @@ describe('backup export and import', () => {
     const first = a.service.startTour('First', 'Nirob', '2026-01-01');
     importAll(b.db, exportAll(a.db));
     const second = a.service.startTour('Second', 'Nirob', '2026-02-01');
-    expect(importAll(b.db, exportAll(a.db))).toEqual({ tours: 1, skipped: 1 });
+    expect(importAll(b.db, exportAll(a.db))).toEqual({ tours: 1, skipped: 1, unreadable: 0 });
     expect(b.repo.listTours().map((t) => t.id).sort()).toEqual([first.id, second.id].sort());
   });
 
@@ -185,7 +188,7 @@ describe('backup export and import', () => {
     const json = exportAll(a.db);
     importAll(b.db, json);
     const before = counts(b);
-    expect(importAll(b.db, json)).toEqual({ tours: 0, skipped: 1 });
+    expect(importAll(b.db, json)).toEqual({ tours: 0, skipped: 1, unreadable: 0 });
     expect(counts(b)).toEqual(before);
   });
 });

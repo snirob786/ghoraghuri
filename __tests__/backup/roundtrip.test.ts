@@ -32,7 +32,7 @@ describe('backup round trip of awkward data', () => {
     expect(repo.listMembers(tour.id).find((m) => m.id === gone.id)?.removed).toBe(true);
 
     const result = importAll(b.db, exportAll(a.db));
-    expect(result).toEqual({ tours: 1, skipped: 0 });
+    expect(result).toEqual({ tours: 1, skipped: 0, unreadable: 0 });
 
     expect(b.repo.listTours()).toEqual(a.repo.listTours());
     expect(b.repo.listMembers(tour.id)).toEqual(repo.listMembers(tour.id));

@@ -24,6 +24,7 @@ export default function Settle() {
   const router = useRouter();
   const service = useTourService();
   const snackbar = useSnackbar();
+  const { dismissAction } = snackbar;
   const { id } = useLocalSearchParams<{ id: string }>();
   const [summary, setSummary] = useState<TourSummary | null>(null);
   const [tourName, setTourName] = useState('');
@@ -36,7 +37,9 @@ export default function Settle() {
       setSummary(service.tourSummary(id));
       setTourName(service.getTour(id)?.name ?? '');
       setConfirmUndoId(null);
-    }, [service, id]),
+      // Undo refreshes only this screen, so it must not outlive it.
+      return dismissAction;
+    }, [service, id, dismissAction]),
   );
 
   if (!summary) return <View style={styles.screen} />;
