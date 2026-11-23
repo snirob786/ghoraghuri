@@ -17,7 +17,7 @@ export interface ActivityEntry {
 }
 
 type NewTour = Omit<Tour, 'id' | 'updatedAt'>;
-type NewMember = Omit<Member, 'id' | 'updatedAt' | 'personalFund'> & { personalFund?: number };
+type NewMember = Omit<Member, 'id' | 'updatedAt' | 'personalFund'> & { personalFund?: number; userId?: string | null };
 type ExpenseInput = Omit<Expense, 'id' | 'updatedAt' | 'personalOf' | 'status'> & { id?: string; personalOf?: string | null; status?: EntryStatus };
 type TransferInput = Omit<Transfer, 'id' | 'updatedAt' | 'status'> & { id?: string; status?: EntryStatus };
 
@@ -81,6 +81,25 @@ export function createRepo(db: Db, newId: () => string, now: () => string, sessi
       const m = db.all<{ isOwner: number; isPotHolder: number }>(
         'SELECT isOwner, isPotHolder FROM members WHERE tourId = ? AND userId = ? AND removed = 0 AND deletedAt IS NULL', [tourId, uid])[0];
       return m && (m.isOwner || m.isPotHolder) ? 'runsMoney' : 'member';
+    },
+    /** Who the signed-in account is in a trip, and which names are linked to an account (cloud is false on a phone-only trip or signed out). */
+    access(tourId: string) {
+      const uid = me();
+      const cloud = !!uid && !!db.all<{ cloud: number }>('SELECT cloud FROM tours WHERE id = ?', [tourId])[0]?.cloud;
+      const linked = db.all<{ id: string; userId: string; isOwner: number; isPotHolder: number }>(
+        'SELECT id, userId, isOwner, isPotHolder FROM members WHERE tourId = ? AND userId IS NOT NULL AND removed = 0 AND deletedAt IS NULL', [tourId]);
+      const mine = cloud ? linked.find((m) => m.userId === uid) : undefined;
+      return {
+        cloud,
+        isOwner: !!mine?.isOwner,
+        runsMoney: !!mine && !!(mine.isOwner || mine.isPotHolder),
+        accounts: Object.fromEntries(linked.map((m) => [m.id, m.userId])) as Record<string, string>,
+      };
+    },
+    /** Ids of the expenses and money entries the signed-in account added to a trip. */
+    myEntries(tourId: string): Set<string> {
+      const sql = (t: string) => `SELECT id FROM ${t} WHERE tourId = ? AND createdBy = ?`;
+      return new Set(db.all<{ id: string }>(`${sql('expenses')} UNION ${sql('transfers')}`, [tourId, me(), tourId, me()]).map((r) => r.id));
     },
     getExpense,
     getTransfer,
@@ -152,10 +171,11 @@ export function createRepo(db: Db, newId: () => string, now: () => string, sessi
     },
 
     addMember(input: NewMember): Member {
-      const member: Member = { ...input, personalFund: input.personalFund ?? 0, id: newId(), updatedAt: now() };
+      const { userId = null, ...rest } = input;
+      const member: Member = { ...rest, personalFund: input.personalFund ?? 0, id: newId(), updatedAt: now() };
       return write(() => {
-        db.run('INSERT INTO members (id, tourId, name, isPotHolder, isOwner, removed, personalFund, updatedAt, createdBy, updatedBy, dirty, fundDirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)', [
-          member.id, member.tourId, member.name, +member.isPotHolder, +member.isOwner, +member.removed, member.personalFund, member.updatedAt, me(), me(), member.personalFund ? 1 : 0,
+        db.run('INSERT INTO members (id, tourId, name, isPotHolder, isOwner, removed, personalFund, updatedAt, userId, createdBy, updatedBy, dirty, fundDirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)', [
+          member.id, member.tourId, member.name, +member.isPotHolder, +member.isOwner, +member.removed, member.personalFund, member.updatedAt, userId, me(), me(), member.personalFund ? 1 : 0,
         ]);
         log(member.tourId, 'create', 'member', member.id, null, member);
         return member;

@@ -63,3 +63,9 @@ export function createSyncRunner(run: () => Promise<void>, opts: { debounceMs: n
 }
 
 export type SyncRunner = ReturnType<typeof createSyncRunner>;
+
+/** Syncs now and says whether the server answered: approve, merge and link need internet (design §6, §7). */
+export async function isOnline(runner: SyncRunner): Promise<boolean> {
+  await runner.runNow();
+  return !runner.status().offline;
+}

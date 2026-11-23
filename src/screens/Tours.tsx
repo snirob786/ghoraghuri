@@ -91,6 +91,14 @@ export default function Tours() {
         accessibilityLabel="Backup"
         onPress={() => router.push('/backup')}
       />
+      {cloudEnabled ? (
+        <ListRow
+          title="How it works"
+          subtitle="Sharing a trip with friends, in four steps"
+          accessibilityLabel="How it works"
+          onPress={() => router.push('/how-it-works')}
+        />
+      ) : null}
     </View>
   );
   const notes = (

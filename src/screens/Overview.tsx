@@ -38,6 +38,7 @@ export default function Overview() {
   const [summary, setSummary] = useState<TourSummary | null>(null);
   const [name, setName] = useState('');
   const [dates, setDates] = useState('');
+  const [waiting, setWaiting] = useState<{ count: number; runsMoney: boolean }>({ count: 0, runsMoney: false });
 
   useFocusEffect(
     useCallback(() => {
@@ -45,6 +46,9 @@ export default function Overview() {
       setSummary(service.tourSummary(id));
       setName(tour?.name ?? '');
       setDates(tour ? formatDateRange(tour.startDate, tour.endDate) : '');
+      const access = service.access(id);
+      const w = access.cloud ? service.waitingEntries(id) : { expenses: [], transfers: [] };
+      setWaiting({ count: w.expenses.length + w.transfers.length, runsMoney: access.runsMoney });
     }, [service, id]),
   );
 
@@ -97,6 +101,19 @@ export default function Overview() {
           )}
           <BudgetSummary budget={budget} settled={settled} />
         </SummaryPanel>
+        {/* Entries a member logged count nowhere until approved, so this comes before any figure below. */}
+        {waiting.count > 0 ? (
+          <View style={styles.waiting}>
+            <ListRow
+              title="Waiting for treasurer"
+              subtitle={waiting.runsMoney
+                ? `${waiting.count} ${waiting.count === 1 ? 'entry needs' : 'entries need'} your approval`
+                : `${waiting.count} of your ${waiting.count === 1 ? 'entries is' : 'entries are'} not counted yet`}
+              accessibilityLabel="Waiting for treasurer"
+              onPress={() => router.push(`/tour/${id}/waiting`)}
+            />
+          </View>
+        ) : null}
 
         {empty ? (
           <View style={styles.start}>
@@ -286,6 +303,7 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: 1, borderTopColor: colors.line },
   grow: { flex: 1, minWidth: 96, gap: 2 },
   share: { paddingHorizontal: space.lg, gap: space.sm },
+  waiting: { borderBottomWidth: 1, borderBottomColor: colors.line },
   log: { marginTop: space.xl, borderTopWidth: 1, borderTopColor: colors.line },
   fab: { position: 'absolute', right: space.lg, bottom: space.lg },
   fabButton: { minHeight: 56, borderRadius: radius.card, elevation: 3 },
