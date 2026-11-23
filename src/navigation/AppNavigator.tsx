@@ -1,5 +1,6 @@
 import { createNavigationContainerRef, NavigationContainer, type InitialState, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import Account from '../screens/Account';
 import Activity from '../screens/Activity';
 import Backup from '../screens/Backup';
 import EditTour from '../screens/EditTour';
@@ -24,6 +25,7 @@ export default function AppNavigator({ initialState }: { initialState?: InitialS
         <Stack.Screen name="Tours" component={Tours} />
         <Stack.Screen name="NewTour" component={NewTour} />
         <Stack.Screen name="Backup" component={Backup} />
+        <Stack.Screen name="Account" component={Account} />
         <Stack.Screen name="Tour" component={TourTabs as any} />
         <Stack.Screen name="ExpenseForm" component={ExpenseForm} />
         <Stack.Screen name="MoneyIn" component={MoneyIn} />

@@ -32,6 +32,7 @@ export function useRouter() {
     // Tours is always the root, so going home unwinds instead of stacking a second copy.
     if (seg.length === 0) return nav.dispatch(StackActions.popToTop());
     if (seg[0] === 'backup') return nav.dispatch(act('Backup'));
+    if (seg[0] === 'account') return nav.dispatch(act('Account'));
     if (seg[0] === 'new-tour') return nav.dispatch(act('NewTour'));
     const id = seg[1];
     if (seg.length === 2) return nav.dispatch(act('Tour', { id }));
