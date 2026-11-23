@@ -99,7 +99,7 @@ Design: `docs/superpowers/specs/2026-11-23-shared-trips-design.md`. Stack: Supab
 | 1 | Local schema for sync: `deletedAt` instead of `DELETE`, `userId`, `createdBy`/`updatedBy`, `status` (waiting/approved), actor on activity | ✅ | Upgrade test from today's schema. Deleted rows hidden from balances, exports and share text |
 | 2 | Money code shareable with the web: `src/money` and `src/summary` stay in place, guarded by `__tests__/money/boundary.test.ts` (no move to `packages/core`, see design §11) | ✅ | Guard fails on a React Native or service import |
 | 3 | Waiting entries in the money maths: only approved tour entries count. Personal expenses count straight away | ✅ | Test first. Tour budget and personal budget both on the person page |
-| 4 | Cloud schema and row security: tours, members, expenses, transfers, activity, profiles (`isAdmin`), invites, claims | ⬜ | pgTAP tests: visibility (member, treasurer, admin), personal money privacy, edit rule (b), approvals |
+| 4 | Cloud schema and row security: tours, members, expenses, transfers, activity, profiles (`isAdmin`), invites, claims | ✅ | pgTAP tests: visibility (member, treasurer, admin), personal money privacy, edit rule (b), approvals |
 | 5 | Login on the phone: Google and email, profile with username, first-sign-in upload of existing trips, sign-out guard | ⬜ | Seen on the phone. `security-review` for session storage |
 | 6 | Sync: push with server version check, pull by server time, `mergedInto` remap, "N changes waiting" line | ⬜ | Tests: newest edit wins, deletes stay deleted, wrong phone clock still syncs. Two phones on one trip |
 | 7 | Treasurer approvals: "Waiting for treasurer" list, approve or reject, logged | ⬜ | Seen on the phone |
@@ -118,4 +118,4 @@ Release 2 of shared trips: trip wrap card, push notifications, "same gang, new t
 
 ## Quality gate
 
-`npx tsc --noEmit`, `npx eslint . --ext .ts,.tsx` and `npx jest` all pass on `develop` (492 tests at the last update). Jest cannot see layout: also build and look on the phone.
+`npx tsc --noEmit`, `npx eslint . --ext .ts,.tsx` and `npx jest` all pass on `develop`; the cloud access rules pass `supabase test db` (Docker running, `supabase db start` then `supabase db reset --local`) (492 tests at the last update). Jest cannot see layout: also build and look on the phone.
