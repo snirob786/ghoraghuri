@@ -105,7 +105,9 @@ export default function Account() {
   };
 
   const signOut = () => step(async () => {
-    await client!.auth.signOut({ scope: 'local' });
+    // End the session on the server too, so a copied refresh token stops working; offline, at least end it here.
+    const { error } = await client!.auth.signOut({ scope: 'global' });
+    if (error) await client!.auth.signOut({ scope: 'local' });
     await GoogleSignin.signOut().catch(() => null);
     forgetCloudTrips(db);
     setCurrentUserId(null);

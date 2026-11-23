@@ -31,6 +31,20 @@ export function forgetCloudTrips(db: Db): void {
   });
 }
 
+/**
+ * Call before syncing whenever the signed-in account is known. A different account from the last one on this phone
+ * is a new person: the last one's cloud trips (and anything they had not uploaded) leave the phone first, so the
+ * new account never sees or uploads them. Signed out (null) changes nothing. Returns true when trips were removed.
+ */
+export function adoptAccount(db: Db, userId: string | null): boolean {
+  if (!userId) return false;
+  const last = db.all<{ value: string }>("SELECT value FROM sync_state WHERE key = 'account'")[0]?.value;
+  const switched = last !== undefined && last !== userId;
+  if (switched) forgetCloudTrips(db);
+  db.run("INSERT INTO sync_state (key, value) VALUES ('account', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", [userId]);
+  return switched;
+}
+
 /** "Saifur Rahman" -> "saifurrahman"; empty when nothing usable is left (e.g. a Bangla name). */
 export function suggestUsername(name: string | null | undefined): string {
   const s = (name ?? '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20);

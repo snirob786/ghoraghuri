@@ -1,4 +1,4 @@
-import { checkUsername, forgetCloudTrips, localTripCount, saveUsername, suggestUsername, uploadLocalTrips } from '../../src/cloud/account';
+import { adoptAccount, checkUsername, forgetCloudTrips, localTripCount, saveUsername, suggestUsername, uploadLocalTrips } from '../../src/cloud/account';
 import { pendingCount } from '../../src/cloud/sync';
 import { migrate } from '../../src/db/migrations';
 import { createRepo } from '../../src/db/repo';
@@ -86,5 +86,27 @@ describe('username', () => {
   it('saves a free username', async () => {
     const client = { from: () => ({ update: () => ({ eq: async () => ({ error: null }) }) }) };
     await expect(saveUsername(client, 'u1', 'ayonvai')).resolves.toBeUndefined();
+  });
+});
+
+describe('a different account on the same phone', () => {
+  it('takes the last account’s cloud trips off the phone before the new one syncs', async () => {
+    const { db, service, a } = await phoneWithTrips();
+    expect(adoptAccount(db, 'u1')).toBe(false);
+    db.run('UPDATE tours SET cloud = 1 WHERE id = ?', [a.id]);
+    // The session ends (expired), then someone else signs in.
+    expect(adoptAccount(db, null)).toBe(false);
+    expect(adoptAccount(db, 'u2')).toBe(true);
+    expect(service.listTours().map((t) => t.name)).toEqual(['Sylhet']);
+    expect(db.all("SELECT value FROM sync_state WHERE key = 'account'")).toEqual([{ value: 'u2' }]);
+  });
+
+  it('keeps everything when the same account comes back', async () => {
+    const { db, service, a } = await phoneWithTrips();
+    adoptAccount(db, 'u1');
+    db.run('UPDATE tours SET cloud = 1 WHERE id = ?', [a.id]);
+    adoptAccount(db, null);
+    expect(adoptAccount(db, 'u1')).toBe(false);
+    expect(service.listTours()).toHaveLength(2);
   });
 });

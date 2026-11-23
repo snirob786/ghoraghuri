@@ -11,7 +11,8 @@ const keychainStorage = {
     return c ? c.password : null;
   },
   setItem: async (key: string, value: string) => {
-    await Keychain.setGenericPassword('session', value, { service: key });
+    // This device only, and only while unlocked: the login is never copied into a phone backup.
+    await Keychain.setGenericPassword('session', value, { service: key, accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
   },
   removeItem: async (key: string) => {
     await Keychain.resetGenericPassword({ service: key });
