@@ -167,9 +167,11 @@ export function createTourService(repo: Repo) {
       .some(
         (a) =>
           // Shared before or after the change: either way it moved someone's balance.
-          // An entry whose values a restore could not read is counted as a change, which is the safe side.
+          // A value the entry should have but a restore could not read counts as a change: the safe side.
           (a.entityType === 'expense' &&
-            ((a.oldValue === null && a.newValue === null) || [a.oldValue, a.newValue].some((v) => v !== null && !isPersonal(v)))) ||
+            ((a.action !== 'delete' && a.newValue === null) ||
+              (a.action !== 'create' && a.oldValue === null) ||
+              [a.oldValue, a.newValue].some((v) => v !== null && !isPersonal(v)))) ||
           (a.entityType === 'transfer' && kindOf(a.action === 'delete' ? a.oldValue : a.newValue) === 'contribution'),
       );
   }

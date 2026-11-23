@@ -71,3 +71,22 @@ describe('what a restore tells you', () => {
     expect(to.service.tourSummary(from.tour.id).reopened).toBe(true);
   });
 });
+
+it.each([
+  ['the value after an edit', 'newValue'],
+  ['the value before an edit', 'oldValue'],
+])('keeps the balances-changed notice when a restore dropped only %s', async (_name, side) => {
+  const from = await paidTour();
+  const s = from.service.tourSummary(from.tour.id);
+  const owner = s.members.find((m) => m.isOwner)!.id;
+  // A personal expense made shared after the payment: balances moved, so the notice is due.
+  const e = from.service.addExpense({ tourId: from.tour.id, title: 'Tea', category: 'Food', amount: 1000, payerId: owner, sharedBy: [], personal: true, date: '2026-02-03' });
+  from.service.updateExpense(e.id, { tourId: from.tour.id, title: 'Tea', category: 'Food', amount: 1000, payerId: owner, sharedBy: s.members.map((m) => m.id), date: '2026-02-03' });
+  const edit = from.service.listActivity(from.tour.id).slice(-1)[0];
+  // Keep the readable side personal, so only the dropped side could show it became shared.
+  const personal = edit.oldValue;
+  from.db.run(`UPDATE activity SET oldValue = ?, newValue = ? WHERE id = ?`, side === 'newValue' ? [personal, 'oops', edit.id] : ['oops', personal, edit.id]);
+  const to = await setupApp();
+  importAll(to.db, exportAll(from.db));
+  expect(to.service.tourSummary(from.tour.id).reopened).toBe(true);
+});
