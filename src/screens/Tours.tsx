@@ -1,14 +1,18 @@
 import { useFocusEffect, useRouter } from '../navigation/router';
-import { useCallback, useState } from 'react';
+import { CircleUserRound } from 'lucide-react-native';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { currentUserId, subscribeUserId } from '../cloud/client';
+import { cloudEnabled } from '../cloud/config';
 import { formatTaka } from '../money/taka';
 import type { Paisa, Tour } from '../money/types';
-import { useTourService } from '../providers/providers';
+import { useSyncRunner, useTourService } from '../providers/providers';
 import { ownerSentence, visiblePots } from '../summary/format';
-import { colors, fontFamily, fontSize, inset, radius, space, text } from '../theme/tokens';
+import { colors, fontFamily, fontSize, inset, minTap, radius, space, text } from '../theme/tokens';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
+import { Icon } from '../ui/Icon';
 import { formatDate } from '../ui/formatDate';
 import { SummaryHeadline, SummaryPanel } from '../ui/Summary';
 import { ListRow } from '../ui/ListRow';
@@ -30,10 +34,13 @@ export default function Tours() {
   const insets = useSafeAreaInsets();
   const [rows, setRows] = useState<TourRow[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const runner = useSyncRunner();
+  const sync = useSyncExternalStore(runner.subscribe, runner.status);
+  const signedIn = !!useSyncExternalStore(subscribeUserId, currentUserId);
+  const [refreshing, setRefreshing] = useState(false);
 
-  // Reload whenever the screen regains focus (e.g. back from a tour).
-  useFocusEffect(
-    useCallback(() => {
+  // `_runs` (syncs finished so far) only makes a finished sync count as a reason to reload.
+  const load = useCallback((_runs?: number) => {
       setRows(
         service.listTours().map((tour) => {
           const s = service.tourSummary(tour.id);
@@ -55,8 +62,16 @@ export default function Tours() {
         }),
       );
       setLoaded(true);
-    }, [service]),
-  );
+  }, [service]);
+  // Reload whenever the screen regains focus (e.g. back from a tour) and after each sync.
+  const { runs } = sync;
+  useFocusEffect(useCallback(() => load(runs), [load, runs]));
+  const refresh = async () => {
+    setRefreshing(true);
+    await runner.runNow();
+    setRefreshing(false);
+  };
+  const refreshControl = signedIn ? <RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[colors.teal]} /> : undefined;
 
   const total = rows.reduce((sum, r) => sum + r.balance, 0);
   const sentence =
@@ -78,6 +93,16 @@ export default function Tours() {
       />
     </View>
   );
+  const notes = (
+    <>
+      {!cloudEnabled ? <Text style={styles.note}>Cloud sign-in is not set up yet</Text> : null}
+      {signedIn && sync.pending > 0 ? (
+        <Text style={styles.note} accessibilityLiveRegion="polite">
+          {sync.pending} {sync.pending === 1 ? 'change' : 'changes'} waiting to upload{sync.offline ? ' · offline' : ''}
+        </Text>
+      ) : null}
+    </>
+  );
 
   return (
     <View style={styles.screen}>
@@ -86,17 +111,29 @@ export default function Tours() {
         <Text accessibilityRole="header" style={styles.brand}>
           Ghoraghuri
         </Text>
+        {cloudEnabled ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Account"
+            onPress={() => router.push('/account')}
+            android_ripple={{ color: colors.tealDeep, borderless: true }}
+            style={({ pressed }) => [styles.account, pressed && styles.pressed]}
+          >
+            <Icon icon={CircleUserRound} size={26} color={colors.surface} />
+          </Pressable>
+        ) : null}
       </View>
       {!loaded ? null : rows.length === 0 ? (
-        <ScrollView contentContainerStyle={styles.list}>
+        <ScrollView contentContainerStyle={styles.list} refreshControl={refreshControl}>
           <EmptyState title="No tours yet" body="Start a tour to split costs with your friends.">
             <Button title="New tour" onPress={() => router.push('/new-tour')} />
           </EmptyState>
           {backupRow}
+          {notes}
         </ScrollView>
       ) : (
         <>
-          <ScrollView contentContainerStyle={{ paddingBottom: inset.listBottom + insets.bottom }}>
+          <ScrollView contentContainerStyle={{ paddingBottom: inset.listBottom + insets.bottom }} refreshControl={refreshControl}>
             <SummaryPanel>
               <SummaryHeadline>{sentence}</SummaryHeadline>
             </SummaryPanel>
@@ -122,6 +159,7 @@ export default function Tours() {
               </View>
             ))}
             <View style={styles.backup}>{backupRow}</View>
+            <View style={styles.notes}>{notes}</View>
           </ScrollView>
           <View testID="tours-fab" style={[styles.fab, { bottom: insets.bottom + space.lg }]}>
             <Button title="+ New tour" style={styles.fabButton} onPress={() => router.push('/new-tour')} />
@@ -143,7 +181,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.teal,
   },
   list: { paddingHorizontal: space.lg, paddingBottom: inset.listBottom, gap: space.md },
-  brand: { ...text.title, fontSize: fontSize.large, color: colors.surface },
+  brand: { ...text.title, flex: 1, fontSize: fontSize.large, color: colors.surface },
+  account: { minWidth: minTap, minHeight: minTap, alignItems: 'center', justifyContent: 'center', marginRight: -space.md },
+  pressed: { opacity: 0.85 },
+  note: { fontFamily: fontFamily.medium, fontSize: fontSize.label, color: colors.muted, paddingHorizontal: space.lg },
+  notes: { paddingTop: space.md, gap: space.xs },
   section: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body, color: colors.forest, paddingHorizontal: space.lg, paddingTop: space.xl, paddingBottom: space.sm },
   money: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.teal },
   backup: { marginTop: space.xl },

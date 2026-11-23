@@ -39,8 +39,19 @@ export function migrate(db: Db): void {
     ['expenses', 'status', "TEXT NOT NULL DEFAULT 'approved'"],
     ['transfers', 'status', "TEXT NOT NULL DEFAULT 'approved'"],
     ['activity', 'actorUserId', 'TEXT'],
+    // Sync tracking: dirty rows wait to upload; serverVersion is the server time of the copy the row is based on.
+    ...['tours', 'members', 'expenses', 'transfers', 'activity'].map((t): [string, string, string] => [t, 'dirty', 'INTEGER NOT NULL DEFAULT 0']),
+    ...['tours', 'members', 'expenses', 'transfers'].map((t): [string, string, string] => [t, 'serverVersion', 'TEXT']),
+    // Personal money uploads apart from the person (a member may change their own, not the person row).
+    ['members', 'fundDirty', 'INTEGER NOT NULL DEFAULT 0'],
+    ['members', 'fundVersion', 'TEXT'],
+    ['members', 'mergedInto', 'TEXT'],
+    // 1 when the trip is in the cloud; 0 keeps it on this phone only.
+    ['tours', 'cloud', 'INTEGER NOT NULL DEFAULT 0'],
   ];
   for (const [table, col, type] of syncColumns) if (!has(table, col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
+  // Pull cursors per tour ("cursor:<tourId>", server time) and when the phone last pulled ("lastPullAt").
+  db.exec('CREATE TABLE IF NOT EXISTS sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
   if (db.all('SELECT version FROM schema_version').length === 0) {
     db.run('INSERT INTO schema_version (version) VALUES (?)', [SCHEMA_VERSION]);
   }

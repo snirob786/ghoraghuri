@@ -5,8 +5,22 @@ import { openSqliteDb } from '../db/sqliteDb';
 import { migrate } from '../db/migrations';
 import { createRepo } from '../db/repo';
 import { createTourService, type TourService } from '../services/tourService';
+import { currentUserId, getClient } from '../cloud/client';
+import { createSyncRunner, type SyncRunner } from '../cloud/runner';
+import { pendingCount, syncNow } from '../cloud/sync';
 
-export type Services = { db: Db; service: TourService };
+export type Services = { db: Db; service: TourService; runner?: SyncRunner };
+
+/** Syncs when signed in; otherwise does nothing and reports nothing waiting. */
+export function createAppSyncRunner(db: Db): SyncRunner {
+  return createSyncRunner(
+    async () => {
+      const client = getClient();
+      if (client && currentUserId()) await syncNow(db, client);
+    },
+    { debounceMs: 3000, pending: () => (currentUserId() ? pendingCount(db) : 0) },
+  );
+}
 
 const ServicesContext = createContext<Services | null>(null);
 
@@ -16,8 +30,9 @@ function getServices(): Services {
   if (!services) {
     const db = openSqliteDb();
     migrate(db);
-    const repo = createRepo(db, randomUUID, () => new Date().toISOString());
-    services = { db, service: createTourService(repo) };
+    const runner = createAppSyncRunner(db);
+    const repo = createRepo(db, randomUUID, () => new Date().toISOString(), { userId: currentUserId, onWrite: () => runner.schedule() });
+    services = { db, service: createTourService(repo), runner };
   }
   return services;
 }
@@ -41,3 +56,9 @@ function useServices(): Services {
 
 export const useDb = (): Db => useServices().db;
 export const useTourService = (): TourService => useServices().service;
+export function useSyncRunner(): SyncRunner {
+  const s = useServices();
+  // Tests that pass no runner get one that never syncs.
+  s.runner ??= createAppSyncRunner(s.db);
+  return s.runner;
+}
