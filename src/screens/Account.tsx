@@ -1,7 +1,7 @@
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { checkUsername, forgetCloudTrips, localTripCount, saveUsername, suggestUsername, uploadLocalTrips } from '../cloud/account';
+import { adoptAccount, checkUsername, forgetCloudTrips, localTripCount, saveUsername, suggestUsername, uploadLocalTrips } from '../cloud/account';
 import { currentUserId, getClient, setCurrentUserId, subscribeUserId } from '../cloud/client';
 import { cloudEnabled, googleWebClientId } from '../cloud/config';
 import { useRouter } from '../navigation/router';
@@ -60,6 +60,8 @@ export default function Account() {
 
   const signedIn = (id: string | undefined) => {
     if (!id) throw new Error('Could not sign in. Try again.');
+    // Before this account can sync or upload anything, another account's trips leave the phone.
+    adoptAccount(db, id);
     setCurrentUserId(id);
   };
 
@@ -106,11 +108,17 @@ export default function Account() {
 
   const signOut = () => step(async () => {
     // End the session on the server too, so a copied refresh token stops working; offline, at least end it here.
-    const { error } = await client!.auth.signOut({ scope: 'global' });
-    if (error) await client!.auth.signOut({ scope: 'local' });
-    await GoogleSignin.signOut().catch(() => null);
-    forgetCloudTrips(db);
-    setCurrentUserId(null);
+    try {
+      const { error } = await client!.auth.signOut({ scope: 'global' });
+      if (error) throw error;
+    } catch {
+      await client!.auth.signOut({ scope: 'local' }).catch(() => null);
+    } finally {
+      // Whatever the server says, signing out takes shared trips off this phone.
+      await GoogleSignin.signOut().catch(() => null);
+      forgetCloudTrips(db);
+      setCurrentUserId(null);
+    }
     setLocal(localTripCount(db));
     setCodeSent(false);
     setCode('');

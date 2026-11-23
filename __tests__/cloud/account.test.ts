@@ -110,3 +110,13 @@ describe('a different account on the same phone', () => {
     expect(service.listTours()).toHaveLength(2);
   });
 });
+
+describe('when the phone does not know who was here before', () => {
+  it('treats cloud trips with no account on record as someone else’s and removes them', async () => {
+    const { db, service, a } = await phoneWithTrips();
+    db.run('UPDATE tours SET cloud = 1 WHERE id = ?', [a.id]);
+    expect(adoptAccount(db, 'u2')).toBe(true);
+    expect(service.listTours().map((t) => t.name)).toEqual(['Sylhet']);
+    expect(db.all("SELECT value FROM sync_state WHERE key = 'account'")).toEqual([{ value: 'u2' }]);
+  });
+});
