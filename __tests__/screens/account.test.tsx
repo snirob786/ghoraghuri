@@ -112,7 +112,7 @@ it('sign out waits until nothing is left to upload, then takes shared trips off 
   await settle();
   await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
   await settle();
-  expect(mockAuth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+  expect(mockAuth.signOut).toHaveBeenCalledWith({ scope: 'global' });
   expect(app.service.listTours()).toEqual([]);
   expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
 });
