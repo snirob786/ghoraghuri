@@ -24,11 +24,14 @@ export function uploadLocalTrips(db: Db, userId: string): void {
 
 /** Sign-out: shared trips leave the phone (they are safe in the cloud); trips only on this phone stay. */
 export function forgetCloudTrips(db: Db): void {
-  db.transaction(() => {
-    for (const t of ['activity', 'transfers', 'expenses', 'members']) db.run(`DELETE FROM ${t} WHERE tourId IN (SELECT id FROM tours WHERE cloud = 1)`);
-    db.run('DELETE FROM tours WHERE cloud = 1');
-    db.run('DELETE FROM sync_state');
-  });
+  db.transaction(() => clearCloudTrips(db));
+}
+
+// Not a transaction of its own: callers wrap it (transactions here do not nest).
+function clearCloudTrips(db: Db): void {
+  for (const t of ['activity', 'transfers', 'expenses', 'members']) db.run(`DELETE FROM ${t} WHERE tourId IN (SELECT id FROM tours WHERE cloud = 1)`);
+  db.run('DELETE FROM tours WHERE cloud = 1');
+  db.run('DELETE FROM sync_state');
 }
 
 /**
@@ -38,11 +41,15 @@ export function forgetCloudTrips(db: Db): void {
  */
 export function adoptAccount(db: Db, userId: string | null): boolean {
   if (!userId) return false;
-  const last = db.all<{ value: string }>("SELECT value FROM sync_state WHERE key = 'account'")[0]?.value;
-  const switched = last !== undefined && last !== userId;
-  if (switched) forgetCloudTrips(db);
-  db.run("INSERT INTO sync_state (key, value) VALUES ('account', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", [userId]);
-  return switched;
+  return db.transaction(() => {
+    const last = db.all<{ value: string }>("SELECT value FROM sync_state WHERE key = 'account'")[0]?.value;
+    const hasCloud = db.all('SELECT 1 FROM tours WHERE cloud = 1 LIMIT 1').length > 0;
+    // Fail closed: cloud trips with no account on record cannot be proven to be this account's.
+    const switched = last === undefined ? hasCloud : last !== userId;
+    if (switched) clearCloudTrips(db);
+    db.run("INSERT INTO sync_state (key, value) VALUES ('account', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", [userId]);
+    return switched;
+  });
 }
 
 /** "Saifur Rahman" -> "saifurrahman"; empty when nothing usable is left (e.g. a Bangla name). */

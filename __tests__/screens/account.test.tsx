@@ -116,3 +116,18 @@ it('sign out waits until nothing is left to upload, then takes shared trips off 
   expect(app.service.listTours()).toEqual([]);
   expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
 });
+
+it('sign out still clears shared trips from the phone when the server cannot be reached', async () => {
+  mockProfile.username = 'ayonvai';
+  const app = await open({ signedIn: true, trips: 1 });
+  await fireEvent.press(screen.getByRole('button', { name: 'Upload 1 trip' }));
+  await settle();
+  for (const t of ['tours', 'members', 'activity']) app.db.run(`UPDATE ${t} SET dirty = 0`);
+  await fireEvent.press(screen.getByRole('button', { name: 'Sync now' }));
+  await settle();
+  mockAuth.signOut.mockRejectedValueOnce(new Error('Network request failed'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+  await settle();
+  expect(app.service.listTours()).toEqual([]);
+  expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
+});
