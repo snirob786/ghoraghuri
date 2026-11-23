@@ -1,0 +1,7 @@
+// Columns of today's object shapes. Reading by name keeps the sync columns (deletedAt, createdBy, status...) out of
+// app objects, activity snapshots and backups until a feature needs them.
+export const TOUR_COLS = 'id, name, startDate, endDate, ownerMemberId, updatedAt';
+export const MEMBER_COLS = 'id, tourId, name, isPotHolder, isOwner, removed, personalFund, updatedAt';
+export const EXPENSE_COLS = 'id, tourId, title, category, amount, payerId, shares, personalOf, date, updatedAt';
+export const TRANSFER_COLS = 'id, tourId, fromId, toId, amount, kind, date, note, updatedAt';
+export const ACTIVITY_COLS = 'id, tourId, action, entityType, entityId, oldValue, newValue, at';

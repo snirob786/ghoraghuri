@@ -30,6 +30,17 @@ export function migrate(db: Db): void {
   const has = (table: string, col: string) => db.all<{ name: string }>(`PRAGMA table_info(${table})`).some((c) => c.name === col);
   if (!has('members', 'personalFund')) db.exec('ALTER TABLE members ADD COLUMN personalFund INTEGER NOT NULL DEFAULT 0');
   if (!has('expenses', 'personalOf')) db.exec('ALTER TABLE expenses ADD COLUMN personalOf TEXT');
+  // Sync columns (shared trips): deletes become marks, and rows record who wrote them and whether a treasurer approved them.
+  const syncColumns: [string, string, string][] = [
+    ...['tours', 'members', 'expenses', 'transfers'].flatMap((t): [string, string, string][] => [
+      [t, 'deletedAt', 'TEXT'], [t, 'createdBy', 'TEXT'], [t, 'updatedBy', 'TEXT'],
+    ]),
+    ['members', 'userId', 'TEXT'],
+    ['expenses', 'status', "TEXT NOT NULL DEFAULT 'approved'"],
+    ['transfers', 'status', "TEXT NOT NULL DEFAULT 'approved'"],
+    ['activity', 'actorUserId', 'TEXT'],
+  ];
+  for (const [table, col, type] of syncColumns) if (!has(table, col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
   if (db.all('SELECT version FROM schema_version').length === 0) {
     db.run('INSERT INTO schema_version (version) VALUES (?)', [SCHEMA_VERSION]);
   }

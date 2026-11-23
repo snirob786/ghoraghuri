@@ -1,3 +1,4 @@
+import { ACTIVITY_COLS, EXPENSE_COLS, MEMBER_COLS, TOUR_COLS, TRANSFER_COLS } from '../db/columns';
 import type { Db } from '../db/db';
 import { formatTaka } from '../money/taka';
 import type { Expense, Member, Tour, Transfer } from '../money/types';
@@ -35,21 +36,25 @@ interface Backup {
   unreadable: Set<string>;
 }
 
-const all = <T>(db: Db, table: string): T[] => db.all<T>(`SELECT * FROM ${table} ORDER BY rowid`);
+const LIVE_TOURS = 'SELECT id FROM tours WHERE deletedAt IS NULL';
+// Deleted trips stay in the database as marks for sync; a backup holds only live ones.
+const all = <T>(db: Db, table: string, cols: string): T[] =>
+  db.all<T>(`SELECT ${cols} FROM ${table} WHERE ${table === 'tours' ? 'id' : 'tourId'} IN (${LIVE_TOURS})${
+    table === 'activity' ? '' : ' AND deletedAt IS NULL'} ORDER BY rowid`);
 
 export function exportAll(db: Db, now: () => string = () => new Date().toISOString()): string {
   const backup: Omit<Backup, 'unreadable'> = {
     version: BACKUP_VERSION,
     exportedAt: now(),
-    tours: all<Tour>(db, 'tours'),
-    members: all<Record<string, unknown>>(db, 'members').map((m) => ({
+    tours: all<Tour>(db, 'tours', TOUR_COLS),
+    members: all<Record<string, unknown>>(db, 'members', MEMBER_COLS).map((m) => ({
       ...m, isPotHolder: !!m.isPotHolder, isOwner: !!m.isOwner, removed: !!m.removed,
     })) as unknown as Member[],
-    expenses: all<Record<string, unknown>>(db, 'expenses').map((e) => ({
+    expenses: all<Record<string, unknown>>(db, 'expenses', EXPENSE_COLS).map((e) => ({
       ...e, shares: JSON.parse(e.shares as string),
     })) as unknown as Expense[],
-    transfers: all<Transfer>(db, 'transfers'),
-    activity: all<ActivityRow>(db, 'activity'),
+    transfers: all<Transfer>(db, 'transfers', TRANSFER_COLS),
+    activity: all<ActivityRow>(db, 'activity', ACTIVITY_COLS),
   };
   return JSON.stringify(backup);
 }
@@ -238,7 +243,8 @@ function parseBackup(json: string): Backup {
 }
 
 /**
- * Restores a backup in one transaction. Tours already on this phone are skipped whole, never overwritten.
+ * Restores a backup in one transaction. Tours already on this phone are skipped whole, never overwritten;
+ * a tour that was deleted here is restored in place of its deleted copy.
  * Activity is inserted as written, not logged again. Anything invalid aborts with nothing written.
  */
 export function importAll(db: Db, json: string): { tours: number; skipped: number; unreadable: number } {
@@ -246,9 +252,14 @@ export function importAll(db: Db, json: string): { tours: number; skipped: numbe
   let table = 'tours';
   try {
     return db.transaction(() => {
-      const existing = new Set(db.all<{ id: string }>('SELECT id FROM tours').map((t) => t.id));
+      const existing = new Set(db.all<{ id: string }>(LIVE_TOURS).map((t) => t.id));
       const fresh = new Set(backup.tours.filter((t) => !existing.has(t.id)).map((t) => t.id));
       const mine = <T extends { tourId: string }>(rows: T[]) => rows.filter((r) => fresh.has(r.tourId));
+      // A trip deleted on this phone comes back whole: clear its deleted copy so the restored rows do not clash.
+      for (const tourId of fresh) {
+        for (const t of ['activity', 'transfers', 'expenses', 'members']) db.run(`DELETE FROM ${t} WHERE tourId = ?`, [tourId]);
+        db.run('DELETE FROM tours WHERE id = ?', [tourId]);
+      }
 
       for (const t of backup.tours.filter((x) => fresh.has(x.id))) {
         db.run('INSERT INTO tours (id, name, startDate, endDate, ownerMemberId, updatedAt) VALUES (?, ?, ?, ?, ?, ?)', [

@@ -34,3 +34,20 @@ it('upgrades a database from before personal money without changing a single bal
   svc.setPersonalFund('t', 'b', 5000);
   expect(svc.tourSummary('t').personal.b.fund).toBe(5000);
 });
+
+it('adds the sync columns to an old database, existing rows approved and not deleted', async () => {
+  const db = await createTestDb();
+  db.exec(V1);
+  migrate(db);
+  migrate(db);
+  const cols = (table: string) => db.all<{ name: string }>(`PRAGMA table_info(${table})`).map((c) => c.name);
+  expect(cols('tours')).toEqual(expect.arrayContaining(['deletedAt', 'createdBy', 'updatedBy']));
+  expect(cols('members')).toEqual(expect.arrayContaining(['deletedAt', 'userId', 'createdBy', 'updatedBy']));
+  expect(cols('expenses')).toEqual(expect.arrayContaining(['deletedAt', 'createdBy', 'updatedBy', 'status']));
+  expect(cols('transfers')).toEqual(expect.arrayContaining(['deletedAt', 'createdBy', 'updatedBy', 'status']));
+  expect(cols('activity')).toContain('actorUserId');
+  expect(db.all('SELECT status, deletedAt FROM expenses')).toEqual([{ status: 'approved', deletedAt: null }]);
+  expect(db.all('SELECT status, deletedAt FROM transfers')).toEqual([{ status: 'approved', deletedAt: null }]);
+  const svc = createTourService(createRepo(db, () => 'x', () => 'now'));
+  expect(svc.tourSummary('t').balances).toEqual({ a: 20000, b: -20000 });
+});

@@ -1,4 +1,5 @@
 import type { Expense, Member, Tour, Transfer } from '../money/types';
+import { ACTIVITY_COLS, EXPENSE_COLS, MEMBER_COLS, TOUR_COLS, TRANSFER_COLS } from './columns';
 import type { Db } from './db';
 
 export type ActivityAction = 'create' | 'edit' | 'delete';
@@ -45,23 +46,23 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
     );
   }
 
-  const getTour = (id: string): Tour | null => db.all<Tour>('SELECT * FROM tours WHERE id = ?', [id])[0] ?? null;
+  const getTour = (id: string): Tour | null => db.all<Tour>(`SELECT ${TOUR_COLS} FROM tours WHERE id = ? AND deletedAt IS NULL`, [id])[0] ?? null;
   const getMember = (id: string): Member | null => {
-    const r = db.all<MemberRow>('SELECT * FROM members WHERE id = ?', [id])[0];
+    const r = db.all<MemberRow>(`SELECT ${MEMBER_COLS} FROM members WHERE id = ? AND deletedAt IS NULL`, [id])[0];
     return r ? toMember(r) : null;
   };
   const getExpense = (id: string): Expense | null => {
-    const r = db.all<ExpenseRow>('SELECT * FROM expenses WHERE id = ?', [id])[0];
+    const r = db.all<ExpenseRow>(`SELECT ${EXPENSE_COLS} FROM expenses WHERE id = ? AND deletedAt IS NULL`, [id])[0];
     return r ? toExpense(r) : null;
   };
-  const getTransfer = (id: string): Transfer | null => db.all<Transfer>('SELECT * FROM transfers WHERE id = ?', [id])[0] ?? null;
+  const getTransfer = (id: string): Transfer | null => db.all<Transfer>(`SELECT ${TRANSFER_COLS} FROM transfers WHERE id = ? AND deletedAt IS NULL`, [id])[0] ?? null;
 
   return {
     getTour,
     getExpense,
     getTransfer,
 
-    listTours: (): Tour[] => db.all<Tour>('SELECT * FROM tours ORDER BY startDate DESC, rowid DESC'),
+    listTours: (): Tour[] => db.all<Tour>(`SELECT ${TOUR_COLS} FROM tours WHERE deletedAt IS NULL ORDER BY startDate DESC, rowid DESC`),
 
     createTour(input: NewTour): Tour {
       const tour: Tour = { ...input, id: newId(), updatedAt: now() };
@@ -87,11 +88,17 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
       });
     },
 
-    /** Everything of the tour goes or nothing does. Its activity log goes too, so there is nothing left to log to. */
+    /**
+     * The tour and all its people, expenses and money entries are marked deleted together, so sync can pass the delete on.
+     * The activity rows stay but can no longer be reached, since the tour is hidden.
+     */
     deleteTour(id: string): void {
       db.transaction(() => {
-        for (const table of ['activity', 'transfers', 'expenses', 'members']) db.run(`DELETE FROM ${table} WHERE tourId = ?`, [id]);
-        db.run('DELETE FROM tours WHERE id = ?', [id]);
+        const at = now();
+        for (const table of ['transfers', 'expenses', 'members']) {
+          db.run(`UPDATE ${table} SET deletedAt = ?, updatedAt = ? WHERE tourId = ? AND deletedAt IS NULL`, [at, at, id]);
+        }
+        db.run('UPDATE tours SET deletedAt = ?, updatedAt = ? WHERE id = ?', [at, at, id]);
       });
     },
 
@@ -145,7 +152,7 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
     },
 
     listMembers: (tourId: string): Member[] =>
-      db.all<MemberRow>('SELECT * FROM members WHERE tourId = ? ORDER BY rowid', [tourId]).map(toMember),
+      db.all<MemberRow>(`SELECT ${MEMBER_COLS} FROM members WHERE tourId = ? AND deletedAt IS NULL ORDER BY rowid`, [tourId]).map(toMember),
 
     saveExpense(input: ExpenseInput): Expense {
       return db.transaction(() => {
@@ -170,13 +177,14 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
       db.transaction(() => {
         const old = getExpense(id);
         if (!old) throw new Error(`Expense not found: ${id}`);
-        db.run('DELETE FROM expenses WHERE id = ?', [id]);
+        const at = now();
+        db.run('UPDATE expenses SET deletedAt = ?, updatedAt = ? WHERE id = ?', [at, at, id]);
         log(old.tourId, 'delete', 'expense', id, old, null);
       });
     },
 
     listExpenses: (tourId: string): Expense[] =>
-      db.all<ExpenseRow>('SELECT * FROM expenses WHERE tourId = ? ORDER BY date, rowid', [tourId]).map(toExpense),
+      db.all<ExpenseRow>(`SELECT ${EXPENSE_COLS} FROM expenses WHERE tourId = ? AND deletedAt IS NULL ORDER BY date, rowid`, [tourId]).map(toExpense),
 
     saveTransfer(input: TransferInput): Transfer {
       return db.transaction(() => {
@@ -200,16 +208,17 @@ export function createRepo(db: Db, newId: () => string, now: () => string) {
       db.transaction(() => {
         const old = getTransfer(id);
         if (!old) throw new Error(`Transfer not found: ${id}`);
-        db.run('DELETE FROM transfers WHERE id = ?', [id]);
+        const at = now();
+        db.run('UPDATE transfers SET deletedAt = ?, updatedAt = ? WHERE id = ?', [at, at, id]);
         log(old.tourId, 'delete', 'transfer', id, old, null);
       });
     },
 
     listTransfers: (tourId: string): Transfer[] =>
-      db.all<Transfer>('SELECT * FROM transfers WHERE tourId = ? ORDER BY date, rowid', [tourId]),
+      db.all<Transfer>(`SELECT ${TRANSFER_COLS} FROM transfers WHERE tourId = ? AND deletedAt IS NULL ORDER BY date, rowid`, [tourId]),
 
     listActivity: (tourId: string): ActivityEntry[] =>
-      db.all<ActivityEntry>('SELECT * FROM activity WHERE tourId = ? ORDER BY rowid', [tourId]),
+      db.all<ActivityEntry>(`SELECT ${ACTIVITY_COLS} FROM activity WHERE tourId = ? ORDER BY rowid`, [tourId]),
   };
 }
 
