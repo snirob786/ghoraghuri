@@ -110,6 +110,11 @@ export async function searchProfiles(c: PeopleClient, q: string): Promise<Profil
   return ((await call(c, 'search_profiles', { q: term })) ?? []) as Profile[];
 }
 
+/** The owner links an account straight to an existing name: one person, no extra row. */
+export const linkMember = async (c: PeopleClient, memberId: string, userId: string) => {
+  await call(c, 'link_member', { p_member: memberId, p_user: userId });
+};
+
 export const mergeMembers = async (c: PeopleClient, keep: string, drop: string) => {
   await call(c, 'merge_members', { p_keep: keep, p_drop: drop });
 };

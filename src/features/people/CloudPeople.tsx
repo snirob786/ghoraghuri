@@ -3,7 +3,7 @@ import { Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getClient } from '../../cloud/client';
 import { webBaseUrl } from '../../cloud/config';
 import {
-  answerClaim, cloudMessage, mergeMembers, mergePlan, MIN_SEARCH, NEEDS_INTERNET, pendingClaims, profileName, searchProfiles, shareInvite, stopInviteLinks,
+  answerClaim, cloudMessage, linkMember, mergeMembers, mergePlan, MIN_SEARCH, NEEDS_INTERNET, pendingClaims, profileName, searchProfiles, shareInvite, stopInviteLinks,
   type Claim, type PeopleClient, type Profile,
 } from '../../cloud/people';
 import { isOnline } from '../../cloud/runner';
@@ -105,7 +105,6 @@ export function MergeSection({ tourId, member, members, onDone }: { tourId: stri
 export function FindPerson({ tourId, members, onChanged }: { tourId: string; members: Member[]; onChanged: () => void }) {
   const service = useTourService();
   const runner = useSyncRunner();
-  const merge = useMerge();
   const tools = useOwnerTools(tourId);
   const [q, setQ] = useState('');
   const [results, setResults] = useState<Profile[]>([]);
@@ -156,19 +155,15 @@ export function FindPerson({ tourId, members, onChanged }: { tourId: string; mem
     finish();
   });
 
-  // The server lets an account be set only on a new row, so linking adds the account as a row and merges it into the name.
+  // Linking happens on the server: upload first so the name exists there, then pull the link back.
   const link = (p: Profile, target: Member) => act(async () => {
     const here = nameOf(p.id);
     if (here) return setMergeAsk({ keep: here, drop: target });
     if (!(await isOnline(runner))) throw new Error(NEEDS_INTERNET);
-    const added = service.addMember(tourId, `@${p.username ?? profileName(p)}`, false, p.id);
-    try {
-      await runner.runNow();
-      await merge(target.id, added.id);
-    } catch (e) {
-      onChanged();
-      throw new Error(`${cloudMessage(e)} ${profileName(p)} was added but not linked to ${target.name} yet: merge them on ${target.name}'s page.`);
-    }
+    await runner.runNow();
+    if (!client) throw new Error(NEEDS_INTERNET);
+    await linkMember(client, target.id, p.id);
+    await runner.runNow();
     finish();
   });
 

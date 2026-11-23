@@ -176,16 +176,17 @@ describe('search in Add person', () => {
     expect(service.access(tour.id).accounts[rumi.id]).toBe('u9');
   });
 
-  it('links an account to a name: adds it, then merges the new row into the name', async () => {
+  it('links an account straight to a name, with no extra person on the way', async () => {
     mockAnswers.search_profiles = [{ id: 'u9', username: 'rumi', display_name: 'Rumi Khan', avatar_url: null }];
-    const { dip, runs } = await openPeople();
+    const { dip, runs, service, tour } = await openPeople();
+    const before = service.tourSummary(tour.id).members.length;
     await fireEvent.changeText(screen.getByLabelText('Find someone with the app'), 'rumi');
     await settle();
     await press('Link Rumi Khan to a name');
     await press('Link Rumi Khan to Dip');
-    const merge = mockRpc.mock.calls.find(([fn]) => fn === 'merge_members')!;
-    expect(merge[1]).toMatchObject({ p_keep: dip.id });
-    expect(merge[1].p_drop).not.toBe(dip.id);
+    expect(mockRpc.mock.calls.find(([fn]) => fn === 'link_member')![1]).toEqual({ p_member: dip.id, p_user: 'u9' });
+    expect(mockRpc.mock.calls.some(([fn]) => fn === 'merge_members')).toBe(false);
+    expect(service.tourSummary(tour.id).members.length).toBe(before);
     expect(runs.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
