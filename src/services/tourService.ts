@@ -194,7 +194,38 @@ export function createTourService(repo: Repo) {
       );
   }
 
+  function requireRunsMoney(tourId: string) {
+    if (!repo.access(tourId).runsMoney) throw new ValidationError('Only a treasurer or the owner can do this.');
+  }
+  function requireWaiting<T extends { tourId: string; status: EntryStatus }>(entry: T | null): T {
+    if (!entry || entry.status !== 'waiting') throw new ValidationError('This entry is not waiting any more.');
+    requireRunsMoney(entry.tourId);
+    return entry;
+  }
+
   return {
+    access: (tourId: string) => repo.access(tourId),
+
+    /** Entries waiting for a treasurer that this account deals with: all of them for a treasurer or the owner, else only their own. */
+    waitingEntries(tourId: string): TourSummary['waiting'] {
+      const { waiting } = counted(tourId);
+      if (repo.access(tourId).runsMoney) return waiting;
+      const mine = repo.myEntries(tourId);
+      return { expenses: waiting.expenses.filter((e) => mine.has(e.id)), transfers: waiting.transfers.filter((t) => mine.has(t.id)) };
+    },
+
+    /** It counts from now on; the repo logs the change. The screen checks for internet first (design §6). */
+    approveEntry(kind: 'expense' | 'transfer', id: string): void {
+      if (kind === 'expense') repo.saveExpense({ ...requireWaiting(repo.getExpense(id)), status: 'approved' });
+      else repo.saveTransfer({ ...requireWaiting(repo.getTransfer(id)), status: 'approved' });
+    },
+
+    /** Rejecting marks the entry deleted, which is logged. */
+    rejectEntry(kind: 'expense' | 'transfer', id: string): void {
+      if (kind === 'expense') repo.deleteExpense(requireWaiting(repo.getExpense(id)).id);
+      else repo.deleteTransfer(requireWaiting(repo.getTransfer(id)).id);
+    },
+
     listTours(): Tour[] {
       return repo.listTours();
     },
@@ -232,7 +263,8 @@ export function createTourService(repo: Repo) {
       repo.deleteTour(tourId);
     },
 
-    addMember(tourId: string, name: string, isPotHolder: boolean): Member {
+    /** `userId` links the new person to an account found by search (shared trips only). */
+    addMember(tourId: string, name: string, isPotHolder: boolean, userId: string | null = null): Member {
       requireTour(tourId);
       const trimmed = name.trim();
       if (!trimmed) throw new ValidationError('Member name is required.');
@@ -243,7 +275,7 @@ export function createTourService(repo: Repo) {
       if (existing.filter((m) => !m.removed).length >= MAX_MEMBERS) {
         throw new ValidationError(`A tour can have at most ${MAX_MEMBERS} members.`);
       }
-      return repo.addMember({ tourId, name: trimmed, isPotHolder, isOwner: false, removed: false });
+      return repo.addMember({ tourId, name: trimmed, isPotHolder, isOwner: false, removed: false, userId });
     },
 
     removeMember(tourId: string, memberId: string): Member {

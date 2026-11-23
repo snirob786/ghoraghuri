@@ -73,6 +73,33 @@ Sign-in (Google or an emailed code) and syncing trips through Supabase stay swit
 
 How it works on the phone: the login session is kept in the Android Keystore (`react-native-keychain`), not in the trip database or in backups. Sync runs when the app starts, when it comes back to the front, a few seconds after each change, and when you pull down on Tours. Every row is sent with the server version it was based on, so the phone's clock never decides which edit wins. The server side is `sync_push` and `sync_pull` in `supabase/migrations/20261124000000_sync.sql`, tested by `supabase test db`.
 
+### Invite links
+
+The owner shares links from People ("Invite link" for the whole trip, "Invite Ayon" for one name). A link is `<webBaseUrl>/j/<token>`, with `webBaseUrl` in `src/cloud/config.ts` (the website's address, no trailing slash). While `webBaseUrl` is empty the app shares `ghoraghuri://j/<token>`, which opens only on phones with the app installed. The app already opens `ghoraghuri://j/<token>` links (intent filter in `android/app/src/main/AndroidManifest.xml`) and, once `webBaseUrl` is set, it also reads `https` links handed to it.
+
+To make `https` links open the app straight away (Android App Links), once the domain and the release signing key are final:
+
+1. Get the SHA-256 fingerprint of the key that signs the release APK: `cd android && ./gradlew signingReport`.
+2. Serve `https://<domain>/.well-known/assetlinks.json` from the website:
+
+   ```json
+   [{ "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": { "namespace": "android_app", "package_name": "com.ghoraghuri.app",
+                  "sha256_cert_fingerprints": ["<SHA-256 from step 1>"] } }]
+   ```
+3. Add this inside the `MainActivity` `<activity>` in `AndroidManifest.xml`, with your domain, and rebuild:
+
+   ```xml
+   <intent-filter android:autoVerify="true">
+       <action android:name="android.intent.action.VIEW" />
+       <category android:name="android.intent.category.DEFAULT" />
+       <category android:name="android.intent.category.BROWSABLE" />
+       <data android:scheme="https" android:host="<domain>" android:pathPrefix="/j/" />
+   </intent-filter>
+   ```
+
+Without these steps an `https` link opens the website, which offers "Get the app".
+
 ## iPhone
 
 Not set up yet. Before the first iPhone build, run `bundle install` and `cd ios && bundle exec pod install`, add the fonts in `assets/fonts` to the Xcode target and to `UIAppFonts` in `Info.plist`, and add the app icon images. Building needs Xcode and an Apple Developer account (US$99 per year).
