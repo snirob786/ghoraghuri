@@ -173,3 +173,11 @@ describe('Overview puts the summary before the details', () => {
     expect(screen.getByText('Not set')).toBeTruthy();
   });
 });
+
+it("People shows a person's money before the buttons that act on them", async () => {
+  const { service, ui, tour, nirob } = await setup();
+  service.recordContribution(tour.id, nirob, nirob, 100000, '2026-01-02');
+  await render(ui(<People />));
+  const order = screen.getAllByText(/^(Put into tour budget|Edit$)/).map((n) => String(n.props.children));
+  expect(order[0]).toMatch(/^Put into tour budget/);
+});

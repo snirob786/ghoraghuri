@@ -10,7 +10,7 @@ import { ScreenHeader } from '../ui/ScreenHeader';
 
 const COPIED_MS = 2000;
 
-type Result = { kind: 'ok'; tours: number; skipped: number } | { kind: 'error'; message: string };
+type Result = { kind: 'ok'; tours: number; skipped: number; unreadable: number } | { kind: 'error'; message: string };
 
 export default function Backup() {
   const router = useRouter();
@@ -55,8 +55,8 @@ export default function Backup() {
   function restore() {
     if (!pasted.trim()) return;
     try {
-      const { tours, skipped } = importAll(db, pasted);
-      setResult({ kind: 'ok', tours, skipped });
+      const { tours, skipped, unreadable } = importAll(db, pasted);
+      setResult({ kind: 'ok', tours, skipped, unreadable });
       if (tours > 0) setPasted('');
     } catch (e) {
       setResult({ kind: 'error', message: e instanceof BackupError ? e.message : 'Could not restore this backup. Nothing was changed.' });
@@ -107,6 +107,11 @@ export default function Backup() {
             <>
               <Text style={styles.ok}>{`Restored ${result.tours} ${result.tours === 1 ? 'tour' : 'tours'}`}</Text>
               {result.skipped > 0 ? <Text style={text.small}>{`${result.skipped} already on this phone were skipped`}</Text> : null}
+              {result.unreadable > 0 ? (
+                <Text style={text.small}>
+                  {`${result.unreadable} history ${result.unreadable === 1 ? 'entry' : 'entries'} could not be read. Balances are not affected.`}
+                </Text>
+              ) : null}
             </>
           ) : null}
           {result?.kind === 'error' ? <Text accessibilityRole="alert" style={styles.error}>{result.message}</Text> : null}

@@ -214,3 +214,8 @@ describe('DateField shortcuts', () => {
     expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
   });
 });
+
+it.each(['11/12/2025', '2026-02-31', 'yesterday'])('shows no date instead of crashing on a stored %s', async (bad) => {
+  await render(<DateField label="Start date" value={bad} onChange={() => {}} />);
+  expect(screen.getByText('No date')).toBeTruthy();
+});

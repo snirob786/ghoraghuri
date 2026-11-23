@@ -152,3 +152,16 @@ describe('Backup and Activity entry points', () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/activity`);
   });
 });
+
+it('says how many history entries could not be read', async () => {
+  const source = await setupApp();
+  seedBandarban(source.service);
+  const doc = JSON.parse(exportAll(source.db));
+  doc.activity[0].newValue = 'oops';
+  const { ui } = await setupApp();
+  await render(ui(<Backup />));
+  await fireEvent.changeText(screen.getByLabelText('Backup text'), JSON.stringify(doc));
+  await fireEvent.press(screen.getByRole('button', { name: 'Restore' }));
+  expect(screen.getByText('Restored 1 tour')).toBeTruthy();
+  expect(screen.getByText('1 history entry could not be read. Balances are not affected.')).toBeTruthy();
+});

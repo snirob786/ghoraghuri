@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   addMonths,
   clampIso,
+  isRealDate,
   isWithin,
   monthGrid,
   monthName,
@@ -53,10 +54,10 @@ const monthInRange = (y: number, m0: number, min?: string, max?: string) =>
  */
 export function DateField({
   label,
-  value,
+  value: storedValue,
   onChange,
-  min,
-  max,
+  min: storedMin,
+  max: storedMax,
   optional = false,
   emptyText = 'No date',
   shortcuts,
@@ -65,6 +66,10 @@ export function DateField({
   onOpenChange,
   testID,
 }: DateFieldProps) {
+  // A date an older build restored unchecked shows as no date, so it can still be corrected.
+  const value = storedValue && isRealDate(storedValue) ? storedValue : null;
+  const min = storedMin && isRealDate(storedMin) ? storedMin : undefined;
+  const max = storedMax && isRealDate(storedMax) ? storedMax : undefined;
   const [innerOpen, setInnerOpen] = useState(false);
   const isOpen = open ?? innerOpen;
   const setOpen = (o: boolean) => {

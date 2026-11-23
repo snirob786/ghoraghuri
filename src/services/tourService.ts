@@ -115,6 +115,13 @@ export function createTourService(repo: Repo) {
     return { tourId: input.tourId, title, category: input.category, amount: input.amount, payerId: input.payerId, shares, personalOf: null, date: input.date };
   }
 
+  /** True when `delta` moves the person's balance toward zero without passing it: all a removed person may do. */
+  function settlesBalance(tourId: string, memberId: string, delta: Paisa): boolean {
+    const { balances } = computeBalances(repo.listMembers(tourId), repo.listExpenses(tourId), repo.listTransfers(tourId));
+    const balance = balances[memberId] ?? 0;
+    return balance * delta < 0 && Math.abs(delta) <= Math.abs(balance);
+  }
+
   function recordTransfer(
     tourId: string, fromId: string, toId: string, amount: Paisa, date: string, kind: Transfer['kind'], note: string,
   ): Transfer {
@@ -124,7 +131,10 @@ export function createTourService(repo: Repo) {
     const members = memberMap(tourId);
     if (!members.has(fromId) || !members.has(toId)) throw new ValidationError('Both people must be members of this tour.');
     for (const id of [fromId, toId]) {
-      if (members.get(id)!.removed) throw new ValidationError(`${members.get(id)!.name} was removed from this tour.`);
+      const { removed, name } = members.get(id)!;
+      if (removed && !(kind === 'payment' && settlesBalance(tourId, id, id === fromId ? amount : -amount))) {
+        throw new ValidationError(`${name} was removed from this tour.`);
+      }
     }
     if (kind === 'contribution' && !members.get(toId)!.isPotHolder) {
       throw new ValidationError('Money for the tour budget goes to the treasurer.');
@@ -157,7 +167,9 @@ export function createTourService(repo: Repo) {
       .some(
         (a) =>
           // Shared before or after the change: either way it moved someone's balance.
-          (a.entityType === 'expense' && [a.oldValue, a.newValue].some((v) => v !== null && !isPersonal(v))) ||
+          // An entry whose values a restore could not read is counted as a change, which is the safe side.
+          (a.entityType === 'expense' &&
+            ((a.oldValue === null && a.newValue === null) || [a.oldValue, a.newValue].some((v) => v !== null && !isPersonal(v)))) ||
           (a.entityType === 'transfer' && kindOf(a.action === 'delete' ? a.oldValue : a.newValue) === 'contribution'),
       );
   }
