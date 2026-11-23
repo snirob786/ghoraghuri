@@ -216,7 +216,9 @@ function parseBackup(json: string): Backup {
     return {
       id: id(r, 'id', 'expense', i), tourId: tourId(r, 'expense', i), title: str(r, 'title', 'expense', i),
       category: str(r, 'category', 'expense', i), amount: int(r, 'amount', 'expense', i), payerId: idOrNull(r, 'payerId', 'expense', i),
-      shares: shares as Record<string, number>, personalOf: r.personalOf === undefined ? null : idOrNull(r, 'personalOf', 'expense', i), date: str(r, 'date', 'expense', i), updatedAt: str(r, 'updatedAt', 'expense', i),
+      shares: shares as Record<string, number>, personalOf: r.personalOf === undefined ? null : idOrNull(r, 'personalOf', 'expense', i), date: str(r, 'date', 'expense', i),
+      // Backups made before treasurer approval have no status: everything in them counted, so it is approved.
+      status: r.status === undefined ? 'approved' : oneOf(r, 'status', ['approved', 'waiting'] as const, 'expense', i), updatedAt: str(r, 'updatedAt', 'expense', i),
     };
   });
 
@@ -225,6 +227,7 @@ function parseBackup(json: string): Backup {
     toId: id(r, 'toId', 'transfer', i), amount: int(r, 'amount', 'transfer', i),
     kind: oneOf(r, 'kind', ['contribution', 'payment'] as const, 'transfer', i), date: str(r, 'date', 'transfer', i),
     note: str(r, 'note', 'transfer', i), updatedAt: str(r, 'updatedAt', 'transfer', i),
+    status: r.status === undefined ? 'approved' : oneOf(r, 'status', ['approved', 'waiting'] as const, 'transfer', i),
   }));
 
   const activity: ActivityRow[] = list(d, 'activity').map((r, i) => ({
@@ -274,14 +277,14 @@ export function importAll(db: Db, json: string): { tours: number; skipped: numbe
       }
       table = 'expenses';
       for (const e of mine(backup.expenses)) {
-        db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, personalOf, date, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-          e.id, e.tourId, e.title, e.category, e.amount, e.payerId, JSON.stringify(e.shares), e.personalOf, e.date, e.updatedAt,
+        db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, personalOf, date, status, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+          e.id, e.tourId, e.title, e.category, e.amount, e.payerId, JSON.stringify(e.shares), e.personalOf, e.date, e.status, e.updatedAt,
         ]);
       }
       table = 'transfers';
       for (const t of mine(backup.transfers)) {
-        db.run('INSERT INTO transfers (id, tourId, fromId, toId, amount, kind, date, note, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-          t.id, t.tourId, t.fromId, t.toId, t.amount, t.kind, t.date, t.note, t.updatedAt,
+        db.run('INSERT INTO transfers (id, tourId, fromId, toId, amount, kind, date, note, status, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+          t.id, t.tourId, t.fromId, t.toId, t.amount, t.kind, t.date, t.note, t.status, t.updatedAt,
         ]);
       }
       table = 'log entries';

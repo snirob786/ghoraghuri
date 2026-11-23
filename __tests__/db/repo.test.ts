@@ -208,7 +208,7 @@ describe('repo soft deletes (sync)', () => {
     }
   });
 
-  it('returned objects keep their shape, without the sync columns', async () => {
+  it('returned objects keep their shape: status, but no other sync columns', async () => {
     const { repo, tour, a, b } = await seeded();
     const e = repo.saveExpense(lunch(tour.id, a.id, b.id));
     const t = repo.saveTransfer({ tourId: tour.id, fromId: a.id, toId: b.id, amount: 3000, kind: 'contribution', date: '2026-01-10', note: '' });
@@ -216,9 +216,9 @@ describe('repo soft deletes (sync)', () => {
     expect(Object.keys(repo.listMembers(tour.id)[0]).sort()).toEqual(
       ['id', 'isOwner', 'isPotHolder', 'name', 'personalFund', 'removed', 'tourId', 'updatedAt']);
     expect(Object.keys(repo.getExpense(e.id)!).sort()).toEqual(
-      ['amount', 'category', 'date', 'id', 'payerId', 'personalOf', 'shares', 'title', 'tourId', 'updatedAt']);
+      ['amount', 'category', 'date', 'id', 'payerId', 'personalOf', 'shares', 'status', 'title', 'tourId', 'updatedAt']);
     expect(Object.keys(repo.getTransfer(t.id)!).sort()).toEqual(
-      ['amount', 'date', 'fromId', 'id', 'kind', 'note', 'toId', 'tourId', 'updatedAt']);
+      ['amount', 'date', 'fromId', 'id', 'kind', 'note', 'status', 'toId', 'tourId', 'updatedAt']);
     repo.updateMember({ ...a, name: 'Nirob Bhai' });
     const logged = JSON.parse(repo.listActivity(tour.id).at(-1)!.oldValue!);
     expect(logged).not.toHaveProperty('deletedAt');

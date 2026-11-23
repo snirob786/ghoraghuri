@@ -16,7 +16,7 @@ function summarise(members: Member[], expenses: Expense[], transfers = bandarban
   const pots: Record<string, number> = {};
   for (const m of members) if (m.isPotHolder) pots[m.id] = potStatus(m.id, expenses, transfers);
   return {
-    members, expenses, transfers, balances, addsUp, pots, personalExpenses: [], personal: {}, contributed: {}, budget: budgetOf(expenses, transfers),
+    members, expenses, transfers, balances, addsUp, pots, personalExpenses: [], personal: {}, contributed: {}, waiting: { expenses: [], transfers: [] }, budget: budgetOf(expenses, transfers),
     needsPayer: expenses.filter((e) => e.payerId === null),
     payments: addsUp ? settlePayments(balances) : [],
     settled: false, reopened: false,
@@ -122,7 +122,7 @@ const member = (id: string, name: string, extra: Partial<Member> = {}): Member =
   id, tourId: 'x', name, isPotHolder: false, isOwner: false, removed: false, personalFund: 0, updatedAt: '', ...extra,
 });
 const expense = (id: string, payerId: string, amount: number, shares: Record<string, number>): Expense => ({
-  id, tourId: 'x', title: id, category: 'Food', amount, payerId, shares, personalOf: null, date: '2026-01-02', updatedAt: '',
+  id, tourId: 'x', title: id, category: 'Food', amount, payerId, shares, personalOf: null, date: '2026-01-02', status: 'approved', updatedAt: '',
 });
 
 describe('perPersonFigure', () => {
