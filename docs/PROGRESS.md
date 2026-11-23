@@ -109,7 +109,7 @@ Design: `docs/superpowers/specs/2026-11-23-shared-trips-design.md`. Stack: Supab
 | 11 | Web: Next.js sign-in, Tours, trip screens, add/edit expense, approvals, `/j/<token>` | ⬜ | Same numbers as the phone for the same trip |
 | 12 | "See what you owe" page (server route, service key never in the browser) | ⬜ | Shows only that member's figures and trip totals |
 | 13 | "How it works": app screen, web page, `docs/how-it-works.md` | ⬜ | |
-| 14 | Scheduled jobs: `pg_cron` (expire claims, purge deleted rows after 180 days), GitHub Actions keep-awake ping every 3 days | ⬜ | Supabase project stays awake for 2 weeks with no use |
+| 14 | Scheduled jobs: `pg_cron` (expire claims, purge deleted rows after 180 days), GitHub Actions keep-awake ping every 3 days | 🟡 | Built and tested locally (pgTAP). Ping starts once `SUPABASE_URL` and `SUPABASE_ANON_KEY` repo secrets exist; confirm the project stays awake for 2 weeks |
 | 15 | Release check: `security-review`, code review, two-device and web walk-through | ⬜ | |
 
 ## Later phase (out of scope for now)
