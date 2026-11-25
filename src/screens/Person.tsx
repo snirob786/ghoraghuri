@@ -3,6 +3,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dayLabel } from '../features/expenses/dates';
+import { paidBy } from '../money/payments';
 import { personBreakdown } from '../money/person';
 import { formatTaka } from '../money/taka';
 import type { Expense, Paisa, Transfer } from '../money/types';
@@ -142,7 +143,7 @@ export default function Person() {
               <ListRow
                 key={e.id}
                 title={e.title}
-                subtitle={e.payerId === member.id ? `${dayLabel(e.date)} · paid ${formatTaka(e.amount)}` : dayLabel(e.date)}
+                subtitle={paidBy(e, member.id) > 0 ? `${dayLabel(e.date)} · paid ${formatTaka(paidBy(e, member.id))}` : dayLabel(e.date)}
                 left={<CategoryIcon category={e.category} />}
                 right={<Money value={e.shares[member.id] ?? 0} />}
                 onPress={() => openExpense(e)}

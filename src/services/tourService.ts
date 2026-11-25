@@ -1,11 +1,12 @@
 import type { ActivityEntry, Repo } from '../db/repo';
 import { isRealDate } from '../features/expenses/dates';
 import { computeBalances, expensesNeedingPayer, potStatus } from '../money/balances';
+import { checkPayments, paymentsOf } from '../money/payments';
 import { settlePayments } from '../money/settle';
 import type { Payment } from '../money/settle';
 import { checkCustomSplit, equalSplit } from '../money/split';
 import { formatTaka } from '../money/taka';
-import type { EntryStatus, Expense, Member, Paisa, Tour, Transfer } from '../money/types';
+import type { EntryStatus, Expense, ExpensePayment, Member, Paisa, Tour, Transfer } from '../money/types';
 
 export type { ActivityEntry };
 
@@ -34,7 +35,10 @@ export interface ExpenseInput {
   title: string;
   category: string;
   amount: Paisa;
-  payerId: string;
+  /** Who paid, when `payments` is not given (and whose money, for a personal expense). */
+  payerId?: string;
+  /** What has been paid so far to the seller; the rest is still due. An empty list means booked, nothing paid. */
+  payments?: ExpensePayment[];
   sharedBy: string[];
   customShares?: Record<string, Paisa>;
   /** Paid from `payerId`'s own personal money: not split, and kept out of the tour's balances and totals. */
@@ -47,6 +51,8 @@ export interface TourSummary {
   expenses: Expense[];
   transfers: Transfer[];
   balances: Record<string, Paisa>;
+  /** Costs shared but not yet paid to the sellers (hotels, vendors). Members' balances plus this add up to zero. */
+  due: Paisa;
   addsUp: boolean;
   pots: Record<string, Paisa>;
   /** The tour budget: money added to it, what shared expenses have used, and what is left. */
@@ -89,11 +95,12 @@ export function createTourService(repo: Repo) {
     const title = input.title.trim();
     if (!title) throw new ValidationError('Title is required.');
     requireAmount(input.amount);
-    if (!input.payerId) throw new ValidationError(input.personal ? 'Choose whose personal money it is.' : 'Choose who paid.');
+    const paying = input.personal ? undefined : input.payments;
+    if (!paying && !input.payerId) throw new ValidationError(input.personal ? 'Choose whose personal money it is.' : 'Choose who paid.');
     if (input.personal) {
-      const m = memberMap(input.tourId).get(input.payerId);
-      if (!m || (m.removed && !keep.has(input.payerId))) throw new ValidationError('That person is not a member of this tour.');
-      return { tourId: input.tourId, title, category: input.category, amount: input.amount, payerId: input.payerId, shares: {}, personalOf: input.payerId, date: input.date };
+      const m = memberMap(input.tourId).get(input.payerId!);
+      if (!m || (m.removed && !keep.has(input.payerId!))) throw new ValidationError('That person is not a member of this tour.');
+      return { tourId: input.tourId, title, category: input.category, amount: input.amount, payerId: input.payerId!, shares: {}, personalOf: input.payerId!, date: input.date };
     }
     if (input.sharedBy.length === 0) throw new ValidationError('Choose at least one person to share the expense.');
     const members = memberMap(input.tourId);
@@ -101,7 +108,19 @@ export function createTourService(repo: Repo) {
       const m = members.get(id);
       return !!m && (!m.removed || keep.has(id));
     };
-    if (!usable(input.payerId)) throw new ValidationError('The payer is not a member of this tour.');
+    if (paying) {
+      const check = checkPayments(input.amount, paying);
+      if (!check.ok) {
+        throw new ValidationError(
+          check.reason === 'payer' ? 'Choose who paid.' : check.reason === 'amount' ? 'Each payment must be greater than zero.' : 'Payments add up to more than the cost.',
+        );
+      }
+      if (!paying.every((q) => isRealDate(q.date))) throw new ValidationError('Each payment needs a real date.');
+      if (!paying.every((q) => q.kind === 'advance' || q.kind === 'balance' || q.kind === 'full')) {
+        throw new ValidationError('Each payment must be an advance, a balance or paid in full.');
+      }
+      if (!paying.every((q) => usable(q.payerId))) throw new ValidationError('The payer is not a member of this tour.');
+    } else if (!usable(input.payerId!)) throw new ValidationError('The payer is not a member of this tour.');
     if (new Set(input.sharedBy).size !== input.sharedBy.length) throw new ValidationError('Duplicate people in the split.');
     if (!input.sharedBy.every(usable)) throw new ValidationError('Everyone sharing must be a member of this tour.');
 
@@ -118,7 +137,10 @@ export function createTourService(repo: Repo) {
     } else {
       shares = equalSplit(input.amount, input.sharedBy);
     }
-    return { tourId: input.tourId, title, category: input.category, amount: input.amount, payerId: input.payerId, shares, personalOf: null, date: input.date };
+    const base = { tourId: input.tourId, title, category: input.category, amount: input.amount, shares, personalOf: null, date: input.date };
+    return paying
+      ? { ...base, payerId: paying[0]?.payerId ?? null, payments: paying.map((q) => ({ ...q })) }
+      : { ...base, payerId: input.payerId! };
   }
 
   /** Entries that count: everything approved, plus personal expenses, which never wait. The rest waits for a treasurer. */
@@ -329,7 +351,7 @@ export function createTourService(repo: Repo) {
       const old = repo.listExpenses(input.tourId).find((e) => e.id === id);
       if (!old) throw new ValidationError('Expense not found.');
       const keep = new Set(Object.keys(old.shares));
-      if (old.payerId) keep.add(old.payerId);
+      for (const q of paymentsOf(old)) keep.add(q.payerId);
       if (old.personalOf) keep.add(old.personalOf);
       return repo.saveExpense({ ...buildExpense(input, keep), id, status: statusFor(input.tourId, !!input.personal) });
     },
@@ -358,13 +380,13 @@ export function createTourService(repo: Repo) {
       const { expenses: everyExpense, transfers, waiting } = counted(tourId);
       const expenses = everyExpense.filter((e) => e.personalOf === null);
       const personalExpenses = everyExpense.filter((e) => e.personalOf !== null);
-      const { balances, addsUp } = computeBalances(members, expenses, transfers);
+      const { balances, due, addsUp } = computeBalances(members, expenses, transfers);
       const pots: Record<string, Paisa> = {};
       for (const m of members) if (m.isPotHolder) pots[m.id] = potStatus(m.id, expenses, transfers);
       const removedIds = new Set(members.filter((m) => m.removed).map((m) => m.id));
       const needsPayer = [
         ...expensesNeedingPayer(expenses),
-        ...expenses.filter((e) => e.payerId !== null && removedIds.has(e.payerId)),
+        ...expenses.filter((e) => paymentsOf(e).some((q) => removedIds.has(q.payerId))),
       ];
       const total = transfers.filter((t) => t.kind === 'contribution').reduce((s, t) => s + t.amount, 0);
       const spent = expenses.reduce((s, e) => s + e.amount, 0);
@@ -378,10 +400,11 @@ export function createTourService(repo: Repo) {
       const allZero = Object.values(balances).every((b) => b === 0);
       const hasPayment = transfers.some((t) => t.kind === 'payment');
       return {
-        members, expenses, transfers, balances, addsUp, pots, needsPayer, personalExpenses, personal, contributed, waiting,
+        members, expenses, transfers, balances, due, addsUp, pots, needsPayer, personalExpenses, personal, contributed, waiting,
         budget: { total, spent, left: total - spent },
-        payments: addsUp ? settlePayments(balances) : [],
-        settled: allZero && hasPayment,
+        // Settling waits until the sellers are paid: while something is still due, who owes whom is not final.
+        payments: addsUp && due === 0 ? settlePayments(balances) : [],
+        settled: allZero && hasPayment && due === 0,
         reopened: hasPayment && !allZero && changedAfterLastPayment(tourId),
       };
     },

@@ -37,6 +37,8 @@ export function migrate(db: Db): void {
     ]),
     ['members', 'userId', 'TEXT'],
     ['expenses', 'status', "TEXT NOT NULL DEFAULT 'approved'"],
+    // Advance payments (JSON). NULL on older rows: they count as paid in full by their payer.
+    ['expenses', 'payments', 'TEXT'],
     ['transfers', 'status', "TEXT NOT NULL DEFAULT 'approved'"],
     ['activity', 'actorUserId', 'TEXT'],
     // Sync tracking: dirty rows wait to upload; serverVersion is the server time of the copy the row is based on.

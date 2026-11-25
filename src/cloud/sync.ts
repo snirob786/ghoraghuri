@@ -12,7 +12,7 @@ type Table = 'tours' | 'members' | 'expenses' | 'transfers' | 'activity';
 const COLS: Record<Table, string[]> = {
   tours: ['id', 'name', 'startDate', 'endDate', 'ownerMemberId', 'createdBy', 'updatedBy', 'updatedAt', 'deletedAt'],
   members: ['id', 'tourId', 'name', 'isPotHolder', 'isOwner', 'removed', 'userId', 'createdBy', 'updatedBy', 'updatedAt', 'deletedAt'],
-  expenses: ['id', 'tourId', 'title', 'category', 'amount', 'payerId', 'shares', 'personalOf', 'date', 'status', 'createdBy', 'updatedBy', 'updatedAt', 'deletedAt'],
+  expenses: ['id', 'tourId', 'title', 'category', 'amount', 'payerId', 'shares', 'personalOf', 'payments', 'date', 'status', 'createdBy', 'updatedBy', 'updatedAt', 'deletedAt'],
   transfers: ['id', 'tourId', 'fromId', 'toId', 'amount', 'kind', 'date', 'note', 'status', 'createdBy', 'updatedBy', 'updatedAt', 'deletedAt'],
   activity: ['id', 'tourId', 'action', 'entityType', 'entityId', 'oldValue', 'newValue', 'at', 'actorUserId'],
 };
@@ -34,7 +34,7 @@ export function pendingCount(db: Db): number {
 
 function toCloud(t: Table, r: Row): Row {
   const out: Row = {};
-  for (const c of COLS[t]) out[snake(c)] = BOOLS.has(c) ? !!r[c] : c === 'shares' ? JSON.parse(r[c] as string) : r[c];
+  for (const c of COLS[t]) out[snake(c)] = BOOLS.has(c) ? !!r[c] : c === 'shares' ? JSON.parse(r[c] as string) : c === 'payments' && r[c] ? JSON.parse(r[c] as string) : r[c];
   return out;
 }
 
@@ -85,7 +85,7 @@ function applyRow(db: Db, t: Table | 'personal_funds', r: Row): void {
   const cols = [...COLS[t], ...(t === 'members' ? ['mergedInto'] : [])];
   const values = cols.map((c) => {
     const v = r[snake(c)] ?? null;
-    return BOOLS.has(c) ? +!!v : c === 'shares' ? JSON.stringify(v) : v;
+    return BOOLS.has(c) ? +!!v : c === 'shares' || (c === 'payments' && v !== null) ? JSON.stringify(v) : v;
   });
   if (t === 'activity') {
     db.run(`INSERT OR IGNORE INTO activity (${cols.join(', ')}, dirty) VALUES (${cols.map(() => '?').join(', ')}, 0)`, values);
@@ -117,6 +117,10 @@ function remapMerged(db: Db): void {
       s[keep] = (s[keep] ?? 0) + s[drop];
       delete s[drop];
       db.run('UPDATE expenses SET shares = ? WHERE id = ?', [JSON.stringify(s), e.id]);
+    }
+    for (const e of db.all<{ id: string; payments: string }>('SELECT id, payments FROM expenses WHERE payments LIKE ?', [`%"${drop}"%`])) {
+      const moved = (JSON.parse(e.payments) as { payerId: string }[]).map((p) => (p.payerId === drop ? { ...p, payerId: keep } : p));
+      db.run('UPDATE expenses SET payments = ? WHERE id = ?', [JSON.stringify(moved), e.id]);
     }
   }
 }

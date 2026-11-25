@@ -6,6 +6,7 @@ import { formatTaka } from '../money/taka';
 import type { Expense } from '../money/types';
 import { useTourService } from '../providers/providers';
 import { dayLabel } from '../features/expenses/dates';
+import { paymentLine } from '../features/expenses/paymentLine';
 import type { TourSummary } from '../services/tourService';
 import { colors, fontFamily, fontSize, inset, radius, space } from '../theme/tokens';
 import { Button } from '../ui/Button';
@@ -128,7 +129,7 @@ export default function Expenses() {
                   subtitle={
                     e.personalOf
                       ? `Personal · ${names.get(e.personalOf) ?? 'Someone'}`
-                      : `${e.payerId ? (names.get(e.payerId) ?? 'Someone') : 'No payer'} paid · shared by ${Object.keys(e.shares).length}`
+                      : `${paymentLine(e, names)} · shared by ${Object.keys(e.shares).length}`
                   }
                   onPress={() => goToForm(e.id)}
                   right={

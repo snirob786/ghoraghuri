@@ -216,6 +216,28 @@ describe('pull', () => {
     expect(server.pushes.at(-1)!.find((i) => i.t === 'expenses')!.row).toEqual(expect.objectContaining({ payer_id: 'K' }));
   });
 
+  it('a person merged on the server: their advance payments move to the kept person', async () => {
+    const { db, service, tour, owner, ayon } = await phone();
+    const server = fakeServer();
+    await syncNow(db, server.client, () => NOW);
+    const e = service.addExpense({
+      tourId: tour.id, title: 'Hotel', category: 'Stay', amount: 1000, sharedBy: [owner.id, ayon.id], date: '2026-01-02',
+      payments: [{ payerId: ayon.id, amount: 400, date: '2026-01-02', kind: 'advance' }],
+    });
+    server.pulls.push({
+      members: [
+        { id: 'K', tour_id: tour.id, name: 'Ayon vai', is_pot_holder: false, is_owner: false, removed: false, user_id: 'u3', merged_into: null, updated_at: 'x', deleted_at: null, server_updated_at: 's' },
+        { id: ayon.id, tour_id: tour.id, name: 'Ayon', is_pot_holder: false, is_owner: false, removed: false, user_id: null, merged_into: 'K', updated_at: 'x', deleted_at: 'x', server_updated_at: 's' },
+      ],
+    });
+    await syncNow(db, server.client, () => NOW);
+    const saved = service.tourSummary(tour.id).expenses.find((x) => x.id === e.id)!;
+    expect(saved.payments).toEqual([{ payerId: 'K', amount: 400, date: '2026-01-02', kind: 'advance' }]);
+    expect(server.pushes.at(-1)!.find((i) => i.t === 'expenses')!.row).toEqual(
+      expect.objectContaining({ payments: [{ payerId: 'K', amount: 400, date: '2026-01-02', kind: 'advance' }] }),
+    );
+  });
+
   it('after more than 180 days away the phone downloads its trips in full and drops rows the server no longer has', async () => {
     const { db, service, tour, owner } = await phone();
     service.addExpense(expenseInput(tour.id, owner.id, [owner.id]));

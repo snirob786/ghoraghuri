@@ -15,7 +15,7 @@ describe('backup export and import', () => {
     const { a } = await twoDbs();
     seedBandarban(a.service);
     const doc = JSON.parse(exportAll(a.db, () => '2026-03-01T10:00:00.000Z'));
-    expect(doc.version).toBe(1);
+    expect(doc.version).toBe(2);
     expect(doc.exportedAt).toBe('2026-03-01T10:00:00.000Z');
     expect(doc.tours).toHaveLength(1);
     expect(typeof doc.expenses[0].shares).toBe('object');
@@ -86,11 +86,24 @@ describe('backup export and import', () => {
     }
   });
 
+  it('still reads a version 1 backup, made before advance payments, as fully paid by each payer', async () => {
+    const a = await setupApp();
+    const b = await setupApp();
+    const { tour, owner } = a.repo.createTourWithOwner({ name: 'Old', startDate: '2026-01-01', endDate: null, ownerName: 'Me' });
+    a.repo.saveExpense({ tourId: tour.id, title: 'Jeep', category: 'Transport', amount: 1000, payerId: owner.id, shares: { [owner.id]: 1000 }, date: '2026-01-02' });
+    const doc = JSON.parse(exportAll(a.db));
+    doc.version = 1;
+    importAll(b.db, JSON.stringify(doc));
+    const [e] = b.repo.listExpenses(tour.id);
+    expect(e.payments).toBeUndefined();
+    expect(e.payerId).toBe(owner.id);
+  });
+
   it('rejects an unknown version and changes nothing', async () => {
     const { a, b } = await twoDbs();
     seedBandarban(a.service);
     const doc = JSON.parse(exportAll(a.db));
-    doc.version = 2;
+    doc.version = 3;
     expect(() => importAll(b.db, JSON.stringify(doc))).toThrow(BackupError);
     expect(() => importAll(b.db, JSON.stringify(doc))).toThrow(/version/i);
     expect(counts(b)).toEqual([0, 0, 0, 0, 0]);
