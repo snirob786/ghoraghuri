@@ -154,16 +154,18 @@ describe('Individual tour-budget figure vs personal money', () => {
 });
 
 describe('Overview puts the summary before the details', () => {
-  it('reads position, budget, spent and left before the expense summary and balances', async () => {
+  it('reads budget, spent and left, then the owner position, before the expense summary and balances', async () => {
     const { service, ui, tour, nirob, ayon } = await setup();
     service.recordContribution(tour.id, ayon, nirob, 100000, '2026-01-02');
     service.addExpense({ tourId: tour.id, title: 'Jeep', category: 'Transport', amount: 150000, payerId: nirob, sharedBy: [nirob, ayon], date: '2026-01-02' });
     await render(ui(<Overview />));
     const order = screen.getAllByText(/./).map((n) => [n.props.children].flat().join(''));
-    const at = ['Budget', 'Over by', 'Expense summary', 'Balances'].map((s) => order.indexOf(s));
+    const at = ['Budget', 'Spent', 'Over by', 'Expense summary', 'Balances'].map((s) => order.indexOf(s));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
-    expect(order.findIndex((s) => s.startsWith('You '))).toBeLessThan(at[0]);
+    const you = order.findIndex((s) => s.startsWith('You '));
+    expect(you).toBeGreaterThan(at[2]);
+    expect(you).toBeLessThan(at[3]);
   });
 
   it('shows the summary even before anything is recorded', async () => {

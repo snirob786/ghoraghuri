@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { formatTaka } from '../money/taka';
+import type { Paisa } from '../money/types';
 import type { TourSummary } from '../services/tourService';
 import { ChevronRight } from 'lucide-react-native';
 import { ownerSentenceText, type OwnerSentence } from '../summary/format';
@@ -35,16 +36,13 @@ export function SummaryHeadline({ children }: { children: string }) {
   return <Text style={styles.headline}>{children}</Text>;
 }
 
-/** The owner's balance, first and large: who they owe (or that they are owed), then the amount. */
-export function BalanceHero({ sentence, onOpen }: { sentence: OwnerSentence; onOpen?: () => void }) {
+/** Where the owner stands, as a smaller line under the budget: who they owe (or that they are owed), then the amount. */
+export function OwnerPosition({ sentence, onOpen }: { sentence: OwnerSentence; onOpen?: () => void }) {
   const text = ownerSentenceText(sentence);
-  const lead =
-    sentence.kind === 'owe' ? `You owe${sentence.to ? ` ${sentence.to}` : ''}` : sentence.kind === 'owed' ? 'You are owed' : text;
   return (
-    <View>
+    <View style={styles.position}>
       <View accessible accessibilityLabel={text}>
-        <Text style={sentence.amount > 0 ? styles.heroLead : styles.headline}>{lead}</Text>
-        {sentence.amount > 0 ? <Text style={styles.heroAmount}>{formatTaka(sentence.amount)}</Text> : null}
+        <Text style={styles.positionText}>{text}</Text>
       </View>
       {onOpen ? (
         <Pressable accessibilityRole="button" accessibilityLabel="See how it adds up" onPress={onOpen} hitSlop={8} style={({ pressed }) => [styles.heroLink, pressed && { opacity: 0.6 }]}>
@@ -61,7 +59,7 @@ export function Figures({ items }: { items: { label: string; value: string }[] }
   return (
     <View style={styles.figures}>
       {items.map((f) => (
-        <View key={f.label} style={styles.figure}>
+        <View key={f.label} accessible accessibilityLabel={`${f.label} ${f.value}`} style={styles.figure}>
           <Text style={styles.label}>{f.label}</Text>
           <Text style={styles.value}>{f.value}</Text>
         </View>
@@ -71,7 +69,7 @@ export function Figures({ items }: { items: { label: string; value: string }[] }
 }
 
 /** Budget and what is left, with a bar for how much is used. Spent is the bar; it is shown as a figure only when there is no budget to compare with. */
-export function BudgetSummary({ budget, settled }: { budget: TourSummary['budget']; settled: boolean }) {
+export function BudgetSummary({ budget, settled, due = 0 }: { budget: TourSummary['budget']; settled: boolean; due?: Paisa }) {
   const { total, spent, left } = budget;
   const over = total > 0 && left < 0;
   // Once everyone has settled, what was left has been handed back, so it is no longer "left".
@@ -81,9 +79,12 @@ export function BudgetSummary({ budget, settled }: { budget: TourSummary['budget
       <Figures
         items={[
           { label: 'Budget', value: total > 0 ? formatTaka(total) : 'Not set' },
-          total > 0 ? { label: leftLabel, value: formatTaka(Math.abs(left)) } : { label: 'Spent', value: formatTaka(spent) },
+          // Every expense is added into spent at its whole cost, paid or not.
+          { label: 'Spent', value: formatTaka(spent) },
+          ...(total > 0 ? [{ label: leftLabel, value: formatTaka(Math.abs(left)) }] : []),
         ]}
       />
+      {due > 0 ? <Text style={styles.paidLine}>{`Paid ${formatTaka(Math.max(0, spent - due))} · Still to pay ${formatTaka(due)}`}</Text> : null}
       {total > 0 ? <RickshawRoad budget={budget} /> : null}
     </View>
   );
@@ -106,8 +107,9 @@ const styles = StyleSheet.create({
   figure: { flexGrow: 1, flexBasis: '28%', minWidth: 88, gap: 2 },
   label: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.onTeal },
   value: { fontFamily: fontFamily.extrabold, fontSize: 18, color: colors.surface, ...tabular },
-  heroLead: { fontFamily: fontFamily.bold, fontSize: fontSize.large, lineHeight: 26, color: colors.onTeal },
-  heroAmount: { fontFamily: fontFamily.extrabold, fontSize: fontSize.amount, lineHeight: 48, letterSpacing: -1.2, color: colors.surface, ...tabular },
+  paidLine: { fontFamily: fontFamily.semibold, fontSize: fontSize.callout, color: colors.onTeal, ...tabular },
+  position: { gap: 0 },
+  positionText: { fontFamily: fontFamily.bold, fontSize: fontSize.large, lineHeight: 26, color: colors.surface, ...tabular },
   heroLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: minTap, gap: 2 },
   heroLinkText: { fontFamily: fontFamily.bold, fontSize: fontSize.callout, color: colors.marigold },
 });
