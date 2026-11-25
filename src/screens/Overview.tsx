@@ -29,7 +29,7 @@ import { ripple, withPressed } from '../ui/press';
 import { Money } from '../ui/Money';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { ShareBar } from '../ui/ShareBar';
-import { BalanceHero, BudgetSummary, SummaryPanel } from '../ui/Summary';
+import { BudgetSummary, OwnerPosition, SummaryPanel } from '../ui/Summary';
 
 /** Summary first (position, budget, what is left), then the next payments and anything wrong, then the details. Put-in and personal money live on the person page. */
 export default function Overview() {
@@ -94,13 +94,13 @@ export default function Overview() {
       />
       <ScrollView style={styles.screen} contentContainerStyle={!empty && styles.roomForButton}>
         <SummaryPanel>
+          <BudgetSummary budget={budget} settled={settled} due={due} />
           {empty ? null : (
-            <BalanceHero
+            <OwnerPosition
               sentence={ownerSentence(summary, owner?.id)}
               onOpen={owner ? () => router.push(`/tour/${id}/person?memberId=${owner.id}`) : undefined}
             />
           )}
-          <BudgetSummary budget={budget} settled={settled} />
         </SummaryPanel>
         {/* Entries a member logged count nowhere until approved, so this comes before any figure below. */}
         {waiting.count > 0 ? (
@@ -182,7 +182,6 @@ export default function Overview() {
               <View accessibilityLiveRegion="polite">
                 {!addsUp && <Text accessibilityRole="alert" style={styles.banner}>{`Balances do not add up by ${formatTaka(imbalance)}`}</Text>}
               </View>
-              {due > 0 && <Text style={styles.holding}>{`Still to pay the sellers: ${formatTaka(due)}`}</Text>}
               {needsPayer.length > 0 && (
                 <View style={styles.banner}>
                   <Text style={styles.bannerTitle}>Needs a payer</Text>

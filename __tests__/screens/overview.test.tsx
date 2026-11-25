@@ -161,12 +161,13 @@ describe('Overview', () => {
     expect(screen.queryByText(/^put in /)).toBeNull();
   });
 
-  it('shows budget and what is left, not a second spent figure', async () => {
+  it('shows budget, spent and what is left, with every expense added into spent', async () => {
     const { service, ui } = await setup();
     mockParams = { id: seedBandarban(service).id };
     await render(ui(<Overview />));
     expect(screen.getByText('Budget')).toBeTruthy();
-    expect(screen.queryByText('Spent')).toBeNull();
+    expect(screen.getByLabelText('Spent ৳23,080')).toBeTruthy();
+    expect(screen.getByLabelText(/^(Left|Over by) ৳/)).toBeTruthy();
   });
 
   it('lists five balance rows with words', async () => {
@@ -492,15 +493,15 @@ describe('CategoryBar', () => {
   });
 });
 
-describe('balance hero', () => {
-  it('shows the balance first and large, reads as one sentence, and opens your own page', async () => {
+describe('owner position', () => {
+  it('reads as one sentence under the budget figures, smaller than them, and opens your own page', async () => {
     const { service, ui } = await setup();
     const tour = seedBandarban(service);
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
     const hero = screen.getByLabelText('You owe Sagar Da ৳1,056');
     expect(hero).toBeTruthy();
-    expect(StyleSheet.flatten(screen.getByText('৳1,056').props.style).fontSize).toBeGreaterThanOrEqual(36);
+    expect(StyleSheet.flatten(screen.getByText('You owe Sagar Da ৳1,056').props.style).fontSize).toBeLessThanOrEqual(20);
     await fireEvent.press(screen.getByRole('button', { name: 'See how it adds up' }));
     const owner = service.tourSummary(tour.id).members.find((m) => m.isOwner)!;
     expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/person?memberId=${owner.id}`);

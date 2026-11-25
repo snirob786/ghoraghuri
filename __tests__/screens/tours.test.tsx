@@ -67,8 +67,9 @@ describe('Tours list', () => {
     await render(ui(<Tours />));
     expect(screen.getByText('Bandarban')).toBeTruthy();
     expect(screen.getByText('You owe Sagar Da · 1 Jan 2026')).toBeTruthy();
-    expect(screen.getByText(/−৳1,056/)).toBeTruthy();
-    expect(screen.getByText(/owes/)).toBeTruthy();
+    // The row leads with the budget; where the owner stands is the smaller line under the name.
+    expect(screen.getByLabelText(/^Budget (left|over) ৳/)).toBeTruthy();
+    expect(screen.getByLabelText('Spent ৳23,080')).toBeTruthy();
     expect(screen.getByText(/Across tours, you owe ৳1,056/)).toBeTruthy();
     await fireEvent.press(screen.getByText('Bandarban'));
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}`);
@@ -150,7 +151,8 @@ describe('Tours list: owner sentence and pot warnings', () => {
     service.addExpense({ tourId: tour.id, title: 'Boat', category: 'Transport', amount: 50000, payerId: a, sharedBy: [o, a], date: '2026-03-02' });
     service.addExpense({ tourId: tour.id, title: 'Tea', category: 'Food', amount: 30000, payerId: b, sharedBy: [o, b], date: '2026-03-02' });
     await render(ui(<Tours />));
-    expect(screen.getByText('3 people · 1 Mar 2026')).toBeTruthy();
+    // Says what the owner owes without naming one person, since two are owed.
+    expect(screen.getByText('You owe ৳400 · 1 Mar 2026')).toBeTruthy();
     expect(screen.queryByText(/You owe Ayon|You owe Bithi/)).toBeNull();
   });
 });
