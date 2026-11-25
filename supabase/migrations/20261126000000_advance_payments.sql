@@ -2,6 +2,26 @@
 -- payments is a list of {payerId, amount, date, kind}. NULL on older rows: they count as paid in full by payer_id.
 alter table public.expenses add column payments jsonb;
 
+-- Any member who can write an expense can write this column, so the server checks its shape: a list of
+-- {payerId, amount, date, kind} with whole amounts above zero, a known kind, and a total no more than the cost.
+create function public.payments_ok(p jsonb, cost bigint) returns boolean
+language sql immutable as $$
+  select p is null or (
+    jsonb_typeof(p) = 'array'
+    and not exists (
+      select 1 from jsonb_array_elements(p) e
+      where jsonb_typeof(e) <> 'object'
+        or jsonb_typeof(e -> 'payerId') <> 'string'
+        or jsonb_typeof(e -> 'date') <> 'string'
+        or jsonb_typeof(e -> 'amount') <> 'number'
+        or (e ->> 'amount') !~ '^[0-9]+$'
+        or (e ->> 'amount')::bigint <= 0
+        or (e ->> 'kind') not in ('advance', 'balance', 'full'))
+    and coalesce((select sum((e ->> 'amount')::bigint) from jsonb_array_elements(p) e), 0) <= cost
+  )
+$$;
+alter table public.expenses add constraint expenses_payments_ok check (public.payments_ok(payments, amount));
+
 -- Phones may write the new column.
 create or replace function public.sync_columns(t text, inserting boolean) returns text[]
 language sql immutable as $$
@@ -48,7 +68,7 @@ begin
   set payments = (select jsonb_agg(case when t.p ->> 'payerId' = p_drop then jsonb_set(t.p, '{payerId}', to_jsonb(p_keep)) else t.p end order by t.n)
                   from jsonb_array_elements(payments) with ordinality as t(p, n)),
       updated_at = at
-  where tour_id = k.tour_id and payments is not null
+  where tour_id = k.tour_id and jsonb_typeof(payments) = 'array'
     and exists (select 1 from jsonb_array_elements(payments) p where p ->> 'payerId' = p_drop);
   update public.expenses
   set shares = (shares - p_drop) || jsonb_build_object(p_keep, coalesce((shares ->> p_keep)::bigint, 0) + (shares ->> p_drop)::bigint),
