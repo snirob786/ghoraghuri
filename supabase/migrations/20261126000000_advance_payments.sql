@@ -10,12 +10,14 @@ language sql immutable as $$
     jsonb_typeof(p) = 'array'
     and not exists (
       select 1 from jsonb_array_elements(p) e
-      where jsonb_typeof(e) <> 'object'
-        or jsonb_typeof(e -> 'payerId') <> 'string'
-        or jsonb_typeof(e -> 'date') <> 'string'
-        or jsonb_typeof(e -> 'amount') <> 'number'
-        or (e ->> 'amount') !~ '^[0-9]+$'
-        or (e ->> 'amount')::bigint <= 0
+      -- A missing key makes a test NULL, and NULL would let the entry through, so every test is NULL-safe.
+      where jsonb_typeof(e) is distinct from 'object'
+        or jsonb_typeof(e -> 'payerId') is distinct from 'string'
+        or jsonb_typeof(e -> 'date') is distinct from 'string'
+        or jsonb_typeof(e -> 'amount') is distinct from 'number'
+        or coalesce((e ->> 'amount') !~ '^[0-9]+$', true)
+        or coalesce((e ->> 'amount')::bigint <= 0, true)
+        or (e ->> 'kind') is null
         or (e ->> 'kind') not in ('advance', 'balance', 'full'))
     and coalesce((select sum((e ->> 'amount')::bigint) from jsonb_array_elements(p) e), 0) <= cost
   )
