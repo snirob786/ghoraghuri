@@ -12,6 +12,13 @@ describe('rowsToPayments', () => {
   it('calls a single payment of the whole cost full', () => {
     expect(rowsToPayments([row('p', '4000')], 400000)).toEqual([{ payerId: 'p', amount: 400000, date: '2026-01-02', kind: 'full' }]);
   });
+  it('calls people paying together on the first day full when they cover the cost, else advance', () => {
+    expect(rowsToPayments([row('a', '1000'), row('b', '1000'), row('c', '1000')], 300000)!.map((p) => p.kind)).toEqual(['full', 'full', 'full']);
+    expect(rowsToPayments([row('a', '2000'), row('b', '1000')], 400000)!.map((p) => p.kind)).toEqual(['advance', 'advance']);
+  });
+  it('calls a later payment balance, whoever pays it', () => {
+    expect(rowsToPayments([row('a', '1000'), row('b', '1000'), row('a', '2000', '2026-01-05')], 400000)!.map((p) => p.kind)).toEqual(['advance', 'advance', 'balance']);
+  });
   it('returns null when a row cannot be read', () => {
     expect(rowsToPayments([row('p', 'abc')], 400000)).toBeNull();
     expect(rowsToPayments([row('p', '0')], 400000)).toBeNull();

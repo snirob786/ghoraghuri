@@ -3,10 +3,11 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dayLabel } from '../features/expenses/dates';
-import { paidBy } from '../money/payments';
+import { paidBy, paymentsOf } from '../money/payments';
 import { personBreakdown } from '../money/person';
 import { formatTaka } from '../money/taka';
-import type { Expense, Paisa, Transfer } from '../money/types';
+import type { Expense, ExpensePayment, Paisa, Transfer } from '../money/types';
+import { formatDate } from '../ui/formatDate';
 import { useTourService } from '../providers/providers';
 import type { TourSummary } from '../services/tourService';
 import { ownerSentence, ownerSentenceText, personalMoneyText, visiblePots } from '../summary/format';
@@ -17,6 +18,8 @@ import { ListRow } from '../ui/ListRow';
 import { Money } from '../ui/Money';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Figures, SummaryHeadline, SummaryPanel } from '../ui/Summary';
+
+const KIND: Record<ExpensePayment['kind'], string> = { advance: 'Advance', balance: 'Balance', full: 'Paid in full' };
 
 const newestFirst = <T extends { date: string }>(rows: T[]): T[] => [...rows].reverse().sort((a, b) => b.date.localeCompare(a.date));
 
@@ -64,6 +67,10 @@ export default function Person() {
   const cash = visiblePots(summary).find((p) => p.member.id === member.id)?.pot;
   const personalLine = personalMoneyText(summary.personal[member.id]);
   const personal = newestFirst(summary.personalExpenses.filter((e) => e.personalOf === member.id));
+  // Each payment on a shared expense, newest first: an advance and its balance show as two rows.
+  const paymentsMade = newestFirst(
+    summary.expenses.flatMap((e) => paymentsOf(e).map((p, i) => ({ e, p, key: `${e.id}:${i}`, date: p.date }))).filter((x) => x.p.payerId === member.id),
+  );
   const openExpense = (e: Expense) => router.push(`/tour/${id}/expense-form?expenseId=${e.id}`);
 
   function moved(t: Transfer): string {
@@ -137,6 +144,22 @@ export default function Person() {
           </Section>
         ) : null}
 
+        {paymentsMade.length > 0 ? (
+          <Section title="Payments they made" testID="payments-made">
+            {paymentsMade.map(({ e, p, key }) => (
+              <ListRow
+                key={key}
+                title={e.title}
+                subtitle={`${KIND[p.kind] ?? 'Payment'} · ${dayLabel(p.date)}`}
+                accessibilityLabel={`${e.title}, ${(KIND[p.kind] ?? 'Payment').toLowerCase()}, ${formatDate(p.date)}, ${formatTaka(p.amount)}`}
+                left={<CategoryIcon category={e.category} />}
+                right={<Money value={p.amount} />}
+                onPress={() => openExpense(e)}
+              />
+            ))}
+          </Section>
+        ) : null}
+
         {b.expenses.length > 0 ? (
           <Section title="Their share of each expense">
             {newestFirst(b.expenses).map((e) => (
@@ -171,12 +194,12 @@ export default function Person() {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children, testID }: { title: string; children: ReactNode; testID?: string }) {
   return (
-    <>
+    <View testID={testID}>
       <Text accessibilityRole="header" style={styles.section}>{title}</Text>
       <View style={styles.list}>{children}</View>
-    </>
+    </View>
   );
 }
 

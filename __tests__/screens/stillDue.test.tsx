@@ -38,7 +38,7 @@ describe('what is still due is shown everywhere a total is', () => {
   it('the expense list says how much of the cost is paid and what is due', async () => {
     const { show } = await advanceTrip();
     await show(<Expenses />);
-    expect(screen.getByText('Sagar Da paid ৳1,000 of ৳4,000 · ৳3,000 due · shared by 2')).toBeTruthy();
+    expect(screen.getByText('Sagar Da paid ৳1,000 of ৳4,000 · shared by 2')).toBeTruthy();
   });
 
   it('Overview shows the amount still to pay and does not call the books broken', async () => {

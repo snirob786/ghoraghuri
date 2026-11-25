@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   value: { fontFamily: fontFamily.extrabold, fontSize: 18, color: colors.surface, ...tabular },
   paidLine: { fontFamily: fontFamily.semibold, fontSize: fontSize.callout, color: colors.onTeal, ...tabular },
   position: { gap: 0 },
-  positionText: { fontFamily: fontFamily.bold, fontSize: fontSize.large, lineHeight: 26, color: colors.surface, ...tabular },
+  positionText: { fontFamily: fontFamily.bold, fontSize: fontSize.body, lineHeight: 22, color: colors.surface, ...tabular },
   heroLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: minTap, gap: 2 },
   heroLinkText: { fontFamily: fontFamily.bold, fontSize: fontSize.callout, color: colors.marigold },
 });

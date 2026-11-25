@@ -279,7 +279,7 @@ describe('Overview', () => {
         .expenses.filter((e) => e.payerId === service.tourSummary(mockParams.id).members.find((m) => m.name === name)!.id)
         .reduce((s, e) => s + e.amount, 0);
     expect(paid('Sagar Da')).toBeGreaterThan(0);
-    expect(screen.getByText(`paid ${formatTaka(paid('Sagar Da'))}`)).toBeTruthy();
+    expect(screen.getByText(new RegExp(`^paid ${formatTaka(paid('Sagar Da'))} · share ৳`))).toBeTruthy();
     expect(screen.getAllByText(/^paid ৳/)).toHaveLength(5);
   });
 

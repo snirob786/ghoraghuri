@@ -1,0 +1,104 @@
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+import ExpenseForm from '../../src/screens/ExpenseForm';
+import Expenses from '../../src/screens/Expenses';
+import Overview from '../../src/screens/Overview';
+import Person from '../../src/screens/Person';
+import Tours from '../../src/screens/Tours';
+import { StyleSheet } from 'react-native';
+import { setupApp } from '../helpers/appDb';
+import { withInsets } from '../helpers/safeArea';
+import { withSnackbar } from '../helpers/snackbar';
+
+let mockParams: { id: string; memberId?: string; expenseId?: string } = { id: '' };
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+jest.mock('../../src/navigation/router', () => ({
+  useRouter: () => mockRouter,
+  useLocalSearchParams: () => mockParams,
+  useFocusEffect: (cb: () => void) => require('react').useEffect(cb, []),
+  usePreventRemove: () => () => {},
+}));
+jest.mock('@react-native-clipboard/clipboard', () => ({ __esModule: true, default: { setString: jest.fn() } }));
+
+/** Hotel ৳4,000 for four: Sagar Da paid a ৳1,000 advance on 2 Jan and the ৳3,000 balance on 5 Jan. Lunch ৳800 by Nirob. */
+async function trip() {
+  const app = await setupApp();
+  const { service } = app;
+  const tour = service.startTour('Cox', 'Nirob', '2026-01-01');
+  const me = service.tourSummary(tour.id).members[0].id;
+  const sagar = service.addMember(tour.id, 'Sagar Da', true).id;
+  const [a, b] = ['Ayon', 'Dip'].map((n) => service.addMember(tour.id, n, false).id);
+  const all = [me, sagar, a, b];
+  const hotel = service.addExpense({
+    tourId: tour.id, title: 'Hotel', category: 'Stay', amount: 400000, sharedBy: all, date: '2026-01-02',
+    payments: [{ payerId: sagar, amount: 100000, date: '2026-01-02', kind: 'advance' }],
+  });
+  service.addExpense({ tourId: tour.id, title: 'Lunch', category: 'Food', amount: 80000, payerId: me, sharedBy: all, date: '2026-01-03' });
+  mockParams = { id: tour.id };
+  const show = (el: ReactElement) => render(withInsets(withSnackbar(app.ui(el))));
+  return { ...app, tour, me, sagar, all, hotel, show };
+}
+
+describe('payment details', () => {
+  it('a person page lists each payment they made, with its kind and date', async () => {
+    const { service, tour, sagar, all, hotel, show } = await trip();
+    service.updateExpense(hotel.id, {
+      tourId: tour.id, title: 'Hotel', category: 'Stay', amount: 400000, sharedBy: all, date: '2026-01-02',
+      payments: [...hotel.payments!, { payerId: sagar, amount: 300000, date: '2026-01-05', kind: 'balance' }],
+    });
+    mockParams = { id: tour.id, memberId: sagar };
+    await show(<Person />);
+    const section = within(screen.getByTestId('payments-made'));
+    expect(section.getByText('Payments they made')).toBeTruthy();
+    expect(section.getByLabelText('Hotel, advance, 2 Jan 2026, ৳1,000')).toBeTruthy();
+    expect(section.getByLabelText('Hotel, balance, 5 Jan 2026, ৳3,000')).toBeTruthy();
+  });
+
+  it('a person who paid nothing has no payments section', async () => {
+    const { tour, all, show } = await trip();
+    mockParams = { id: tour.id, memberId: all[2] };
+    await show(<Person />);
+    expect(screen.queryByTestId('payments-made')).toBeNull();
+  });
+
+  it('the expense list tags a part-paid expense with what is due, and keeps the subtitle short', async () => {
+    const { show } = await trip();
+    await show(<Expenses />);
+    expect(screen.getByText('৳3,000 due')).toBeTruthy();
+    expect(screen.getByText('Sagar Da paid ৳1,000 of ৳4,000 · shared by 4')).toBeTruthy();
+    expect(screen.getAllByText(/ due$/)).toHaveLength(1);
+  });
+
+  it('the expense form puts the Paid in parts switch before the payer and payments it controls', async () => {
+    const { show } = await trip();
+    await show(<ExpenseForm />);
+    const order = () => screen.getAllByText(/^(Paid in parts|Who paid\?|Paid so far)$/).map((n) => String(n.props.children));
+    expect(order()).toEqual(['Paid in parts', 'Who paid?']);
+    await fireEvent(screen.getByLabelText('Paid in parts'), 'valueChange', true);
+    expect(order()).toEqual(['Paid in parts', 'Paid so far']);
+  });
+
+  it('each balance row says what the person paid and what their share is', async () => {
+    const { show } = await trip();
+    await show(<Overview />);
+    // Sagar Da paid ৳1,000; everyone's share is ৳1,000 of the hotel and ৳200 of lunch.
+    expect(screen.getByText('paid ৳1,000 · share ৳1,200')).toBeTruthy();
+    expect(screen.getByText('paid ৳800 · share ৳1,200')).toBeTruthy();
+  });
+
+  it('a tour row without a budget says spent once, not twice', async () => {
+    const { show } = await trip();
+    await show(<Tours />);
+    // Hotel ৳4,000 + lunch ৳800. The row's figure says it; no second "Spent" line under the name.
+    expect(screen.getAllByText(/Spent ৳4,800/)).toHaveLength(1);
+    expect(screen.getAllByLabelText('Spent ৳4,800')).toHaveLength(2); // the heading figure and the row
+  });
+
+  it('the owner line on Overview is smaller than the budget figures', async () => {
+    const { show } = await trip();
+    await show(<Overview />);
+    const figure = StyleSheet.flatten(screen.getByText('৳4,800').props.style).fontSize;
+    const owner = StyleSheet.flatten(screen.getByText(/^You (owe|are owed)/).props.style).fontSize;
+    expect(owner).toBeLessThan(figure);
+  });
+});
