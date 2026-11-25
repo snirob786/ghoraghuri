@@ -6,17 +6,24 @@ export type PaymentRow = { key: string; payerId: string; amountText: string; dat
 
 /**
  * The payments the rows describe, or null while any row cannot be read (no payer, no amount above zero).
- * The first part of a bigger cost is the advance, a later one the balance, and one payment of everything is full.
+ * Kinds go by date: payments on the first day are the advance, or full when they cover the whole cost
+ * (one person or several paying together); a payment on a later day is the balance, whoever makes it.
  */
 export function rowsToPayments(rows: PaymentRow[], total: Paisa | null): ExpensePayment[] | null {
-  const payments: ExpensePayment[] = [];
-  for (const [i, r] of rows.entries()) {
+  const amounts: Paisa[] = [];
+  for (const r of rows) {
     const amount = parseTaka(r.amountText);
     if (!r.payerId || amount === null) return null;
-    const kind = i > 0 ? 'balance' : rows.length === 1 && amount === total ? 'full' : 'advance';
-    payments.push({ payerId: r.payerId, amount, date: r.date, kind });
+    amounts.push(amount);
   }
-  return payments;
+  const first = rows.reduce((min, r) => (r.date < min ? r.date : min), rows[0]?.date ?? '');
+  const allAtOnce = rows.every((r) => r.date === first) && amounts.reduce((s, a) => s + a, 0) === total;
+  return rows.map((r, i) => ({
+    payerId: r.payerId,
+    amount: amounts[i],
+    date: r.date,
+    kind: r.date > first ? 'balance' : allAtOnce ? 'full' : 'advance',
+  }));
 }
 
 export type PaymentRowStatus =

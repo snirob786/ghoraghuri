@@ -7,6 +7,7 @@ import type { Expense } from '../money/types';
 import { useTourService } from '../providers/providers';
 import { dayLabel } from '../features/expenses/dates';
 import { paymentLine } from '../features/expenses/paymentLine';
+import { dueOf } from '../money/payments';
 import type { TourSummary } from '../services/tourService';
 import { colors, fontFamily, fontSize, inset, radius, space } from '../theme/tokens';
 import { Button } from '../ui/Button';
@@ -129,12 +130,13 @@ export default function Expenses() {
                   subtitle={
                     e.personalOf
                       ? `Personal · ${names.get(e.personalOf) ?? 'Someone'}`
-                      : `${paymentLine(e, names)} · shared by ${Object.keys(e.shares).length}`
+                      : `${paymentLine(e, names, { due: false })} · shared by ${Object.keys(e.shares).length}`
                   }
                   onPress={() => goToForm(e.id)}
                   right={
                     <View style={styles.amount}>
                       <Money value={e.amount} />
+                      {!e.personalOf && dueOf(e) > 0 ? <Text style={styles.due}>{`${formatTaka(dueOf(e))} due`}</Text> : null}
                       {edited.has(e.id) ? <Text style={styles.edited}>edited</Text> : null}
                     </View>
                   }
@@ -160,6 +162,7 @@ const styles = StyleSheet.create({
   card: { borderTopWidth: 1, borderTopColor: colors.line },
   amount: { alignItems: 'flex-end' },
   edited: { fontFamily: fontFamily.medium, fontSize: 12, color: colors.muted },
+  due: { fontFamily: fontFamily.bold, fontSize: 12, color: colors.owes, fontVariant: ['tabular-nums'] },
   fabButton: { minHeight: 56, borderRadius: radius.card, elevation: 3 },
   fab: { position: 'absolute', right: space.lg, bottom: space.lg },
 });

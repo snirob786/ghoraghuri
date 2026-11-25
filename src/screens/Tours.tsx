@@ -79,7 +79,7 @@ export default function Tours() {
                 ? `You are owed ${formatTaka(position.amount)} · ${formatDate(tour.startDate)}`
               : `${people} ${people === 1 ? 'person' : 'people'} · ${formatDate(tour.startDate)}`;
           const { total: budget, spent } = s.budget;
-          const money = budget > 0 ? `Spent ${formatTaka(spent)} of ${formatTaka(budget)}` : spent > 0 ? `Spent ${formatTaka(spent)}` : null;
+          const money = budget > 0 ? `Spent ${formatTaka(spent)} of ${formatTaka(budget)}` : null;
           return { tour, balance, settled: s.settled, subtitle, money, budget: s.budget, warnings };
         }),
       );

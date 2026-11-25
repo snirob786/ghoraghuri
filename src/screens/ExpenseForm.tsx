@@ -268,19 +268,6 @@ export default function ExpenseForm() {
           />
         </View>
 
-        {paying ? (
-          <View style={styles.field} onLayout={fields.at('payments')}>
-            <PaymentsSection people={people} rows={rows} onChange={setRows} total={amount} defaultPayerId={holders.length === 1 ? holders[0].id : ''} />
-            <FieldMessage message={messageFor('payments')} />
-          </View>
-        ) : (
-          <View style={styles.field} onLayout={fields.at('payer')}>
-            <Text style={styles.label}>{personal ? 'Whose personal money?' : 'Who paid?'}</Text>
-            <PayerPicker people={people} payerId={payerId} onPick={setPayerId} />
-            <FieldMessage message={messageFor('payer')} />
-          </View>
-        )}
-
         {personal ? null : (
           <View style={styles.switchRow}>
             <View style={styles.switchText}>
@@ -293,6 +280,19 @@ export default function ExpenseForm() {
               onValueChange={setParts}
               trackColor={{ true: colors.teal, false: colors.lightGrey }}
             />
+          </View>
+        )}
+
+        {paying ? (
+          <View style={styles.field} onLayout={fields.at('payments')}>
+            <PaymentsSection people={people} rows={rows} onChange={setRows} total={amount} defaultPayerId={holders.length === 1 ? holders[0].id : ''} />
+            <FieldMessage message={messageFor('payments')} />
+          </View>
+        ) : (
+          <View style={styles.field} onLayout={fields.at('payer')}>
+            <Text style={styles.label}>{personal ? 'Whose personal money?' : 'Who paid?'}</Text>
+            <PayerPicker people={people} payerId={payerId} onPick={setPayerId} />
+            <FieldMessage message={messageFor('payer')} />
           </View>
         )}
 
