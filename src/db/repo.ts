@@ -26,12 +26,15 @@ interface MemberRow extends Omit<Member, 'isPotHolder' | 'isOwner' | 'removed'> 
   isOwner: number;
   removed: number;
 }
-interface ExpenseRow extends Omit<Expense, 'shares'> {
+interface ExpenseRow extends Omit<Expense, 'shares' | 'payments'> {
   shares: string;
+  payments: string | null;
 }
 
 const toMember = (r: MemberRow): Member => ({ ...r, isPotHolder: !!r.isPotHolder, isOwner: !!r.isOwner, removed: !!r.removed });
-const toExpense = (r: ExpenseRow): Expense => ({ ...r, personalOf: r.personalOf ?? null, shares: JSON.parse(r.shares) });
+const toExpense = ({ payments, ...r }: ExpenseRow): Expense => ({
+  ...r, personalOf: r.personalOf ?? null, shares: JSON.parse(r.shares), ...(payments ? { payments: JSON.parse(payments) } : {}),
+});
 
 /** Who is signed in (null when signed out), and a hook told after every write so sync can follow. */
 export interface RepoSession {
@@ -205,13 +208,14 @@ export function createRepo(db: Db, newId: () => string, now: () => string, sessi
         const old = input.id ? getExpense(input.id) : null;
         const e: Expense = { ...input, personalOf: input.personalOf ?? null, status: input.status ?? old?.status ?? 'approved', id: input.id ?? newId(), updatedAt: now() };
         const shares = JSON.stringify(e.shares);
+        const payments = e.payments ? JSON.stringify(e.payments) : null;
         if (old) {
-          db.run('UPDATE expenses SET title = ?, category = ?, amount = ?, payerId = ?, shares = ?, personalOf = ?, date = ?, status = ?, updatedAt = ?, updatedBy = ?, dirty = 1 WHERE id = ?', [
-            e.title, e.category, e.amount, e.payerId, shares, e.personalOf, e.date, e.status, e.updatedAt, me(), e.id,
+          db.run('UPDATE expenses SET title = ?, category = ?, amount = ?, payerId = ?, shares = ?, personalOf = ?, payments = ?, date = ?, status = ?, updatedAt = ?, updatedBy = ?, dirty = 1 WHERE id = ?', [
+            e.title, e.category, e.amount, e.payerId, shares, e.personalOf, payments, e.date, e.status, e.updatedAt, me(), e.id,
           ]);
         } else {
-          db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, personalOf, date, status, updatedAt, createdBy, updatedBy, dirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)', [
-            e.id, e.tourId, e.title, e.category, e.amount, e.payerId, shares, e.personalOf, e.date, e.status, e.updatedAt, me(), me(),
+          db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, personalOf, payments, date, status, updatedAt, createdBy, updatedBy, dirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)', [
+            e.id, e.tourId, e.title, e.category, e.amount, e.payerId, shares, e.personalOf, payments, e.date, e.status, e.updatedAt, me(), me(),
           ]);
         }
         log(e.tourId, old ? 'edit' : 'create', 'expense', e.id, old, e);

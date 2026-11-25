@@ -6,6 +6,8 @@ import { todayIso } from '../features/expenses/dates';
 import { DiscardPrompt, useLeaveGuard } from '../features/forms/leaveGuard';
 import { useFieldScroll } from '../features/forms/useFieldScroll';
 import { CategoryPicker, PayerPicker } from '../features/expenses/pickers';
+import { PaymentsSection, newPaymentKey } from '../features/expenses/PaymentsSection';
+import { rowsToPayments, paymentRowStatus, type PaymentRow } from '../features/expenses/paymentRows';
 import { SplitSection } from '../features/expenses/SplitSection';
 import { DEFAULT_CATEGORIES } from '../money/categories';
 import { checkCustomSplit, equalSplit } from '../money/split';
@@ -25,7 +27,7 @@ function parseShare(value: string): Paisa | null {
   return parseTaka(value);
 }
 
-type Field = 'amount' | 'title' | 'payer' | 'split';
+type Field = 'amount' | 'title' | 'payer' | 'payments' | 'split';
 
 
 export default function ExpenseForm() {
@@ -49,6 +51,11 @@ export default function ExpenseForm() {
   // A new expense starts with the pot holder as payer when there is exactly one.
   const holders = summary.members.filter((m) => !m.removed && m.isPotHolder);
   const [payerId, setPayerId] = useState(existing ? (existing.payerId ?? '') : holders.length === 1 ? holders[0].id : '');
+  // Paid in parts: an advance now and the rest later, or several payers. Off keeps the one-tap "paid in full by".
+  const [parts, setParts] = useState(!!existing?.payments && !existing.personalOf);
+  const [rows, setRows] = useState<PaymentRow[]>(() =>
+    (existing?.payments ?? []).map((p) => ({ key: newPaymentKey(), payerId: p.payerId, amountText: plainAmount(p.amount), date: p.date })),
+  );
   // Personal: paid from one person's own money, so it is not split and never touches the tour budget.
   const [personal, setPersonal] = useState(!!existing?.personalOf);
   const [date, setDate] = useState(existing?.date ?? todayIso());
@@ -77,12 +84,12 @@ export default function ExpenseForm() {
   const [amountLeft, setAmountLeft] = useState(false);
   const [shown, setShown] = useState<Field | null>(null);
 
-  const snapshot = JSON.stringify([amountText, title, category, payerId, date, sharedIds, custom, customText, personal]);
+  const snapshot = JSON.stringify([amountText, title, category, payerId, date, sharedIds, custom, customText, personal, parts, rows]);
   const [initialSnapshot] = useState(snapshot);
   const guard = useLeaveGuard(snapshot !== initialSnapshot);
   const fields = useFieldScroll<Field>();
 
-  useEffect(() => setError(''), [amountText, title, category, payerId, date, sharedIds, custom, customText, personal]);
+  useEffect(() => setError(''), [amountText, title, category, payerId, date, sharedIds, custom, customText, personal, parts, rows]);
 
   if (expenseId && !existing) {
     return (
@@ -114,7 +121,14 @@ export default function ExpenseForm() {
   const problems: { field: Field; message: string | null }[] = [];
   if (amount === null) problems.push({ field: 'amount', message: 'Enter an amount greater than zero.' });
   if (title.trim() === '') problems.push({ field: 'title', message: 'Add what this was for.' });
-  if (payerId === '') problems.push({ field: 'payer', message: personal ? 'Choose whose personal money it is.' : 'Choose who paid.' });
+  const paying = parts && !personal;
+  if (!paying && payerId === '') problems.push({ field: 'payer', message: personal ? 'Choose whose personal money it is.' : 'Choose who paid.' });
+  if (paying) {
+    const status = paymentRowStatus(rows, amount);
+    if (rows.some((r) => !r.payerId)) problems.push({ field: 'payments', message: 'Choose who made each payment.' });
+    else if (status.kind === 'over') problems.push({ field: 'payments', message: `The payments are ${formatTaka(status.over)} more than the cost.` });
+    else if (amount !== null && rowsToPayments(rows, amount) === null) problems.push({ field: 'payments', message: 'Enter each payment as an amount above zero.' });
+  }
   if (!personal && !splitOk) {
     const short = custom && !invalidShare && amount !== null && sharers.length > 0;
     problems.push({ field: 'split', message: short ? `The shares must add up to ${formatTaka(amount)}.` : null });
@@ -157,7 +171,8 @@ export default function ExpenseForm() {
       title,
       category,
       amount,
-      payerId,
+      payerId: paying ? undefined : payerId,
+      payments: paying ? (rowsToPayments(rows, amount) ?? []) : undefined,
       sharedBy: personal ? [] : sharers.map((p) => p.id),
       customShares: !personal && custom ? customShares : undefined,
       personal,
@@ -253,11 +268,33 @@ export default function ExpenseForm() {
           />
         </View>
 
-        <View style={styles.field} onLayout={fields.at('payer')}>
-          <Text style={styles.label}>{personal ? 'Whose personal money?' : 'Who paid?'}</Text>
-          <PayerPicker people={people} payerId={payerId} onPick={setPayerId} />
-          <FieldMessage message={messageFor('payer')} />
-        </View>
+        {paying ? (
+          <View style={styles.field} onLayout={fields.at('payments')}>
+            <PaymentsSection people={people} rows={rows} onChange={setRows} total={amount} defaultPayerId={holders.length === 1 ? holders[0].id : ''} />
+            <FieldMessage message={messageFor('payments')} />
+          </View>
+        ) : (
+          <View style={styles.field} onLayout={fields.at('payer')}>
+            <Text style={styles.label}>{personal ? 'Whose personal money?' : 'Who paid?'}</Text>
+            <PayerPicker people={people} payerId={payerId} onPick={setPayerId} />
+            <FieldMessage message={messageFor('payer')} />
+          </View>
+        )}
+
+        {personal ? null : (
+          <View style={styles.switchRow}>
+            <View style={styles.switchText}>
+              <Text style={text.body}>Paid in parts</Text>
+              <Text style={text.small}>An advance now and the rest later, or more than one person paying. The whole cost is still shared.</Text>
+            </View>
+            <Switch
+              accessibilityLabel="Paid in parts"
+              value={parts}
+              onValueChange={setParts}
+              trackColor={{ true: colors.teal, false: colors.lightGrey }}
+            />
+          </View>
+        )}
 
         {personal ? null : (
         <View style={styles.field} onLayout={fields.at('split')}>

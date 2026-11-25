@@ -1,3 +1,4 @@
+import { paymentLine } from '../features/expenses/paymentLine';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -48,7 +49,7 @@ export default function Waiting() {
   const nameOf = (memberId: string | null) => (memberId && names[memberId]) || 'Someone';
   const title = ({ kind, e }: Entry) =>
     kind === 'expense' ? e.title : e.kind === 'payment' ? `${nameOf(e.fromId)} paid ${nameOf(e.toId)}` : `${nameOf(e.fromId)} gave ${nameOf(e.toId)} for the budget`;
-  const subtitle = ({ kind, e }: Entry) => (kind === 'expense' ? `${dayLabel(e.date)} · Paid by ${nameOf(e.payerId)}` : dayLabel(e.date));
+  const subtitle = ({ kind, e }: Entry) => (kind === 'expense' ? `${dayLabel(e.date)} · ${paymentLine(e, new Map(Object.entries(names)))}` : dayLabel(e.date));
 
   async function approve(x: Entry) {
     setBusy(true);

@@ -44,7 +44,7 @@ export default function Settle() {
 
   if (!summary) return <View style={styles.screen} />;
 
-  const { members, transfers, balances, addsUp, payments, reopened } = summary;
+  const { members, transfers, balances, due, addsUp, payments, reopened } = summary;
   const name = (memberId: string) => members.find((m) => m.id === memberId)?.name ?? 'Someone';
   const header = <ScreenHeader eyebrow={tourName} title="Settle up" />;
 
@@ -105,7 +105,7 @@ export default function Settle() {
   }
 
   const paid = transfers.filter((t) => t.kind === 'payment');
-  const imbalance = Math.abs(Object.values(balances).reduce((sum, b) => sum + b, 0));
+  const imbalance = Math.abs(Object.values(balances).reduce((sum, b) => sum + b, 0) + due);
   const allEven = Object.values(balances).every((b) => b === 0);
 
   return (
@@ -115,7 +115,9 @@ export default function Settle() {
       {addsUp ? (
         <SummaryPanel>
           <SummaryHeadline>
-            {payments.length === 0 && allEven
+            {due > 0
+              ? `Still to pay the sellers: ${formatTaka(due)}`
+              : payments.length === 0 && allEven
               ? summary.settled ? 'Everyone is settled' : 'Everyone is even'
               : `${payments.length} ${payments.length === 1 ? 'payment' : 'payments'} left to even everyone out`}
           </SummaryHeadline>
@@ -156,7 +158,11 @@ export default function Settle() {
               </View>
             </View>
           ))}
-          <Text style={[text.small, styles.check]}>{"Everyone's balances add up to ৳0"}</Text>
+          {due > 0 ? (
+            <Text style={[text.small, styles.check]}>Settling up starts once the sellers are paid. Pay them from the budget or by whoever is at the counter, then record it on the expense.</Text>
+          ) : (
+            <Text style={[text.small, styles.check]}>{"Everyone's balances add up to ৳0"}</Text>
+          )}
         </>
       ) : (
         <Text accessibilityRole="alert" style={styles.warning}>{`Balances do not add up by ${formatTaka(imbalance)}`}</Text>

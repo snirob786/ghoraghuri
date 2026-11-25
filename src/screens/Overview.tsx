@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { categoryTotals } from '../money/categories';
+import { paidBy as paidByExpense } from '../money/payments';
 import { formatTaka } from '../money/taka';
 import { useTourService } from '../providers/providers';
 import type { TourSummary } from '../services/tourService';
@@ -59,7 +60,7 @@ export default function Overview() {
 
   if (!summary) return <View style={styles.screen} />;
 
-  const { members, expenses, balances, addsUp, needsPayer, reopened, budget, settled, payments, contributed, personal } = summary;
+  const { members, expenses, balances, due, addsUp, needsPayer, reopened, budget, settled, payments, contributed, personal } = summary;
   const active = members.filter((m) => !m.removed);
   const owner = members.find((m) => m.isOwner);
   const subtitle = [dates, `${active.length} ${active.length === 1 ? 'person' : 'people'}`].filter(Boolean).join(' · ');
@@ -79,11 +80,11 @@ export default function Overview() {
 
   const total = expenses.reduce((sum, e) => sum + e.amount, 0);
   const { each } = perPersonFigure(summary);
-  const imbalance = Math.abs(Object.values(balances).reduce((sum, b) => sum + b, 0));
+  const imbalance = Math.abs(Object.values(balances).reduce((sum, b) => sum + b, 0) + due);
   const rows = members
     .filter((m) => !m.removed || (balances[m.id] ?? 0) !== 0)
     .sort((a, b) => Math.abs(balances[b.id] ?? 0) - Math.abs(balances[a.id] ?? 0));
-  const paidBy = (memberId: string) => expenses.filter((e) => e.payerId === memberId).reduce((sum, e) => sum + e.amount, 0);
+  const paidBy = (memberId: string) => expenses.reduce((sum, e) => sum + paidByExpense(e, memberId), 0);
 
   return (
     <View style={styles.screen}>
@@ -181,6 +182,7 @@ export default function Overview() {
               <View accessibilityLiveRegion="polite">
                 {!addsUp && <Text accessibilityRole="alert" style={styles.banner}>{`Balances do not add up by ${formatTaka(imbalance)}`}</Text>}
               </View>
+              {due > 0 && <Text style={styles.holding}>{`Still to pay the sellers: ${formatTaka(due)}`}</Text>}
               {needsPayer.length > 0 && (
                 <View style={styles.banner}>
                   <Text style={styles.bannerTitle}>Needs a payer</Text>

@@ -92,7 +92,7 @@ export function visiblePots(summary: Pick<TourSummary, 'members' | 'pots' | 'set
  * Plain text (no Markdown or HTML) that pastes cleanly into chat apps.
  */
 export function formatTourText(summary: TourSummary, tourName: string, dateLabel: string, mode: TextMode): string {
-  const { members, expenses, balances, addsUp, budget, settled } = summary;
+  const { members, expenses, balances, due, addsUp, budget, settled } = summary;
   const count = members.filter((m) => !m.removed).length;
   const sections = [`${clean(tourName)} · ${dateLabel}\n${count} ${count === 1 ? 'person' : 'people'}`];
 
@@ -106,8 +106,9 @@ export function formatTourText(summary: TourSummary, tourName: string, dateLabel
     const label = budget.left < 0 ? 'Over budget by' : settled ? 'Unused budget' : 'Balance left';
     totals.push(`${label}: ${formatTaka(Math.abs(budget.left))}`);
   }
+  if (due > 0) totals.push(`Still to pay the sellers: ${formatTaka(due)}`);
   if (!addsUp) {
-    const imbalance = Math.abs(Object.values(balances).reduce((sum, b) => sum + b, 0));
+    const imbalance = Math.abs(Object.values(balances).reduce((sum, b) => sum + b, 0) + due);
     totals.push(`Balances do not add up by ${formatTaka(imbalance)}`);
   }
   sections.push(totals.join('\n'));

@@ -1,3 +1,4 @@
+import { paidBy } from './payments';
 import type { Expense, Paisa, Transfer } from './types';
 
 export type PersonBreakdown = {
@@ -14,12 +15,12 @@ export type PersonBreakdown = {
 
 /** One person's balance, taken apart; `balance` always equals what computeBalances gives them. */
 export function personBreakdown(id: string, allExpenses: Expense[], allTransfers: Transfer[]): PersonBreakdown {
-  const expenses = allExpenses.filter((e) => e.personalOf === null && (e.payerId === id || e.shares[id] !== undefined));
+  const expenses = allExpenses.filter((e) => e.personalOf === null && (paidBy(e, id) > 0 || e.shares[id] !== undefined));
   const transfers = allTransfers.filter((t) => t.fromId === id || t.toId === id);
   let paid = 0;
   let share = 0;
   for (const e of expenses) {
-    if (e.payerId === id) paid += e.amount;
+    paid += paidBy(e, id);
     share += e.shares[id] ?? 0;
   }
   let given = 0;

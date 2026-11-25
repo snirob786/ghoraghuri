@@ -12,11 +12,11 @@ function budgetOf(expenses: Expense[], transfers: typeof bandarbanTransfers) {
 }
 
 function summarise(members: Member[], expenses: Expense[], transfers = bandarbanTransfers): TourSummary {
-  const { balances, addsUp } = computeBalances(members, expenses, transfers);
+  const { balances, due, addsUp } = computeBalances(members, expenses, transfers);
   const pots: Record<string, number> = {};
   for (const m of members) if (m.isPotHolder) pots[m.id] = potStatus(m.id, expenses, transfers);
   return {
-    members, expenses, transfers, balances, addsUp, pots, personalExpenses: [], personal: {}, contributed: {}, waiting: { expenses: [], transfers: [] }, budget: budgetOf(expenses, transfers),
+    members, expenses, transfers, balances, due, addsUp, pots, personalExpenses: [], personal: {}, contributed: {}, waiting: { expenses: [], transfers: [] }, budget: budgetOf(expenses, transfers),
     needsPayer: expenses.filter((e) => e.payerId === null),
     payments: addsUp ? settlePayments(balances) : [],
     settled: false, reopened: false,

@@ -1,9 +1,10 @@
 import { ACTIVITY_COLS, EXPENSE_COLS, MEMBER_COLS, TOUR_COLS, TRANSFER_COLS } from '../db/columns';
 import type { Db } from '../db/db';
 import { formatTaka } from '../money/taka';
-import type { Expense, Member, Tour, Transfer } from '../money/types';
+import type { Expense, ExpensePayment, Member, Tour, Transfer } from '../money/types';
 
-export const BACKUP_VERSION = 1;
+/** 2 added advance payments. This build reads 1 and 2; an older build refuses 2 rather than drop the payments. */
+export const BACKUP_VERSION = 2;
 
 /** Thrown for any problem with backup text; the message is safe to show to the owner. */
 export class BackupError extends Error {
@@ -25,7 +26,7 @@ interface ActivityRow {
 }
 
 interface Backup {
-  version: 1;
+  version: number;
   exportedAt: string;
   tours: Tour[];
   members: Member[];
@@ -51,7 +52,7 @@ export function exportAll(db: Db, now: () => string = () => new Date().toISOStri
       ...m, isPotHolder: !!m.isPotHolder, isOwner: !!m.isOwner, removed: !!m.removed,
     })) as unknown as Member[],
     expenses: all<Record<string, unknown>>(db, 'expenses', EXPENSE_COLS).map((e) => ({
-      ...e, shares: JSON.parse(e.shares as string),
+      ...e, shares: JSON.parse(e.shares as string), payments: e.payments ? JSON.parse(e.payments as string) : undefined,
     })) as unknown as Expense[],
     transfers: all<Transfer>(db, 'transfers', TRANSFER_COLS),
     activity: all<ActivityRow>(db, 'activity', ACTIVITY_COLS),
@@ -156,7 +157,12 @@ function checkMeaning(b: Pick<Backup, 'tours' | 'members' | 'expenses' | 'transf
     if (e.personalOf === null && sum !== e.amount) {
       throw new BackupError(`Expense "${e.title}" has shares that add up to ${formatTaka(sum)} but the amount is ${formatTaka(e.amount)}.`);
     }
-    const refs = [...Object.keys(e.shares), ...(e.payerId === null ? [] : [e.payerId]), ...(e.personalOf === null ? [] : [e.personalOf])];
+    if (e.payments) {
+      const paid = e.payments.reduce((a, p) => a + p.amount, 0);
+      if (e.payments.some((p) => p.amount <= 0)) throw new BackupError(`Expense "${e.title}" (${e.id}) has a payment that is not above zero.`);
+      if (paid > e.amount) throw new BackupError(`Expense "${e.title}" (${e.id}) has payments of ${formatTaka(paid)} but costs ${formatTaka(e.amount)}.`);
+    }
+    const refs = [...Object.keys(e.shares), ...(e.payerId === null ? [] : [e.payerId]), ...(e.payments ?? []).map((p) => p.payerId), ...(e.personalOf === null ? [] : [e.personalOf])];
     if (refs.some((m) => memberTour.get(m) !== e.tourId)) {
       throw new BackupError(`Expense "${e.title}" (${e.id}) refers to someone who is not on its tour.`);
     }
@@ -184,8 +190,8 @@ function parseBackup(json: string): Backup {
     throw new BackupError('This is not a valid backup. Paste the whole backup text you exported.');
   }
   const d = doc as Rec;
-  if (d.version !== BACKUP_VERSION) {
-    throw new BackupError(`This backup has version ${String(d.version)}, which this app cannot read. It only reads version ${BACKUP_VERSION}.`);
+  if (d.version !== 1 && d.version !== BACKUP_VERSION) {
+    throw new BackupError(`This backup has version ${String(d.version)}, which this app cannot read. It reads versions 1 to ${BACKUP_VERSION}.`);
   }
 
   const tours: Tour[] = list(d, 'tours').map((r, i) => ({
@@ -213,7 +219,20 @@ function parseBackup(json: string): Backup {
     for (const v of Object.values(shares as Rec)) {
       if (!Number.isSafeInteger(v)) fail('expense', i, 'has a share that is not a whole number of paisa');
     }
+    // Backups made before advance payments have none: the expense was paid in full by its payer.
+    let payments: ExpensePayment[] | undefined;
+    if (r.payments !== undefined && r.payments !== null) {
+      if (!Array.isArray(r.payments)) fail('expense', i, 'has no valid "payments"');
+      payments = (r.payments as Rec[]).map((p) => {
+        if (typeof p !== 'object' || p === null) fail('expense', i, 'has a payment that is not readable');
+        return {
+          payerId: id(p, 'payerId', 'expense', i), amount: int(p, 'amount', 'expense', i), date: str(p, 'date', 'expense', i),
+          kind: oneOf(p, 'kind', ['advance', 'balance', 'full'] as const, 'expense', i),
+        };
+      });
+    }
     return {
+      ...(payments ? { payments } : {}),
       id: id(r, 'id', 'expense', i), tourId: tourId(r, 'expense', i), title: str(r, 'title', 'expense', i),
       category: str(r, 'category', 'expense', i), amount: int(r, 'amount', 'expense', i), payerId: idOrNull(r, 'payerId', 'expense', i),
       shares: shares as Record<string, number>, personalOf: r.personalOf === undefined ? null : idOrNull(r, 'personalOf', 'expense', i), date: str(r, 'date', 'expense', i),
@@ -277,8 +296,8 @@ export function importAll(db: Db, json: string): { tours: number; skipped: numbe
       }
       table = 'expenses';
       for (const e of mine(backup.expenses)) {
-        db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, personalOf, date, status, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-          e.id, e.tourId, e.title, e.category, e.amount, e.payerId, JSON.stringify(e.shares), e.personalOf, e.date, e.status, e.updatedAt,
+        db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, personalOf, payments, date, status, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+          e.id, e.tourId, e.title, e.category, e.amount, e.payerId, JSON.stringify(e.shares), e.personalOf, e.payments ? JSON.stringify(e.payments) : null, e.date, e.status, e.updatedAt,
         ]);
       }
       table = 'transfers';
