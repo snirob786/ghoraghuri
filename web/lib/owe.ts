@@ -1,5 +1,6 @@
 // "See what you owe": one person's figures from a personal invite link, and nothing about anyone else (design §8).
 import { categoryTotals } from '@core/money/categories';
+import { paidBy } from '@core/money/payments';
 import { personBreakdown } from '@core/money/person';
 import { plainTaka } from '@core/money/taka';
 import { tripSummary, type TripRows } from './summary';
@@ -18,7 +19,7 @@ export function oweView(invite: Extract<InviteView, { kind: 'personal' }>) {
     name: name(id),
     balance: s.balances[id] ?? 0,
     breakdown: { paid: b.paid, given: b.given, received: b.received, share: b.share },
-    lines: b.expenses.map((e) => ({ id: e.id, title: e.title, date: e.date, paid: e.payerId === id ? e.amount : 0, share: e.shares[id] ?? 0 })),
+    lines: b.expenses.map((e) => ({ id: e.id, title: e.title, date: e.date, paid: paidBy(e, id), share: e.shares[id] ?? 0 })),
     pay: s.payments.filter((p) => p.fromId === id).map((p) => ({ to: name(p.toId), amount: p.amount, bkash: plainTaka(p.amount) })),
     get: s.payments.filter((p) => p.toId === id).map((p) => ({ from: name(p.fromId), amount: p.amount })),
     totals: {

@@ -73,3 +73,22 @@ describe('the trip summary on the web', () => {
     expect(s.personalExpenses.map((e) => e.id)).toEqual(['ep']);
   });
 });
+
+describe('See what you owe, when an expense was paid in parts', () => {
+  // Ayon paid a ৳40 advance on the ৳90 boat; Nirob paid the ৳50 balance.
+  const parts = {
+    ...invite,
+    expenses: [{
+      id: 'e3', title: 'Boat', category: 'Transport', amount: 9000, payer_id: 'mo', shares: { mo: 4500, ma: 4500 }, date: '2026-01-02',
+      payments: [{ payerId: 'ma', amount: 4000, date: '2026-01-01', kind: 'advance' }, { payerId: 'mo', amount: 5000, date: '2026-01-03', kind: 'balance' }],
+    }],
+    transfers: [],
+  };
+  const view = oweView(parts);
+
+  it('counts the advance Ayon paid', () => {
+    expect(view.balance).toBe(4000 - 4500);
+    expect(view.balance).toBe(tripSummary(parts).balances.ma);
+    expect(view.lines).toEqual([{ id: 'e3', title: 'Boat', date: '2026-01-02', paid: 4000, share: 4500 }]);
+  });
+});
