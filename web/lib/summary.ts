@@ -33,6 +33,8 @@ export function phoneService(d: TripData, tour?: Tour) {
     saveExpense: <T,>(x: T) => x,
     saveTransfer: <T,>(x: T) => x,
     addMember: <T,>(x: T) => x,
+    // The web sets waiting or approved itself (rules.ts statusFor), so the phone's own role check stays out of it.
+    myRole: () => 'none' as const,
   };
   return createTourService(repo as unknown as Repo);
 }

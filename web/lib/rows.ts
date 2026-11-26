@@ -1,6 +1,6 @@
 // The one place snake_case database rows become the camelCase shapes the shared money code uses, and back.
 import type { ActivityEntry } from '@core/db/repo';
-import type { EntryStatus, Expense, Member, Tour, Transfer } from '@core/money/types';
+import type { EntryStatus, Expense, ExpensePayment, Member, Tour, Transfer } from '@core/money/types';
 
 type Row = Record<string, unknown>;
 const str = (v: unknown) => (v == null ? '' : String(v));
@@ -34,6 +34,8 @@ export const toExpense = (r: Row): WebExpense => ({
   id: str(r.id), tourId: str(r.tour_id), title: str(r.title), category: str(r.category), amount: paisa(r.amount), payerId: orNull(r.payer_id),
   shares: Object.fromEntries(Object.entries((r.shares ?? {}) as Row).map(([k, v]) => [k, paisa(v)])),
   personalOf: orNull(r.personal_of), date: str(r.date), status: status(r.status), updatedAt: str(r.updated_at), createdBy: orNull(r.created_by),
+  // Absent on older rows: those count as paid in full by payer_id, as on the phone.
+  ...(Array.isArray(r.payments) ? { payments: (r.payments as Row[]).map((p) => ({ ...p, amount: paisa(p.amount) }) as ExpensePayment) } : {}),
 });
 
 export const toTransfer = (r: Row): WebTransfer => ({
@@ -51,6 +53,8 @@ export const toActivity = (r: Row): WebActivity => ({
 export const expenseRow = (e: Expense) => ({
   id: e.id, tour_id: e.tourId, title: e.title, category: e.category, amount: e.amount, payer_id: e.payerId, shares: e.shares,
   personal_of: e.personalOf, date: e.date, status: e.status, updated_at: e.updatedAt,
+  // Left out when there are none, so an edit never wipes an advance another phone recorded.
+  ...(e.payments ? { payments: e.payments } : {}),
 });
 
 export const transferRow = (t: Transfer) => ({
@@ -61,7 +65,7 @@ export const transferRow = (t: Transfer) => ({
 /** Activity values in the phone's shape, so the phone and the web read each other's log entries. */
 export const expenseSnapshot = (e: Expense) => JSON.stringify({
   id: e.id, tourId: e.tourId, title: e.title, category: e.category, amount: e.amount, payerId: e.payerId, shares: e.shares,
-  personalOf: e.personalOf, date: e.date, status: e.status, updatedAt: e.updatedAt,
+  personalOf: e.personalOf, date: e.date, status: e.status, updatedAt: e.updatedAt, ...(e.payments ? { payments: e.payments } : {}),
 });
 
 export const transferSnapshot = (t: Transfer) => JSON.stringify({

@@ -62,3 +62,30 @@ describe('rows to the database', () => {
     });
   });
 });
+
+describe('expenses paid in parts (advance payments)', () => {
+  const payments = [
+    { payerId: 'ma', amount: 4000, date: '2026-01-01', kind: 'advance' as const },
+    { payerId: 'mo', amount: 5000, date: '2026-01-03', kind: 'balance' as const },
+  ];
+  const row = {
+    id: 'e1', tour_id: 't1', title: 'Boat', category: 'Transport', amount: 9000, payer_id: 'mo', shares: { mo: 4500, ma: 4500 },
+    personal_of: null, date: '2026-01-02', status: 'approved', created_by: null, updated_at: 'u', deleted_at: null,
+  };
+
+  it('reads who paid what, with amounts as integer paisa', () => {
+    const e = toExpense({ ...row, payments: [{ ...payments[0], amount: '4000' }, payments[1]] });
+    expect(e.payments).toEqual(payments);
+  });
+
+  it('an older expense with no payments counts as paid in full by its payer', () => {
+    expect(toExpense({ ...row, payments: null })).not.toHaveProperty('payments');
+  });
+
+  it('writes and logs the payments when there are some, and leaves the column alone when there are none', () => {
+    const e = toExpense({ ...row, payments });
+    expect(expenseRow(e).payments).toEqual(payments);
+    expect(JSON.parse(expenseSnapshot(e)).payments).toEqual(payments);
+    expect(expenseRow(toExpense(row))).not.toHaveProperty('payments');
+  });
+});
