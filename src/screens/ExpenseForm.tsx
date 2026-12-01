@@ -19,6 +19,8 @@ import { colors, fontFamily, fontSize, minTap, radius, space, text } from '../th
 import { Button } from '../ui/Button';
 import { DateField } from '../ui/DateField';
 import { FieldMessage } from '../ui/FieldMessage';
+import { NoteField } from '../ui/NoteField';
+import { PhotoField } from '../ui/PhotoField';
 import { ScreenHeader } from '../ui/ScreenHeader';
 
 /** A custom share box may be left blank or 0 (counts as 0); anything unreadable is null. */
@@ -46,6 +48,8 @@ export default function ExpenseForm() {
 
   const [amountText, setAmountText] = useState(existing ? plainAmount(existing.amount) : '');
   const [title, setTitle] = useState(existing?.title ?? '');
+  const [note, setNote] = useState(existing?.note ?? '');
+  const [photos, setPhotos] = useState<string[]>(() => (existing ? service.photos('expense', existing.id).map((p) => p.file) : []));
   const [category, setCategory] = useState(existing?.category ?? DEFAULT_CATEGORIES[0]);
   const [addedCategories, setAddedCategories] = useState<string[]>([]);
   // A new expense starts with the pot holder as payer when there is exactly one.
@@ -84,12 +88,12 @@ export default function ExpenseForm() {
   const [amountLeft, setAmountLeft] = useState(false);
   const [shown, setShown] = useState<Field | null>(null);
 
-  const snapshot = JSON.stringify([amountText, title, category, payerId, date, sharedIds, custom, customText, personal, parts, rows]);
+  const snapshot = JSON.stringify([amountText, title, category, payerId, date, sharedIds, custom, customText, personal, parts, rows, note, photos]);
   const [initialSnapshot] = useState(snapshot);
   const guard = useLeaveGuard(snapshot !== initialSnapshot);
   const fields = useFieldScroll<Field>();
 
-  useEffect(() => setError(''), [amountText, title, category, payerId, date, sharedIds, custom, customText, personal, parts, rows]);
+  useEffect(() => setError(''), [amountText, title, category, payerId, date, sharedIds, custom, customText, personal, parts, rows, note, photos]);
 
   if (expenseId && !existing) {
     return (
@@ -177,10 +181,11 @@ export default function ExpenseForm() {
       customShares: !personal && custom ? customShares : undefined,
       personal,
       date,
+      note,
     };
     try {
-      if (existing) service.updateExpense(existing.id, input);
-      else service.addExpense(input);
+      const saved = existing ? service.updateExpense(existing.id, input) : service.addExpense(input);
+      service.setPhotos(id, 'expense', saved.id, photos);
       snackbar.show(`Expense saved · ${formatTaka(amount)}`);
       guard.leave(() => router.back());
     } catch (e) {
@@ -314,6 +319,9 @@ export default function ExpenseForm() {
           <FieldMessage message={messageFor('split')} />
         </View>
         )}
+
+        <NoteField value={note} onChange={setNote} />
+        <PhotoField files={photos} onChange={setPhotos} />
 
         {existing ? (
           confirmDelete ? (

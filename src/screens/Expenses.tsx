@@ -21,7 +21,7 @@ import { Figures, SummaryPanel } from '../ui/Summary';
 
 const MAX_CHIPS = 4; // including "All"
 
-type Loaded = { summary: TourSummary; edited: Set<string>; tourName: string };
+type Loaded = { summary: TourSummary; edited: Set<string>; tourName: string; photoCount: Map<string, number> };
 
 function orderedCategories(expenses: Expense[]): string[] {
   const used = new Set(expenses.map((e) => e.category));
@@ -41,6 +41,12 @@ function groupByDay(expenses: Expense[]): { date: string; items: Expense[] }[] {
   return groups;
 }
 
+/** One quiet line under a row when the entry has a note or photos. */
+function extraLine(note: string | undefined, photos: number) {
+  const parts = [note?.trim(), photos > 0 ? `${photos} ${photos === 1 ? 'photo' : 'photos'}` : ''].filter(Boolean);
+  return parts.length ? <Text numberOfLines={1} style={styles.extra}>{parts.join(' · ')}</Text> : null;
+}
+
 export default function Expenses() {
   const router = useRouter();
   const service = useTourService();
@@ -57,7 +63,9 @@ export default function Expenses() {
           .filter((a) => a.entityType === 'expense' && a.action === 'edit')
           .map((a) => a.entityId),
       );
-      setData({ summary: service.tourSummary(id), edited, tourName: service.getTour(id)?.name ?? '' });
+      const photoCount = new Map<string, number>();
+      for (const a of service.tourPhotos(id)) photoCount.set(a.ownerId, (photoCount.get(a.ownerId) ?? 0) + 1);
+      setData({ summary: service.tourSummary(id), edited, tourName: service.getTour(id)?.name ?? '', photoCount });
     }, [service, id]),
   );
 
@@ -68,7 +76,7 @@ export default function Expenses() {
 
   if (!data) return <View style={styles.screen} />;
 
-  const { summary, edited, tourName } = data;
+  const { summary, edited, tourName, photoCount } = data;
   const header = <ScreenHeader eyebrow={tourName} title="Expenses" />;
   const goToForm = (expenseId?: string) =>
     router.push(`/tour/${id}/expense-form${expenseId ? `?expenseId=${expenseId}` : ''}`);
@@ -132,6 +140,7 @@ export default function Expenses() {
                       ? `Personal · ${names.get(e.personalOf) ?? 'Someone'}`
                       : `${paymentLine(e, names, { due: false })} · shared by ${Object.keys(e.shares).length}`
                   }
+                  detail={extraLine(e.note, photoCount.get(e.id) ?? 0)}
                   onPress={() => goToForm(e.id)}
                   right={
                     <View style={styles.amount}>
@@ -162,6 +171,7 @@ const styles = StyleSheet.create({
   card: { borderTopWidth: 1, borderTopColor: colors.line },
   amount: { alignItems: 'flex-end' },
   edited: { fontFamily: fontFamily.medium, fontSize: 12, color: colors.muted },
+  extra: { fontFamily: fontFamily.medium, fontSize: 12, color: colors.muted, marginTop: 2 },
   due: { fontFamily: fontFamily.bold, fontSize: 12, color: colors.owes, fontVariant: ['tabular-nums'] },
   fabButton: { minHeight: 56, borderRadius: radius.card, elevation: 3 },
   fab: { position: 'absolute', right: space.lg, bottom: space.lg },
