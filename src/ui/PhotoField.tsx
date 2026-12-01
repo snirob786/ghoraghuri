@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { photoExists, photoUri, pickPhotos, type PhotoSource } from '../platform/photos';
 import { MAX_PHOTOS } from '../services/tourService';
-import { colors, fontFamily, fontSize, minTap, radius, space } from '../theme/tokens';
+import { colors, fontFamily, fontSize, radius, space } from '../theme/tokens';
 import { FieldMessage } from './FieldMessage';
 import { Icon } from './Icon';
 import { PhotoViewer } from './PhotoViewer';
