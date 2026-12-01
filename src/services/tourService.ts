@@ -6,11 +6,20 @@ import { settlePayments } from '../money/settle';
 import type { Payment } from '../money/settle';
 import { checkCustomSplit, equalSplit } from '../money/split';
 import { formatTaka } from '../money/taka';
-import type { EntryStatus, Expense, ExpensePayment, Member, Paisa, Tour, Transfer } from '../money/types';
+import type { Attachment, EntryStatus, Expense, ExpensePayment, Member, OwnerType, Paisa, Tour, Transfer } from '../money/types';
 
 export type { ActivityEntry };
 
 export const MAX_MEMBERS = 15;
+/** Photos one entry can hold. */
+export const MAX_PHOTOS = 10;
+const MAX_NOTE = 2000;
+
+function cleanNote(note: string): string {
+  const trimmed = note.trim();
+  if (trimmed.length > MAX_NOTE) throw new ValidationError(`A note can have up to ${MAX_NOTE} characters.`);
+  return trimmed;
+}
 
 export class ValidationError extends Error {
   constructor(message: string) {
@@ -44,6 +53,8 @@ export interface ExpenseInput {
   /** Paid from `payerId`'s own personal money: not split, and kept out of the tour's balances and totals. */
   personal?: boolean;
   date: string;
+  /** Free text; left out on an edit keeps the old one. */
+  note?: string;
 }
 
 export interface TourSummary {
@@ -286,7 +297,7 @@ export function createTourService(repo: Repo) {
     },
 
     /** `userId` links the new person to an account found by search (shared trips only). */
-    addMember(tourId: string, name: string, isPotHolder: boolean, userId: string | null = null): Member {
+    addMember(tourId: string, name: string, isPotHolder: boolean, userId: string | null = null, note = ''): Member {
       requireTour(tourId);
       const trimmed = name.trim();
       if (!trimmed) throw new ValidationError('Member name is required.');
@@ -297,7 +308,7 @@ export function createTourService(repo: Repo) {
       if (existing.filter((m) => !m.removed).length >= MAX_MEMBERS) {
         throw new ValidationError(`A tour can have at most ${MAX_MEMBERS} members.`);
       }
-      return repo.addMember({ tourId, name: trimmed, isPotHolder, isOwner: false, removed: false, userId });
+      return repo.addMember({ tourId, name: trimmed, isPotHolder, isOwner: false, removed: false, userId, note: cleanNote(note) });
     },
 
     removeMember(tourId: string, memberId: string): Member {
@@ -334,6 +345,35 @@ export function createTourService(repo: Repo) {
     },
 
     /** The person's own money for this tour (0 clears it). Personal expenses are taken off it. */
+    setMemberNote(tourId: string, memberId: string, note: string): Member {
+      const member = repo.listMembers(tourId).find((m) => m.id === memberId);
+      if (!member) throw new ValidationError('Member not found.');
+      return repo.updateMember({ ...member, note: cleanNote(note) });
+    },
+
+    setTransferNote(id: string, note: string): Transfer {
+      if (!repo.getTransfer(id)) throw new ValidationError('Transfer not found.');
+      return repo.updateTransferNote(id, cleanNote(note));
+    },
+
+    photos(ownerType: OwnerType, ownerId: string): Attachment[] {
+      return repo.listAttachments(ownerType, ownerId);
+    },
+
+    tourPhotos(tourId: string): Attachment[] {
+      return repo.listTourAttachments(tourId);
+    },
+
+    /** Makes the entry's photos exactly `files`, in that order. Photos already stored keep their rows. */
+    setPhotos(tourId: string, ownerType: OwnerType, ownerId: string, files: string[]): void {
+      if (files.length > MAX_PHOTOS) throw new ValidationError(`An entry can have up to ${MAX_PHOTOS} photos.`);
+      const have = repo.listAttachments(ownerType, ownerId);
+      const keep = new Set(files);
+      for (const a of have) if (!keep.has(a.file)) repo.removeAttachment(a.id);
+      const stored = new Set(have.filter((a) => keep.has(a.file)).map((a) => a.file));
+      for (const file of files) if (!stored.has(file)) repo.addAttachment({ tourId, ownerType, ownerId, file });
+    },
+
     setPersonalFund(tourId: string, memberId: string, amount: Paisa): Member {
       const member = memberMap(tourId).get(memberId);
       if (!member) throw new ValidationError('Member not found.');
@@ -344,7 +384,7 @@ export function createTourService(repo: Repo) {
 
     addExpense(input: ExpenseInput): Expense {
       requireTour(input.tourId);
-      return repo.saveExpense({ ...buildExpense(input, new Set()), status: statusFor(input.tourId, !!input.personal) });
+      return repo.saveExpense({ ...buildExpense(input, new Set()), note: cleanNote(input.note ?? ''), status: statusFor(input.tourId, !!input.personal) });
     },
 
     updateExpense(id: string, input: ExpenseInput): Expense {
@@ -353,7 +393,9 @@ export function createTourService(repo: Repo) {
       const keep = new Set(Object.keys(old.shares));
       for (const q of paymentsOf(old)) keep.add(q.payerId);
       if (old.personalOf) keep.add(old.personalOf);
-      return repo.saveExpense({ ...buildExpense(input, keep), id, status: statusFor(input.tourId, !!input.personal) });
+      return repo.saveExpense({
+        ...buildExpense(input, keep), id, note: input.note === undefined ? old.note ?? '' : cleanNote(input.note), status: statusFor(input.tourId, !!input.personal),
+      });
     },
 
     deleteExpense(id: string): void {
