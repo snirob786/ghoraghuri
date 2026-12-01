@@ -40,6 +40,12 @@ describe('Backup screen', () => {
     expect(screen.getByText(/stored only on this phone/)).toBeTruthy();
   });
 
+  it('says notes are in the backup and photos are not', async () => {
+    const { ui } = await setupApp();
+    await render(ui(<Backup />));
+    expect(screen.getByText('Notes are saved in the backup. Photos are not: they stay on this phone only.')).toBeTruthy();
+  });
+
   it('has a Backup header and a Back arrow', async () => {
     const { ui } = await setupApp();
     await render(ui(<Backup />));
