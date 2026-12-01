@@ -12,7 +12,6 @@ import { useTourService } from '../providers/providers';
 import type { TourSummary } from '../services/tourService';
 import { ownerSentence, ownerSentenceText, personalMoneyText, visiblePots } from '../summary/format';
 import { colors, fontFamily, fontSize, space, tabular, text } from '../theme/tokens';
-import { MergeSection } from '../features/people/CloudPeople';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { ListRow } from '../ui/ListRow';
 import { Money } from '../ui/Money';
@@ -187,8 +186,6 @@ export default function Person() {
             ))}
           </Section>
         ) : null}
-        {/* The page may be about the row that goes away, so a finished merge returns to People. */}
-        <MergeSection tourId={id} member={member} members={summary.members} onDone={() => router.back()} />
       </ScrollView>
     </View>
   );

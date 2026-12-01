@@ -58,48 +58,6 @@ Never uninstall the app or clear its data to "fix" an install: that deletes ever
 
 **Upgrading from the earlier Expo build:** that build kept its database at a different path. Tours created in it do not appear in this build. They are still on the phone as long as the app is not uninstalled or cleared.
 
-## Cloud sign-in and sync
-
-Sign-in (Google or an emailed code) and syncing trips through Supabase stay switched off until three values are filled in, in `src/cloud/config.ts`. While any of them is empty, the app works fully offline as before, and the Tours screen shows "Cloud sign-in is not set up yet".
-
-1. **Supabase project.** Push the schema with `supabase link --project-ref <ref>` and then `supabase db push` (migrations are in `supabase/migrations`). Then copy, from Project Settings > API:
-   - `supabaseUrl`: the Project URL.
-   - `supabaseAnonKey`: the `anon` `public` key. It is meant to be public: row security protects the data. **Never** put the `service_role` key in the app.
-2. **Google.** In Google Cloud console > APIs & Services > Credentials, create two OAuth clients:
-   - A **Web application** client. Its client id is `googleWebClientId`. Put this id and its secret in Supabase > Authentication > Providers > Google.
-   - An **Android** client for package `com.ghoraghuri.app` with the SHA-1 of the key that signs the APK (`cd android && ./gradlew signingReport`). Without it, Google sign-in fails with `DEVELOPER_ERROR`. A new signing key needs a new SHA-1 here.
-3. **Email codes.** In Supabase > Authentication > Email Templates > Magic Link, put the code in the email, for example `Your Ghoraghuri code is {{ .Token }}`. The app asks for the 6-digit code, so no link or deep link is needed. Set up custom SMTP (for example Resend) before real use, because the built-in mailer sends only a few emails an hour.
-4. Rebuild the APK. These values are compiled into the app, so commit them only if you are happy for them to be public. The anon key is public anyway, but keep the repository private if you prefer.
-
-How it works on the phone: the login session is kept in the Android Keystore (`react-native-keychain`), not in the trip database or in backups. Sync runs when the app starts, when it comes back to the front, a few seconds after each change, and when you pull down on Tours. Every row is sent with the server version it was based on, so the phone's clock never decides which edit wins. The server side is `sync_push` and `sync_pull` in `supabase/migrations/20261124000000_sync.sql`, tested by `supabase test db`.
-
-### Invite links
-
-The owner shares links from People ("Invite link" for the whole trip, "Invite Ayon" for one name). A link is `<webBaseUrl>/j/<token>`, with `webBaseUrl` in `src/cloud/config.ts` (the website's address, no trailing slash). While `webBaseUrl` is empty the app shares `ghoraghuri://j/<token>`, which opens only on phones with the app installed. The app already opens `ghoraghuri://j/<token>` links (intent filter in `android/app/src/main/AndroidManifest.xml`) and, once `webBaseUrl` is set, it also reads `https` links handed to it.
-
-To make `https` links open the app straight away (Android App Links), once the domain and the release signing key are final:
-
-1. Get the SHA-256 fingerprint of the key that signs the release APK: `cd android && ./gradlew signingReport`.
-2. Serve `https://<domain>/.well-known/assetlinks.json` from the website:
-
-   ```json
-   [{ "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": { "namespace": "android_app", "package_name": "com.ghoraghuri.app",
-                  "sha256_cert_fingerprints": ["<SHA-256 from step 1>"] } }]
-   ```
-3. Add this inside the `MainActivity` `<activity>` in `AndroidManifest.xml`, with your domain, and rebuild:
-
-   ```xml
-   <intent-filter android:autoVerify="true">
-       <action android:name="android.intent.action.VIEW" />
-       <category android:name="android.intent.category.DEFAULT" />
-       <category android:name="android.intent.category.BROWSABLE" />
-       <data android:scheme="https" android:host="<domain>" android:pathPrefix="/j/" />
-   </intent-filter>
-   ```
-
-Without these steps an `https` link opens the website, which offers "Get the app".
-
 ## iPhone
 
 Not set up yet. Before the first iPhone build, run `bundle install` and `cd ios && bundle exec pod install`, add the fonts in `assets/fonts` to the Xcode target and to `UIAppFonts` in `Info.plist`, and add the app icon images. Building needs Xcode and an Apple Developer account (US$99 per year).
