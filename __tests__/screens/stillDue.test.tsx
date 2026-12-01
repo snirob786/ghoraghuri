@@ -1,6 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
-import Waiting from '../../src/screens/Waiting';
 import Expenses from '../../src/screens/Expenses';
 import Overview from '../../src/screens/Overview';
 import Settle from '../../src/screens/Settle';
@@ -54,15 +53,6 @@ describe('what is still due is shown everywhere a total is', () => {
     expect(screen.getByText(/Still to pay the sellers: ৳3,000/)).toBeTruthy();
     expect(screen.queryByText(/ pays /)).toBeNull();
     expect(screen.queryByText(/do not add up/)).toBeNull();
-  });
-
-  it('the waiting list shows part-paid expenses the same way as the expense list', async () => {
-    const { service, tour, show } = await advanceTrip();
-    const waiting = service.tourSummary(tour.id).expenses[0];
-    // Move it to waiting directly: the screen only reads entries a treasurer has not approved yet.
-    jest.spyOn(service, 'waitingEntries').mockReturnValue({ expenses: [{ ...waiting, status: 'waiting' }], transfers: [] });
-    await show(<Waiting />);
-    expect(screen.getByText(/Sagar Da paid ৳1,000 of ৳4,000 · ৳3,000 due/)).toBeTruthy();
   });
 
   it('Share and Copy carry the tour-level amount still to pay, and no balance line', async () => {

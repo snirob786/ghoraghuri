@@ -10,7 +10,6 @@ import { colors, fontFamily, fontSize, minTap, radius, space, text } from '../th
 import { Avatar } from '../ui/Avatar';
 import { OwesBar } from '../ui/OwesBar';
 import { Button } from '../ui/Button';
-import { FindPerson, InvitesAndClaims } from '../features/people/CloudPeople';
 import { FieldMessage } from '../ui/FieldMessage';
 import { Icon } from '../ui/Icon';
 import { Money } from '../ui/Money';
@@ -153,9 +152,7 @@ export default function People() {
           />
         </View>
         {atCap ? <Text style={styles.error}>{`A tour can have up to ${MAX_MEMBERS} people.`}</Text> : null}
-        {!atCap ? <FindPerson tourId={id} members={summary.members} onChanged={() => setSummary(service.tourSummary(id))} /> : null}
       </View>
-      <InvitesAndClaims tourId={id} tourName={tourName} members={summary.members} onChanged={() => setSummary(service.tourSummary(id))} />
 
       <View style={styles.list}>
         {active.map((m) => (
