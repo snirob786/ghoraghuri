@@ -8,6 +8,7 @@ import MoneyIn from '../screens/MoneyIn';
 import NewTour from '../screens/NewTour';
 import Person from '../screens/Person';
 import Tours from '../screens/Tours';
+import TransferDetails from '../screens/TransferDetails';
 import { colors } from '../theme/tokens';
 import TourTabs from './tourTabs';
 
@@ -30,6 +31,7 @@ export default function AppNavigator({ initialState }: { initialState?: InitialS
         <Stack.Screen name="Person" component={Person} />
         <Stack.Screen name="EditTour" component={EditTour} />
         <Stack.Screen name="Activity" component={Activity} />
+        <Stack.Screen name="TransferDetails" component={TransferDetails} />
       </Stack.Navigator>
     </NavigationContainer>
   );

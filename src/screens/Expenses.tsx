@@ -14,6 +14,7 @@ import { Button } from '../ui/Button';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { Chip } from '../ui/Chip';
 import { EmptyState } from '../ui/EmptyState';
+import { extraLine } from '../ui/extraLine';
 import { ListRow } from '../ui/ListRow';
 import { Money } from '../ui/Money';
 import { ScreenHeader } from '../ui/ScreenHeader';
@@ -39,12 +40,6 @@ function groupByDay(expenses: Expense[]): { date: string; items: Expense[] }[] {
     else groups.push({ date: e.date, items: [e] });
   }
   return groups;
-}
-
-/** One quiet line under a row when the entry has a note or photos. */
-function extraLine(note: string | undefined, photos: number) {
-  const parts = [note?.trim(), photos > 0 ? `${photos} ${photos === 1 ? 'photo' : 'photos'}` : ''].filter(Boolean);
-  return parts.length ? <Text numberOfLines={1} style={styles.extra}>{parts.join(' · ')}</Text> : null;
 }
 
 export default function Expenses() {
@@ -171,7 +166,6 @@ const styles = StyleSheet.create({
   card: { borderTopWidth: 1, borderTopColor: colors.line },
   amount: { alignItems: 'flex-end' },
   edited: { fontFamily: fontFamily.medium, fontSize: 12, color: colors.muted },
-  extra: { fontFamily: fontFamily.medium, fontSize: 12, color: colors.muted, marginTop: 2 },
   due: { fontFamily: fontFamily.bold, fontSize: 12, color: colors.owes, fontVariant: ['tabular-nums'] },
   fabButton: { minHeight: 56, borderRadius: radius.card, elevation: 3 },
   fab: { position: 'absolute', right: space.lg, bottom: space.lg },

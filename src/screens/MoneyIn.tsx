@@ -15,7 +15,10 @@ import { Button } from '../ui/Button';
 import { DateField } from '../ui/DateField';
 import { FieldMessage } from '../ui/FieldMessage';
 import { ScreenHeader } from '../ui/ScreenHeader';
+import { extraLine } from '../ui/extraLine';
 import { ListRow } from '../ui/ListRow';
+import { NoteField } from '../ui/NoteField';
+import { PhotoField } from '../ui/PhotoField';
 
 type Field = 'amount' | 'holder' | 'giver';
 
@@ -42,18 +45,19 @@ export default function MoneyIn() {
   const [fromId, setFromId] = useState('');
   const [date, setDate] = useState(todayIso());
   const [note, setNote] = useState('');
+  const [photos, setPhotos] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [amountLeft, setAmountLeft] = useState(false);
   const [shown, setShown] = useState<Field | null>(null);
   const busy = useRef(false);
 
-  const snapshot = JSON.stringify([amountText, toId, fromId, date, note]);
+  const snapshot = JSON.stringify([amountText, toId, fromId, date, note, photos]);
   const [initialSnapshot] = useState(snapshot);
   const guard = useLeaveGuard(snapshot !== initialSnapshot);
   const fields = useFieldScroll<Field>();
 
-  useEffect(() => setError(''), [fromId, toId, amountText, date, note]);
+  useEffect(() => setError(''), [fromId, toId, amountText, date, note, photos]);
 
   const amount = parseTaka(amountText);
   // The treasurer may add their own money too; that is a contribution from them to themselves.
@@ -85,7 +89,8 @@ export default function MoneyIn() {
     busy.current = true;
     setSaving(true);
     try {
-      service.recordContribution(id, fromId, toId, amount, date, note.trim());
+      const saved = service.recordContribution(id, fromId, toId, amount, date, note);
+      service.setPhotos(id, 'transfer', saved.id, photos);
       snackbar.show(`Added to tour budget · ${formatTaka(amount)}`);
       guard.leave(() => router.back());
     } catch (e) {
@@ -167,16 +172,8 @@ export default function MoneyIn() {
         <Text style={styles.label}>Date</Text>
         <DateField label="Date" value={date} onChange={(v) => v && setDate(v)} shortcuts={['today', 'yesterday']} />
 
-        <Text style={styles.label}>Note (optional)</Text>
-        <TextInput
-          accessibilityLabel="Note"
-          value={note}
-          onChangeText={setNote}
-          returnKeyType="done"
-          placeholder="e.g. First instalment"
-          placeholderTextColor={colors.grey}
-          style={styles.input}
-        />
+        <NoteField value={note} onChange={setNote} placeholder="e.g. First instalment" />
+        <PhotoField files={photos} onChange={setPhotos} />
 
         {received.length > 0 ? (
           <View style={styles.list}>
@@ -194,8 +191,17 @@ export default function MoneyIn() {
                   <ListRow
                     title={line}
                     subtitle={t.note ? `${dayLabel(t.date)} · ${t.note}` : dayLabel(t.date)}
+                    detail={extraLine('', service.photos('transfer', t.id).length)}
                     right={
                       confirmDeleteId === t.id ? null : (
+                        <View style={styles.rowButtons}>
+                        <Button
+                          title="Details"
+                          variant="outline"
+                          accessibilityLabel={`Details, ${line}`}
+                          style={styles.small}
+                          onPress={() => router.push(`/tour/${id}/transfer?transferId=${t.id}`)}
+                        />
                         <Button
                           title="Delete"
                           variant="outline"
@@ -203,6 +209,7 @@ export default function MoneyIn() {
                           style={styles.small}
                           onPress={() => setConfirmDeleteId(t.id)}
                         />
+                        </View>
                       )
                     }
                   />
@@ -252,6 +259,7 @@ const styles = StyleSheet.create({
   noHolder: { gap: space.sm, alignItems: 'flex-start' },
   list: { marginTop: space.lg, borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.surface },
   section: { fontFamily: fontFamily.extrabold, fontSize: fontSize.callout, color: colors.forest, padding: space.md },
+  rowButtons: { flexDirection: 'row', gap: space.sm },
   small: { minHeight: minTap, paddingHorizontal: space.md },
   confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md },
   confirmText: { flex: 1 },
