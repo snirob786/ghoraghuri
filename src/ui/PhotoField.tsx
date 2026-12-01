@@ -1,16 +1,15 @@
-import { Camera, ImagePlus, X } from 'lucide-react-native';
+import { Camera, Image as ImageIcon, ImageOff, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { photoExists, photoUri, pickPhotos, type PhotoSource } from '../platform/photos';
 import { MAX_PHOTOS } from '../services/tourService';
 import { colors, fontFamily, fontSize, minTap, radius, space } from '../theme/tokens';
-import { Button } from './Button';
 import { FieldMessage } from './FieldMessage';
 import { Icon } from './Icon';
 import { PhotoViewer } from './PhotoViewer';
 import { ripple, withPressed } from './press';
 
-const THUMB = 72;
+const TILE = 76;
 
 function Thumb({ file, n, onOpen, onRemove }: { file: string; n: number; onOpen: () => void; onRemove: () => void }) {
   const [missing, setMissing] = useState(false);
@@ -20,15 +19,22 @@ function Thumb({ file, n, onOpen, onRemove }: { file: string; n: number; onOpen:
     return () => { live = false; };
   }, [file]);
   return (
-    <View style={styles.thumbWrap}>
+    <View style={styles.tile}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Open photo ${n}`}
         onPress={missing ? undefined : onOpen}
         android_ripple={ripple}
-        style={styles.thumb}
+        style={[styles.fill, styles.thumb]}
       >
-        {missing ? <Text style={styles.missing}>Photo missing</Text> : <Image source={{ uri: photoUri(file) }} onError={() => setMissing(true)} style={styles.image} />}
+        {missing ? (
+          <>
+            <Icon icon={ImageOff} size={20} color={colors.muted} />
+            <Text style={styles.missing}>Photo missing</Text>
+          </>
+        ) : (
+          <Image source={{ uri: photoUri(file) }} onError={() => setMissing(true)} style={styles.fill} />
+        )}
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={`Remove photo ${n}`} onPress={onRemove} hitSlop={10} style={styles.remove}>
         <Icon icon={X} size={14} color={colors.surface} />
@@ -39,14 +45,12 @@ function Thumb({ file, n, onOpen, onRemove }: { file: string; n: number; onOpen:
 
 /** Up to 10 photos for an entry. Controlled: it only edits the list of file names; the form saves them. */
 export function PhotoField({ files, onChange }: { files: string[]; onChange: (files: string[]) => void }) {
-  const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [viewing, setViewing] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
   const room = MAX_PHOTOS - files.length;
 
   async function add(source: PhotoSource) {
-    setChoosing(false);
     setBusy(true);
     setMessage('');
     const res = await pickPhotos(source, room);
@@ -55,39 +59,36 @@ export function PhotoField({ files, onChange }: { files: string[]; onChange: (fi
     if (res.error) setMessage(res.error);
   }
 
+  const action = (label: string, source: PhotoSource, glyph: typeof Camera) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: busy }}
+      disabled={busy}
+      onPress={() => add(source)}
+      android_ripple={ripple}
+      style={withPressed(styles.action)}
+    >
+      <Icon icon={glyph} size={24} color={colors.teal} />
+      <Text style={styles.actionText} numberOfLines={2}>{label}</Text>
+    </Pressable>
+  );
+
   return (
     <View style={styles.field}>
       <View style={styles.head}>
-        <Text style={styles.label}>Photos (optional)</Text>
-        {files.length > 0 ? <Text style={styles.count}>{`${files.length} of ${MAX_PHOTOS}`}</Text> : null}
+        <Text style={styles.label}>Photos</Text>
+        <Text style={styles.optional}>{files.length > 0 ? `${files.length} of ${MAX_PHOTOS}` : 'Optional'}</Text>
       </View>
       <View style={styles.strip}>
+        {room > 0 ? action('Take photo', 'camera', Camera) : null}
+        {room > 0 ? action('From gallery', 'gallery', ImageIcon) : null}
         {files.map((f, i) => (
-          <Thumb key={f} file={f} n={i + 1} onOpen={() => setViewing(photoUri(f))} onRemove={() => onChange(files.filter((x) => x !== f))} />
+          <Thumb key={f} file={f} n={i + 1} onOpen={() => setViewing(i)} onRemove={() => onChange(files.filter((x) => x !== f))} />
         ))}
-        {room > 0 ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Add photo"
-            accessibilityState={{ disabled: busy }}
-            disabled={busy}
-            onPress={() => setChoosing((c) => !c)}
-            android_ripple={ripple}
-            style={withPressed(styles.add)}
-          >
-            <Icon icon={ImagePlus} size={24} color={colors.teal} />
-            <Text style={styles.addText}>{busy ? 'Saving…' : 'Add'}</Text>
-          </Pressable>
-        ) : null}
       </View>
-      {choosing ? (
-        <View style={styles.choices}>
-          <Button title="Take photo" variant="outline" onPress={() => add('camera')} style={styles.choice} />
-          <Button title="From gallery" variant="outline" onPress={() => add('gallery')} style={styles.choice} />
-        </View>
-      ) : null}
       <FieldMessage message={message} />
-      <PhotoViewer uri={viewing} onClose={() => setViewing(null)} />
+      <PhotoViewer uris={files.map(photoUri)} start={viewing} onClose={() => setViewing(null)} />
     </View>
   );
 }
@@ -96,15 +97,19 @@ const styles = StyleSheet.create({
   field: { gap: space.sm },
   head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: space.sm },
   label: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest },
-  count: { fontFamily: fontFamily.medium, fontSize: fontSize.label, color: colors.muted },
+  optional: { fontFamily: fontFamily.medium, fontSize: fontSize.label, color: colors.muted },
   strip: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  thumbWrap: { width: THUMB, height: THUMB },
-  thumb: { width: THUMB, height: THUMB, borderRadius: radius.button, overflow: 'hidden', backgroundColor: colors.tealTint, alignItems: 'center', justifyContent: 'center' },
-  image: { width: THUMB, height: THUMB },
-  missing: { fontFamily: fontFamily.medium, fontSize: 11, color: colors.muted, textAlign: 'center', paddingHorizontal: 4 },
-  remove: { position: 'absolute', top: -6, right: -6, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.forest, alignItems: 'center', justifyContent: 'center' },
-  add: { width: THUMB, height: THUMB, minHeight: minTap, borderRadius: radius.button, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.teal, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  addText: { fontFamily: fontFamily.semibold, fontSize: fontSize.small, color: colors.teal },
-  choices: { flexDirection: 'row', gap: space.sm },
-  choice: { flex: 1 },
+  tile: { width: TILE, height: TILE },
+  fill: { width: TILE, height: TILE },
+  thumb: { borderRadius: radius.button, overflow: 'hidden', backgroundColor: colors.tealTint, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  missing: { fontFamily: fontFamily.medium, fontSize: fontSize.small, color: colors.muted, textAlign: 'center', paddingHorizontal: 4 },
+  remove: {
+    position: 'absolute', top: 4, right: 4, width: 26, height: 26, borderRadius: 13,
+    backgroundColor: colors.forest, borderWidth: 2, borderColor: colors.surface, alignItems: 'center', justifyContent: 'center',
+  },
+  action: {
+    width: TILE, minHeight: TILE, borderRadius: radius.button, borderWidth: 1.5, borderColor: colors.teal, borderStyle: 'dashed',
+    backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: space.sm, paddingHorizontal: 4,
+  },
+  actionText: { fontFamily: fontFamily.semibold, fontSize: fontSize.small, color: colors.teal, textAlign: 'center' },
 });

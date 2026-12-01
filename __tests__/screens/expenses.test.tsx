@@ -637,7 +637,6 @@ describe('Expense form: money-path safety', () => {
 describe('note and photos on an expense', () => {
   async function addPhotos(...files: string[]) {
     pickPhotos.mockResolvedValueOnce({ files });
-    await fireEvent.press(screen.getByRole('button', { name: 'Add photo' }));
     await fireEvent.press(screen.getByRole('button', { name: 'From gallery' }));
     await act(async () => {});
   }
@@ -690,7 +689,6 @@ describe('note and photos on an expense', () => {
     const { service, tour } = await openForm();
     await fillBasics('500');
     pickPhotos.mockResolvedValueOnce({ files: [], error: 'The photos could not be saved on this phone.' });
-    await fireEvent.press(screen.getByRole('button', { name: 'Add photo' }));
     await fireEvent.press(screen.getByRole('button', { name: 'From gallery' }));
     await act(async () => {});
     expect(screen.getByText('The photos could not be saved on this phone.')).toBeTruthy();

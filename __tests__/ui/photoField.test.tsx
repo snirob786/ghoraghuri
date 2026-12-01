@@ -28,7 +28,6 @@ it('adding from the gallery appends the picked files and reports the new list', 
   pick.mockResolvedValue({ files: ['new.jpg'] });
   const onChange = jest.fn();
   await render(<Harness start={['a.jpg']} onChange={onChange} />);
-  await fireEvent.press(screen.getByRole('button', { name: 'Add photo' }));
   await fireEvent.press(screen.getByRole('button', { name: 'From gallery' }));
   await act(async () => {});
   expect(pick).toHaveBeenCalledWith('gallery', 9);
@@ -39,15 +38,15 @@ it('adding from the gallery appends the picked files and reports the new list', 
 it('the camera choice asks for the camera', async () => {
   pick.mockResolvedValue({ files: [] });
   await render(<Harness />);
-  await fireEvent.press(screen.getByRole('button', { name: 'Add photo' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Take photo' }));
   await act(async () => {});
   expect(pick).toHaveBeenCalledWith('camera', 10);
 });
 
-it('has no Add control at 10 photos', async () => {
+it('has no Take photo or From gallery at 10 photos', async () => {
   await render(<Harness start={ten} />);
-  expect(screen.queryByRole('button', { name: 'Add photo' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Take photo' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'From gallery' })).toBeNull();
   expect(screen.getByText('10 of 10')).toBeTruthy();
 });
 
@@ -62,7 +61,6 @@ it('a cancelled pick changes nothing and shows no message', async () => {
   pick.mockResolvedValue({ files: [] });
   const onChange = jest.fn();
   await render(<Harness start={['a.jpg']} onChange={onChange} />);
-  await fireEvent.press(screen.getByRole('button', { name: 'Add photo' }));
   await fireEvent.press(screen.getByRole('button', { name: 'From gallery' }));
   await act(async () => {});
   expect(onChange).not.toHaveBeenCalled();
@@ -73,7 +71,6 @@ it('shows the message a pick returns, and still keeps the files that worked', as
   pick.mockResolvedValue({ files: ['ok.jpg'], error: '1 photo could not be saved.' });
   const onChange = jest.fn();
   await render(<Harness onChange={onChange} />);
-  await fireEvent.press(screen.getByRole('button', { name: 'Add photo' }));
   await fireEvent.press(screen.getByRole('button', { name: 'From gallery' }));
   await act(async () => {});
   expect(onChange).toHaveBeenCalledWith(['ok.jpg']);
@@ -93,12 +90,13 @@ it('tapping a photo opens it full screen and Close photo closes it', async () =>
   await act(async () => {});
   await fireEvent.press(screen.getByRole('button', { name: 'Open photo 1' }));
   expect(screen.getByRole('button', { name: 'Close photo' })).toBeTruthy();
+  expect(screen.getByText('1 of 1')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Close photo' }));
   expect(screen.queryByRole('button', { name: 'Close photo' })).toBeNull();
 });
 
-it('PhotoViewer renders nothing without a uri', async () => {
-  await render(<PhotoViewer uri={null} onClose={() => {}} />);
+it('PhotoViewer renders nothing when closed', async () => {
+  await render(<PhotoViewer uris={['file:///a.jpg']} start={null} onClose={() => {}} />);
   expect(screen.queryByRole('button', { name: 'Close photo' })).toBeNull();
 });
 
@@ -109,5 +107,10 @@ it('NoteField reports typing, labels itself Note, and caps the length at 2000', 
   expect(input.props.maxLength).toBe(2000);
   await fireEvent.changeText(input, 'paid cash');
   expect(onChange).toHaveBeenCalledWith('paid cash');
-  expect(screen.getByText('Note (optional)')).toBeTruthy();
+  expect(screen.getByText('Optional')).toBeTruthy();
+});
+
+it('PhotoViewer opens on the photo that was tapped and shows its position', async () => {
+  await render(<PhotoViewer uris={['file:///a.jpg', 'file:///b.jpg', 'file:///c.jpg']} start={2} onClose={() => {}} />);
+  expect(screen.getByText('3 of 3')).toBeTruthy();
 });

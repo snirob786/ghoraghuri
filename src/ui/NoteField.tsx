@@ -4,15 +4,17 @@ import { colors, fontFamily, fontSize, minTap, radius, space } from '../theme/to
 export const NOTE_MAX = 2000;
 
 /** An optional free-text note. Controlled; the form decides when it is saved. */
-export function NoteField({ value, onChange, label = 'Note (optional)', placeholder = 'Anything worth remembering' }: {
+export function NoteField({ value, onChange, placeholder = 'Anything worth remembering' }: {
   value: string;
   onChange: (v: string) => void;
-  label?: string;
   placeholder?: string;
 }) {
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
+      <View style={styles.head}>
+        <Text style={styles.label}>Note</Text>
+        <Text style={styles.optional}>Optional</Text>
+      </View>
       <TextInput
         accessibilityLabel="Note"
         value={value}
@@ -30,9 +32,11 @@ export function NoteField({ value, onChange, label = 'Note (optional)', placehol
 
 const styles = StyleSheet.create({
   field: { gap: space.sm },
-  label: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest, marginTop: space.sm },
+  head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: space.sm },
+  label: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest },
+  optional: { fontFamily: fontFamily.medium, fontSize: fontSize.label, color: colors.muted },
   input: {
-    minHeight: minTap * 1.6,
+    minHeight: minTap * 1.5,
     maxHeight: 180,
     borderRadius: radius.button,
     borderWidth: 1,
@@ -41,7 +45,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: space.md,
     fontFamily: fontFamily.medium,
-    fontSize: 15,
+    fontSize: fontSize.body,
     color: colors.forest,
   },
 });
