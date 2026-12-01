@@ -82,6 +82,7 @@ it('a photo file missing from the phone shows "Photo missing" and can still be r
   await render(<Harness start={['gone.jpg']} />);
   await act(async () => {});
   expect(screen.getByText('Photo missing')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Photo 1 missing' }).props.accessibilityState.disabled).toBe(true);
   expect(screen.getByRole('button', { name: 'Remove photo 1' })).toBeTruthy();
 });
 

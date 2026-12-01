@@ -677,12 +677,13 @@ describe('note and photos on an expense', () => {
     expect(service.tourSummary(e.tourId).expenses.find((x) => x.id === e.id)?.note).toBe('set menu');
   });
 
-  it('changing only the note counts as a change for the leave guard (Save keeps working)', async () => {
-    const { service, tour } = await openForm();
-    await fillBasics('500');
-    await fireEvent.changeText(screen.getByLabelText('Note'), 'x');
-    await fireEvent.press(saveButton());
-    expect(service.tourSummary(tour.id).expenses.find((e) => e.title === 'Guide fee')?.note).toBe('x');
+  it('changing only the note makes Back ask before throwing it away', async () => {
+    const { expense } = await openForm('Lunch');
+    expect(expense).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Note'), 'a note typed and not saved');
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(screen.getByText('Discard changes?')).toBeTruthy();
   });
 
   it('a pick that fails still lets the expense save', async () => {

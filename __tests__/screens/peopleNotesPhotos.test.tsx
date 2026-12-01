@@ -67,6 +67,14 @@ describe('People add and edit', () => {
     expect(screen.queryByLabelText('Photo of Nirob')).toBeNull();
   });
 
+  it('falls back to the cartoon face when the avatar photo cannot be read', async () => {
+    const { service, ui, tour, ayon } = await trip();
+    service.setPhotos(tour.id, 'member', ayon, ['gone.jpg']);
+    await render(withInsets(ui(<People />)));
+    await fireEvent(screen.getByLabelText('Photo of Ayon'), 'error');
+    expect(screen.queryByLabelText('Photo of Ayon')).toBeNull();
+  });
+
   it('renaming does not drop the photos', async () => {
     const { service, ui, tour, ayon } = await trip();
     service.setPhotos(tour.id, 'member', ayon, ['ayon.jpg']);

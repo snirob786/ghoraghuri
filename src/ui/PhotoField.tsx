@@ -22,22 +22,24 @@ function Thumb({ file, n, onOpen, onRemove }: { file: string; n: number; onOpen:
     <View style={styles.tile}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Open photo ${n}`}
-        onPress={missing ? undefined : onOpen}
+        accessibilityLabel={missing ? `Photo ${n} missing` : `Open photo ${n}`}
+        accessibilityState={{ disabled: missing }}
+        disabled={missing}
+        onPress={onOpen}
         android_ripple={ripple}
         style={[styles.fill, styles.thumb]}
       >
         {missing ? (
           <>
             <Icon icon={ImageOff} size={20} color={colors.muted} />
-            <Text style={styles.missing}>Photo missing</Text>
+            <Text maxFontSizeMultiplier={1.2} style={styles.missing}>Photo missing</Text>
           </>
         ) : (
           <Image source={{ uri: photoUri(file) }} onError={() => setMissing(true)} style={styles.fill} />
         )}
       </Pressable>
       {onRemove ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Remove photo ${n}`} onPress={onRemove} hitSlop={10} style={styles.remove}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Remove photo ${n}`} onPress={onRemove} hitSlop={12} style={styles.remove}>
           <Icon icon={X} size={14} color={colors.surface} />
         </Pressable>
       ) : null}
@@ -84,7 +86,7 @@ export function PhotoField({ files, onChange }: { files: string[]; onChange: (fi
       style={withPressed(styles.action)}
     >
       <Icon icon={glyph} size={24} color={colors.teal} />
-      <Text style={styles.actionText} numberOfLines={2}>{label}</Text>
+      <Text maxFontSizeMultiplier={1.2} style={styles.actionText} numberOfLines={2}>{label}</Text>
     </Pressable>
   );
 

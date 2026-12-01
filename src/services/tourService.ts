@@ -190,7 +190,7 @@ export function createTourService(repo: Repo) {
     if (kind === 'contribution' && !members.get(toId)!.isPotHolder) {
       throw new ValidationError('Money for the tour budget goes to the treasurer.');
     }
-    return repo.saveTransfer({ tourId, fromId, toId, amount, kind, date, note, status: statusFor(tourId, fromId === toId) });
+    return repo.saveTransfer({ tourId, fromId, toId, amount, kind, date, note: cleanNote(note), status: statusFor(tourId, fromId === toId) });
   }
 
   /** True when an expense or a contribution changed after the most recent payment was recorded. */
@@ -206,12 +206,20 @@ export function createTourService(repo: Repo) {
       }
     };
     const kindOf = (json: string | null): unknown => snapshot(json)?.kind;
+    // A transfer edit counts only when it moved money: a changed note (or photos) leaves every balance as it was.
+    const moneyMoved = (a: { action: string; oldValue: string | null; newValue: string | null }): boolean => {
+      if (a.action !== 'edit') return true;
+      const o = snapshot(a.oldValue) as Record<string, unknown> | undefined;
+      const n = snapshot(a.newValue) as Record<string, unknown> | undefined;
+      if (!o || !n) return true;
+      return (['amount', 'fromId', 'toId', 'kind'] as const).some((k) => o[k] !== n[k]);
+    };
     // Personal expenses never change who owes whom, so they must not "reopen" a settled tour.
     const isPersonal = (json: string | null): boolean => snapshot(json)?.personalOf != null;
     const log = repo.listActivity(tourId);
     let lastPayment = -1;
     log.forEach((a, i) => {
-      if (a.entityType === 'transfer' && a.action !== 'delete' && kindOf(a.newValue) === 'payment') lastPayment = i;
+      if (a.entityType === 'transfer' && a.action !== 'delete' && kindOf(a.newValue) === 'payment' && moneyMoved(a)) lastPayment = i;
     });
     return log
       .slice(lastPayment + 1)
@@ -223,8 +231,17 @@ export function createTourService(repo: Repo) {
             ((a.action !== 'delete' && a.newValue === null) ||
               (a.action !== 'create' && a.oldValue === null) ||
               [a.oldValue, a.newValue].some((v) => v !== null && !isPersonal(v)))) ||
-          (a.entityType === 'transfer' && kindOf(a.action === 'delete' ? a.oldValue : a.newValue) === 'contribution'),
+          (a.entityType === 'transfer' && kindOf(a.action === 'delete' ? a.oldValue : a.newValue) === 'contribution' && moneyMoved(a)),
       );
+  }
+
+  function applyPhotos(tourId: string, ownerType: OwnerType, ownerId: string, files: string[]): void {
+    if (files.length > MAX_PHOTOS) throw new ValidationError(`An entry can have up to ${MAX_PHOTOS} photos.`);
+    const have = repo.listAttachments(ownerType, ownerId);
+    const keep = new Set(files);
+    for (const a of have) if (!keep.has(a.file)) repo.removeAttachment(a.id);
+    const stored = new Set(have.filter((a) => keep.has(a.file)).map((a) => a.file));
+    for (const file of files) if (!stored.has(file)) repo.addAttachment({ tourId, ownerType, ownerId, file });
   }
 
   function requireRunsMoney(tourId: string) {
@@ -353,7 +370,9 @@ export function createTourService(repo: Repo) {
 
     setTransferNote(id: string, note: string): Transfer {
       if (!repo.getTransfer(id)) throw new ValidationError('Transfer not found.');
-      return repo.updateTransferNote(id, cleanNote(note));
+      const old = repo.getTransfer(id)!;
+      const clean = cleanNote(note);
+      return clean === old.note ? old : repo.updateTransferNote(id, clean);
     },
 
     photos(ownerType: OwnerType, ownerId: string): Attachment[] {
@@ -366,13 +385,19 @@ export function createTourService(repo: Repo) {
 
     /** Makes the entry's photos exactly `files`, in that order. Photos already stored keep their rows. */
     setPhotos(tourId: string, ownerType: OwnerType, ownerId: string, files: string[]): void {
-      if (files.length > MAX_PHOTOS) throw new ValidationError(`An entry can have up to ${MAX_PHOTOS} photos.`);
-      const have = repo.listAttachments(ownerType, ownerId);
-      const keep = new Set(files);
-      for (const a of have) if (!keep.has(a.file)) repo.removeAttachment(a.id);
-      const stored = new Set(have.filter((a) => keep.has(a.file)).map((a) => a.file));
-      for (const file of files) if (!stored.has(file)) repo.addAttachment({ tourId, ownerType, ownerId, file });
+      applyPhotos(tourId, ownerType, ownerId, files);
     },
+
+    /** Like setPhotos, but never throws: false means the photos were not stored. The entry they belong to is already saved, so a failure here must not undo or repeat it. */
+    trySetPhotos(tourId: string, ownerType: OwnerType, ownerId: string, files: string[]): boolean {
+      try {
+        applyPhotos(tourId, ownerType, ownerId, files);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
 
     setPersonalFund(tourId: string, memberId: string, amount: Paisa): Member {
       const member = memberMap(tourId).get(memberId);

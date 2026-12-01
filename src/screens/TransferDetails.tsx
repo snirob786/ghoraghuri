@@ -46,8 +46,8 @@ export default function TransferDetails() {
   function save() {
     try {
       service.setTransferNote(transfer!.id, note);
-      service.setPhotos(id, 'transfer', transfer!.id, photos);
-      snackbar.show('Details saved');
+      const photosKept = service.trySetPhotos(id, 'transfer', transfer!.id, photos);
+      snackbar.show(photosKept ? 'Details saved' : 'Note saved. The photos could not be saved: try adding them again.');
       guard.leave(() => router.back());
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save the details.');

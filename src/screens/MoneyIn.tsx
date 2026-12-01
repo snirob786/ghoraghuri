@@ -1,6 +1,6 @@
-import { useLocalSearchParams, useRouter } from '../navigation/router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from '../navigation/router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { dayLabel, todayIso } from '../features/expenses/dates';
 import { PayerPicker } from '../features/expenses/pickers';
@@ -34,6 +34,8 @@ export default function MoneyIn() {
   const [members] = useState(() => service.tourSummary(id).members.filter((m) => !m.removed));
   const holders = members.filter((m) => m.isPotHolder);
   const [received, setReceived] = useState(() => moneyIn(service.tourSummary(id).transfers));
+  // Details (note, photos) is edited on another screen, so the list reloads whenever this one is shown again.
+  useFocusEffect(useCallback(() => setReceived(moneyIn(service.tourSummary(id).transfers)), [service, id]));
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [listError, setListError] = useState('');
   const deleting = useRef(false);
@@ -90,8 +92,8 @@ export default function MoneyIn() {
     setSaving(true);
     try {
       const saved = service.recordContribution(id, fromId, toId, amount, date, note);
-      service.setPhotos(id, 'transfer', saved.id, photos);
-      snackbar.show(`Added to tour budget · ${formatTaka(amount)}`);
+      const photosKept = service.trySetPhotos(id, 'transfer', saved.id, photos);
+      snackbar.show(`Added to tour budget · ${formatTaka(amount)}${photosKept ? '' : '. The photos could not be saved: open Details to add them again.'}`);
       guard.leave(() => router.back());
     } catch (e) {
       busy.current = false;

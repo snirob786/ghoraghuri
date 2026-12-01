@@ -72,14 +72,14 @@ export default function People() {
   function add() {
     try {
       const added = service.addMember(id, name, isPotHolder, null, addNote);
-      service.setPhotos(id, 'member', added.id, addPhotos);
+      const photosKept = service.trySetPhotos(id, 'member', added.id, addPhotos);
       loadAvatars();
       setName('');
       setIsPotHolder(false);
       setAddNote('');
       setAddPhotos([]);
       setAddMore(false);
-      setAddError('');
+      setAddError(photosKept ? '' : `${added.name} was added, but the photos could not be saved. Edit them to add the photos again.`);
       setRemoveError(null);
       setConfirmId(null);
       setSummary(service.tourSummary(id));
@@ -110,10 +110,10 @@ export default function People() {
       service.setPersonalFund(id, member.id, fund);
       service.setPotHolder(id, member.id, editPot);
       service.setMemberNote(id, member.id, editNote);
-      service.setPhotos(id, 'member', member.id, editPhotos);
+      const photosKept = service.trySetPhotos(id, 'member', member.id, editPhotos);
       loadAvatars();
       setEditId(null);
-      setEditError('');
+      setEditError(photosKept ? '' : 'Saved, but the photos could not be saved. Edit to try again.');
       setSummary(service.tourSummary(id));
     } catch (e) {
       setEditError(errorMessage(e));

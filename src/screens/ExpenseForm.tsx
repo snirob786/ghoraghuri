@@ -185,8 +185,8 @@ export default function ExpenseForm() {
     };
     try {
       const saved = existing ? service.updateExpense(existing.id, input) : service.addExpense(input);
-      service.setPhotos(id, 'expense', saved.id, photos);
-      snackbar.show(`Expense saved · ${formatTaka(amount)}`);
+      const photosKept = service.trySetPhotos(id, 'expense', saved.id, photos);
+      snackbar.show(`Expense saved · ${formatTaka(amount)}${photosKept ? '' : '. The photos could not be saved: open it to add them again.'}`);
       guard.leave(() => router.back());
     } catch (e) {
       busy.current = false;
