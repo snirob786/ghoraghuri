@@ -56,7 +56,7 @@ describe('Backup screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Copy backup' }));
     expect(Clipboard.setString).toHaveBeenCalledTimes(1);
     const copied = (Clipboard.setString as jest.Mock).mock.calls[0][0] as string;
-    expect(JSON.parse(copied).version).toBe(2);
+    expect(JSON.parse(copied).version).toBe(3);
     expect(JSON.parse(copied).tours).toHaveLength(1);
     expect(await screen.findByText('Copied')).toBeTruthy();
   });
@@ -78,7 +78,7 @@ describe('Backup screen', () => {
     await render(app.ui(<Backup />));
     await fireEvent.press(screen.getByRole('button', { name: 'Export backup' }));
     expect(share).toHaveBeenCalledTimes(1);
-    expect(JSON.parse((share.mock.calls[0][0] as { message: string }).message).version).toBe(2);
+    expect(JSON.parse((share.mock.calls[0][0] as { message: string }).message).version).toBe(3);
     share.mockRestore();
   });
 

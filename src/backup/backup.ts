@@ -3,8 +3,8 @@ import type { Db } from '../db/db';
 import { formatTaka } from '../money/taka';
 import type { Expense, ExpensePayment, Member, Tour, Transfer } from '../money/types';
 
-/** 2 added advance payments. This build reads 1 and 2; an older build refuses 2 rather than drop the payments. */
-export const BACKUP_VERSION = 2;
+/** 2 added advance payments, 3 added notes. This build reads 1 to 3; an older build refuses a newer one rather than drop data. */
+export const BACKUP_VERSION = 3;
 
 /** Thrown for any problem with backup text; the message is safe to show to the owner. */
 export class BackupError extends Error {
@@ -100,6 +100,8 @@ const strOrNull = (r: Rec, k: string, what: string, i: number): string | null =>
   if (r[k] !== null && typeof r[k] !== 'string') fail(what, i, `has no valid "${k}"`);
   return r[k] as string | null;
 };
+/** Backups made before notes have none: that is an empty note. */
+const noteOf = (r: Rec, what: string, i: number): string => (r.note === undefined ? '' : str(r, 'note', what, i));
 const oneOf = <T extends string>(r: Rec, k: string, allowed: readonly T[], what: string, i: number): T => {
   if (!allowed.includes(r[k] as T)) fail(what, i, `has an unknown "${k}"`);
   return r[k] as T;
@@ -190,7 +192,7 @@ function parseBackup(json: string): Backup {
     throw new BackupError('This is not a valid backup. Paste the whole backup text you exported.');
   }
   const d = doc as Rec;
-  if (d.version !== 1 && d.version !== BACKUP_VERSION) {
+  if (d.version !== 1 && d.version !== 2 && d.version !== BACKUP_VERSION) {
     throw new BackupError(`This backup has version ${String(d.version)}, which this app cannot read. It reads versions 1 to ${BACKUP_VERSION}.`);
   }
 
@@ -211,6 +213,7 @@ function parseBackup(json: string): Backup {
     removed: bool(r, 'removed', 'person', i), updatedAt: str(r, 'updatedAt', 'person', i),
     // Backups made before personal money have no such field: treat it as 0.
     personalFund: r.personalFund === undefined ? 0 : int(r, 'personalFund', 'person', i),
+    note: noteOf(r, 'person', i),
   }));
 
   const expenses: Expense[] = list(d, 'expenses').map((r, i) => {
@@ -233,6 +236,7 @@ function parseBackup(json: string): Backup {
     }
     return {
       ...(payments ? { payments } : {}),
+      note: noteOf(r, 'expense', i),
       id: id(r, 'id', 'expense', i), tourId: tourId(r, 'expense', i), title: str(r, 'title', 'expense', i),
       category: str(r, 'category', 'expense', i), amount: int(r, 'amount', 'expense', i), payerId: idOrNull(r, 'payerId', 'expense', i),
       shares: shares as Record<string, number>, personalOf: r.personalOf === undefined ? null : idOrNull(r, 'personalOf', 'expense', i), date: str(r, 'date', 'expense', i),
@@ -290,14 +294,14 @@ export function importAll(db: Db, json: string): { tours: number; skipped: numbe
       }
       table = 'people';
       for (const m of mine(backup.members)) {
-        db.run('INSERT INTO members (id, tourId, name, isPotHolder, isOwner, removed, personalFund, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
-          m.id, m.tourId, m.name, +m.isPotHolder, +m.isOwner, +m.removed, m.personalFund, m.updatedAt,
+        db.run('INSERT INTO members (id, tourId, name, isPotHolder, isOwner, removed, personalFund, note, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+          m.id, m.tourId, m.name, +m.isPotHolder, +m.isOwner, +m.removed, m.personalFund, m.note ?? '', m.updatedAt,
         ]);
       }
       table = 'expenses';
       for (const e of mine(backup.expenses)) {
-        db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, personalOf, payments, date, status, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-          e.id, e.tourId, e.title, e.category, e.amount, e.payerId, JSON.stringify(e.shares), e.personalOf, e.payments ? JSON.stringify(e.payments) : null, e.date, e.status, e.updatedAt,
+        db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, personalOf, payments, note, date, status, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+          e.id, e.tourId, e.title, e.category, e.amount, e.payerId, JSON.stringify(e.shares), e.personalOf, e.payments ? JSON.stringify(e.payments) : null, e.note ?? '', e.date, e.status, e.updatedAt,
         ]);
       }
       table = 'transfers';
