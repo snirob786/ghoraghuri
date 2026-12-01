@@ -11,7 +11,7 @@ import { ripple, withPressed } from './press';
 
 const TILE = 76;
 
-function Thumb({ file, n, onOpen, onRemove }: { file: string; n: number; onOpen: () => void; onRemove: () => void }) {
+function Thumb({ file, n, onOpen, onRemove }: { file: string; n: number; onOpen: () => void; onRemove?: () => void }) {
   const [missing, setMissing] = useState(false);
   useEffect(() => {
     let live = true;
@@ -36,9 +36,23 @@ function Thumb({ file, n, onOpen, onRemove }: { file: string; n: number; onOpen:
           <Image source={{ uri: photoUri(file) }} onError={() => setMissing(true)} style={styles.fill} />
         )}
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Remove photo ${n}`} onPress={onRemove} hitSlop={10} style={styles.remove}>
-        <Icon icon={X} size={14} color={colors.surface} />
-      </Pressable>
+      {onRemove ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Remove photo ${n}`} onPress={onRemove} hitSlop={10} style={styles.remove}>
+          <Icon icon={X} size={14} color={colors.surface} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** The photos of an entry, to look at only: tap one to open it full screen. */
+export function PhotoStrip({ files }: { files: string[] }) {
+  const [viewing, setViewing] = useState<number | null>(null);
+  if (files.length === 0) return null;
+  return (
+    <View style={styles.strip}>
+      {files.map((f, i) => <Thumb key={f} file={f} n={i + 1} onOpen={() => setViewing(i)} />)}
+      <PhotoViewer uris={files.map(photoUri)} start={viewing} onClose={() => setViewing(null)} />
     </View>
   );
 }

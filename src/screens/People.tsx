@@ -11,6 +11,8 @@ import { Avatar } from '../ui/Avatar';
 import { OwesBar } from '../ui/OwesBar';
 import { Button } from '../ui/Button';
 import { FieldMessage } from '../ui/FieldMessage';
+import { NoteField } from '../ui/NoteField';
+import { PhotoField } from '../ui/PhotoField';
 import { Icon } from '../ui/Icon';
 import { Money } from '../ui/Money';
 import { ripple, withPressed } from '../ui/press';
@@ -36,15 +38,28 @@ export default function People() {
   const [editFund, setEditFund] = useState('');
   const [editPot, setEditPot] = useState(false);
   const [editError, setEditError] = useState('');
+  const [editNote, setEditNote] = useState('');
+  const [editPhotos, setEditPhotos] = useState<string[]>([]);
+  const [addMore, setAddMore] = useState(false);
+  const [addNote, setAddNote] = useState('');
+  const [addPhotos, setAddPhotos] = useState<string[]>([]);
+  const [avatars, setAvatars] = useState<Record<string, string>>({});
+
+  const loadAvatars = useCallback(() => {
+    const first: Record<string, string> = {};
+    for (const a of service.tourPhotos(id)) if (a.ownerType === 'member' && !(a.ownerId in first)) first[a.ownerId] = a.file;
+    setAvatars(first);
+  }, [service, id]);
 
   useFocusEffect(
     useCallback(() => {
       setSummary(service.tourSummary(id));
       setTourName(service.getTour(id)?.name ?? '');
+      loadAvatars();
       setRemoveError(null);
       setConfirmId(null);
       setEditId(null);
-    }, [service, id]),
+    }, [service, id, loadAvatars]),
   );
 
   if (!summary) return <View style={styles.screen} />;
@@ -56,9 +71,14 @@ export default function People() {
 
   function add() {
     try {
-      service.addMember(id, name, isPotHolder);
+      const added = service.addMember(id, name, isPotHolder, null, addNote);
+      service.setPhotos(id, 'member', added.id, addPhotos);
+      loadAvatars();
       setName('');
       setIsPotHolder(false);
+      setAddNote('');
+      setAddPhotos([]);
+      setAddMore(false);
       setAddError('');
       setRemoveError(null);
       setConfirmId(null);
@@ -75,6 +95,8 @@ export default function People() {
     setEditName(member.name);
     setEditFund(member.personalFund > 0 ? plainTaka(member.personalFund) : '');
     setEditPot(member.isPotHolder);
+    setEditNote(member.note ?? '');
+    setEditPhotos(service.photos('member', member.id).map((p) => p.file));
     setEditError('');
     setConfirmId(null);
   }
@@ -87,6 +109,9 @@ export default function People() {
       service.renameMember(id, member.id, editName);
       service.setPersonalFund(id, member.id, fund);
       service.setPotHolder(id, member.id, editPot);
+      service.setMemberNote(id, member.id, editNote);
+      service.setPhotos(id, 'member', member.id, editPhotos);
+      loadAvatars();
       setEditId(null);
       setEditError('');
       setSummary(service.tourSummary(id));
@@ -139,6 +164,14 @@ export default function People() {
         <Button title="Add" variant="teal" onPress={add} disabled={atCap} />
         </View>
         <FieldMessage message={addError} />
+        {addMore ? (
+          <>
+            <NoteField value={addNote} onChange={setAddNote} placeholder="e.g. Rafi's cousin, vegetarian" />
+            <PhotoField files={addPhotos} onChange={setAddPhotos} />
+          </>
+        ) : (
+          <Button title="Add note or photo" variant="quiet" onPress={() => setAddMore(true)} />
+        )}
         <View style={styles.switchRow}>
           <View style={styles.main}>
             <Text style={text.body}>This person is the treasurer</Text>
@@ -175,7 +208,7 @@ export default function People() {
               android_ripple={ripple}
               style={withPressed(styles.row)}
             >
-              <Avatar id={m.id} name={m.name} />
+              <Avatar id={m.id} name={m.name} photo={avatars[m.id]} />
               <View style={styles.person}>
                 {/* The amount shares the name's line so the tags and the bar below get the full width. */}
                 <View style={styles.nameLine}>
@@ -261,6 +294,8 @@ export default function People() {
                     trackColor={{ true: colors.teal, false: colors.lightGrey }}
                   />
                 </View>
+                <NoteField value={editNote} onChange={setEditNote} placeholder="e.g. Rafi's cousin, vegetarian" />
+                <PhotoField files={editPhotos} onChange={setEditPhotos} />
                 <FieldMessage message={editError} />
                 <View style={styles.editButtons}>
                   <Button title="Cancel" variant="outline" accessibilityLabel={`Cancel editing ${m.name}`} onPress={() => setEditId(null)} style={styles.removeButton} />
