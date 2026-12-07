@@ -82,3 +82,13 @@ it('upgrades the schema from before sync tracking: trips stay on the phone and n
   const svc = createTourService(createRepo(db, () => 'x', () => 'now'));
   expect(svc.tourSummary('t').balances).toEqual({ a: 20000, b: -20000 });
 });
+
+it('adds notes and the attachments table to an old database without touching its rows', async () => {
+  const db = await createTestDb();
+  db.exec(V1);
+  migrate(db);
+  migrate(db);
+  expect(db.all<{ note: string }>('SELECT note FROM expenses').map((r) => r.note)).toEqual(['']);
+  expect(db.all<{ note: string }>('SELECT note FROM members').map((r) => r.note)).toEqual(['', '']);
+  expect(db.all('SELECT * FROM attachments')).toEqual([]);
+});

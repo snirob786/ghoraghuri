@@ -23,6 +23,13 @@ jest.mock('../../src/navigation/router', () => ({
   usePreventRemove: () => () => {},
 }));
 
+jest.mock('../../src/platform/photos', () => ({
+  pickPhotos: jest.fn(),
+  photoUri: (f: string) => `file:///docs/photos/${f}`,
+  photoExists: jest.fn(() => Promise.resolve(true)),
+}));
+const pickPhotos = jest.requireMock('../../src/platform/photos').pickPhotos as jest.Mock;
+
 type Svc = ReturnType<typeof createTourService>;
 
 async function setup() {
@@ -624,5 +631,87 @@ describe('Expense form: money-path safety', () => {
       expect(screen.queryByRole('button', { name: /Snigdha/ })).toBeNull();
       expect(screen.queryByRole('checkbox', { name: /Snigdha/ })).toBeNull();
     });
+  });
+});
+
+describe('note and photos on an expense', () => {
+  async function addPhotos(...files: string[]) {
+    pickPhotos.mockResolvedValueOnce({ files });
+    await fireEvent.press(screen.getByRole('button', { name: 'From gallery' }));
+    await act(async () => {});
+  }
+
+  it('a new expense saves its note and photos', async () => {
+    const { service, tour } = await openForm();
+    await fillBasics('500');
+    await fireEvent.changeText(screen.getByLabelText('Note'), 'receipt in the bag');
+    await addPhotos('a.jpg', 'b.jpg');
+    await fireEvent.press(saveButton());
+    const saved = service.tourSummary(tour.id).expenses.find((e) => e.title === 'Guide fee')!;
+    expect(saved.note).toBe('receipt in the bag');
+    expect(service.photos('expense', saved.id).map((p) => p.file)).toEqual(['a.jpg', 'b.jpg']);
+  });
+
+  async function openEdit() {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    const e = service.tourSummary(tour.id).expenses.find((x) => x.title === 'Lunch')!;
+    service.updateExpense(e.id, {
+      tourId: tour.id, title: e.title, category: e.category, amount: e.amount, payerId: e.payerId!, sharedBy: Object.keys(e.shares),
+      customShares: e.shares, date: e.date, note: 'set menu',
+    });
+    service.setPhotos(tour.id, 'expense', e.id, ['x.jpg', 'y.jpg']);
+    mockParams = { id: tour.id, expenseId: e.id };
+    await render(ui(<ExpenseForm />));
+    await act(async () => {});
+    return { service, tour, e };
+  }
+
+  it('editing shows the saved note and photos, and removing one saves the rest', async () => {
+    const { service, e } = await openEdit();
+    expect(screen.getByLabelText('Note').props.value).toBe('set menu');
+    expect(screen.getByText('2 of 10')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove photo 1' }));
+    await fireEvent.press(saveButton());
+    expect(service.photos('expense', e.id).map((p) => p.file)).toEqual(['y.jpg']);
+    expect(service.tourSummary(e.tourId).expenses.find((x) => x.id === e.id)?.note).toBe('set menu');
+  });
+
+  it('changing only the note makes Back ask before throwing it away', async () => {
+    const { expense } = await openForm('Lunch');
+    expect(expense).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Note'), 'a note typed and not saved');
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(screen.getByText('Discard changes?')).toBeTruthy();
+  });
+
+  it('a pick that fails still lets the expense save', async () => {
+    const { service, tour } = await openForm();
+    await fillBasics('500');
+    pickPhotos.mockResolvedValueOnce({ files: [], error: 'The photos could not be saved on this phone.' });
+    await fireEvent.press(screen.getByRole('button', { name: 'From gallery' }));
+    await act(async () => {});
+    expect(screen.getByText('The photos could not be saved on this phone.')).toBeTruthy();
+    await fireEvent.press(saveButton());
+    expect(titles(service, tour.id)).toContain('Guide fee');
+  });
+});
+
+describe('expense list shows that an entry has a note or photos', () => {
+  it('shows the note and the photo count on the row, and nothing on a plain row', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    const [first, second] = service.tourSummary(tour.id).expenses;
+    const redo = (e: typeof first, note: string) => service.updateExpense(e.id, {
+      tourId: tour.id, title: e.title, category: e.category, amount: e.amount, payerId: e.payerId!, sharedBy: Object.keys(e.shares), customShares: e.shares, date: e.date, note,
+    });
+    redo(first, 'receipt in the bag');
+    service.setPhotos(tour.id, 'expense', first.id, ['a.jpg', 'b.jpg']);
+    service.setPhotos(tour.id, 'expense', second.id, ['c.jpg']);
+    mockParams = { id: tour.id };
+    await render(ui(<Expenses />));
+    expect(screen.getByText('receipt in the bag · 2 photos')).toBeTruthy();
+    expect(screen.getByText('1 photo')).toBeTruthy();
   });
 });

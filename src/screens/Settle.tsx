@@ -13,6 +13,7 @@ import { isEmptyTour } from '../summary/format';
 import { colors, fontFamily, fontSize, minTap, radius, space, text } from '../theme/tokens';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
+import { extraLine } from '../ui/extraLine';
 import { ListRow } from '../ui/ListRow';
 import { Money } from '../ui/Money';
 import { ScreenHeader } from '../ui/ScreenHeader';
@@ -176,8 +177,17 @@ export default function Settle() {
               <ListRow
                 title={`${name(t.fromId)} paid ${name(t.toId)} ${formatTaka(t.amount)}`}
                 subtitle={dayLabel(t.date)}
+                detail={extraLine(t.note, service.photos('transfer', t.id).length)}
                 right={
                   confirmUndoId === t.id ? null : (
+                    <View style={styles.rowButtons}>
+                    <Button
+                      title="Details"
+                      variant="outline"
+                      accessibilityLabel={`Details, ${name(t.fromId)} paid ${name(t.toId)} ${formatTaka(t.amount)}`}
+                      style={styles.small}
+                      onPress={() => router.push(`/tour/${id}/transfer?transferId=${t.id}`)}
+                    />
                     <Button
                       title="Undo"
                       variant="outline"
@@ -185,6 +195,7 @@ export default function Settle() {
                       style={styles.small}
                       onPress={() => setConfirmUndoId(t.id)}
                     />
+                    </View>
                   )
                 }
               />
@@ -217,6 +228,7 @@ const styles = StyleSheet.create({
   check: { textAlign: 'center' },
   notice: { backgroundColor: colors.warnTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.forest },
   warning: { backgroundColor: colors.owesTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.owes },
+  rowButtons: { flexDirection: 'row', gap: space.sm },
   paid: { borderRadius: radius.card, overflow: 'hidden' },
   small: { minHeight: minTap, paddingHorizontal: space.md },
   confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, backgroundColor: colors.surface },

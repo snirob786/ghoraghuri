@@ -36,7 +36,7 @@ export function SummaryHeadline({ children }: { children: string }) {
   return <Text style={styles.headline}>{children}</Text>;
 }
 
-/** Where the owner stands, as a smaller line under the budget: who they owe (or that they are owed), then the amount. */
+/** Where the owner stands, as the panel's headline above the budget: who they owe (or that they are owed), then the amount. */
 export function OwnerPosition({ sentence, onOpen }: { sentence: OwnerSentence; onOpen?: () => void }) {
   const text = ownerSentenceText(sentence);
   return (
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   value: { fontFamily: fontFamily.extrabold, fontSize: 18, color: colors.surface, ...tabular },
   paidLine: { fontFamily: fontFamily.semibold, fontSize: fontSize.callout, color: colors.onTeal, ...tabular },
   position: { gap: 0 },
-  positionText: { fontFamily: fontFamily.bold, fontSize: fontSize.body, lineHeight: 22, color: colors.surface, ...tabular },
+  positionText: { fontFamily: fontFamily.extrabold, fontSize: fontSize.headline, lineHeight: 30, letterSpacing: -0.6, color: colors.surface, ...tabular },
   heroLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: minTap, gap: 2 },
   heroLinkText: { fontFamily: fontFamily.bold, fontSize: fontSize.callout, color: colors.marigold },
 });

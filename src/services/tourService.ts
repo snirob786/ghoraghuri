@@ -1,16 +1,25 @@
 import type { ActivityEntry, Repo } from '../db/repo';
-import { isRealDate } from '../features/expenses/dates';
+import { now, isRealDate } from '../features/expenses/dates';
 import { computeBalances, expensesNeedingPayer, potStatus } from '../money/balances';
 import { checkPayments, paymentsOf } from '../money/payments';
 import { settlePayments } from '../money/settle';
 import type { Payment } from '../money/settle';
 import { checkCustomSplit, equalSplit } from '../money/split';
 import { formatTaka } from '../money/taka';
-import type { EntryStatus, Expense, ExpensePayment, Member, Paisa, Tour, Transfer } from '../money/types';
+import type { Attachment, EntryStatus, Expense, ExpensePayment, Member, OwnerType, Paisa, Tour, Transfer } from '../money/types';
 
 export type { ActivityEntry };
 
 export const MAX_MEMBERS = 15;
+/** Photos one entry can hold. */
+export const MAX_PHOTOS = 10;
+const MAX_NOTE = 2000;
+
+function cleanNote(note: string): string {
+  const trimmed = note.trim();
+  if (trimmed.length > MAX_NOTE) throw new ValidationError(`A note can have up to ${MAX_NOTE} characters.`);
+  return trimmed;
+}
 
 export class ValidationError extends Error {
   constructor(message: string) {
@@ -44,6 +53,10 @@ export interface ExpenseInput {
   /** Paid from `payerId`'s own personal money: not split, and kept out of the tour's balances and totals. */
   personal?: boolean;
   date: string;
+  /** Free text; left out on an edit keeps the old one. */
+  note?: string;
+  /** Transport only, "YYYY-MM-DDTHH:MM"; null clears it, left out on an edit keeps the old one. */
+  departsAt?: string | null;
 }
 
 export interface TourSummary {
@@ -73,6 +86,17 @@ export interface TourSummary {
 
 function requireAmount(amount: Paisa) {
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new ValidationError('Amount must be greater than zero.');
+}
+
+/** "HH:MM" on a 24-hour clock. */
+const isRealTime = (v: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+
+/** A departure to store: only a transport expense has one. */
+function departure(category: string, value: string | null | undefined): { departsAt?: string } {
+  if (category !== 'Transport' || !value) return {};
+  const [day, time] = value.split('T');
+  if (!isRealDate(day) || !isRealTime(time ?? '')) throw new ValidationError('Choose a real departure time.');
+  return { departsAt: value };
 }
 
 export function createTourService(repo: Repo) {
@@ -179,7 +203,7 @@ export function createTourService(repo: Repo) {
     if (kind === 'contribution' && !members.get(toId)!.isPotHolder) {
       throw new ValidationError('Money for the tour budget goes to the treasurer.');
     }
-    return repo.saveTransfer({ tourId, fromId, toId, amount, kind, date, note, status: statusFor(tourId, fromId === toId) });
+    return repo.saveTransfer({ tourId, fromId, toId, amount, kind, date, note: cleanNote(note), status: statusFor(tourId, fromId === toId) });
   }
 
   /** True when an expense or a contribution changed after the most recent payment was recorded. */
@@ -195,12 +219,20 @@ export function createTourService(repo: Repo) {
       }
     };
     const kindOf = (json: string | null): unknown => snapshot(json)?.kind;
+    // A transfer edit counts only when it moved money: a changed note (or photos) leaves every balance as it was.
+    const moneyMoved = (a: { action: string; oldValue: string | null; newValue: string | null }): boolean => {
+      if (a.action !== 'edit') return true;
+      const o = snapshot(a.oldValue) as Record<string, unknown> | undefined;
+      const n = snapshot(a.newValue) as Record<string, unknown> | undefined;
+      if (!o || !n) return true;
+      return (['amount', 'fromId', 'toId', 'kind'] as const).some((k) => o[k] !== n[k]);
+    };
     // Personal expenses never change who owes whom, so they must not "reopen" a settled tour.
     const isPersonal = (json: string | null): boolean => snapshot(json)?.personalOf != null;
     const log = repo.listActivity(tourId);
     let lastPayment = -1;
     log.forEach((a, i) => {
-      if (a.entityType === 'transfer' && a.action !== 'delete' && kindOf(a.newValue) === 'payment') lastPayment = i;
+      if (a.entityType === 'transfer' && a.action !== 'delete' && kindOf(a.newValue) === 'payment' && moneyMoved(a)) lastPayment = i;
     });
     return log
       .slice(lastPayment + 1)
@@ -212,8 +244,17 @@ export function createTourService(repo: Repo) {
             ((a.action !== 'delete' && a.newValue === null) ||
               (a.action !== 'create' && a.oldValue === null) ||
               [a.oldValue, a.newValue].some((v) => v !== null && !isPersonal(v)))) ||
-          (a.entityType === 'transfer' && kindOf(a.action === 'delete' ? a.oldValue : a.newValue) === 'contribution'),
+          (a.entityType === 'transfer' && kindOf(a.action === 'delete' ? a.oldValue : a.newValue) === 'contribution' && moneyMoved(a)),
       );
+  }
+
+  function applyPhotos(tourId: string, ownerType: OwnerType, ownerId: string, files: string[]): void {
+    if (files.length > MAX_PHOTOS) throw new ValidationError(`An entry can have up to ${MAX_PHOTOS} photos.`);
+    const have = repo.listAttachments(ownerType, ownerId);
+    const keep = new Set(files);
+    for (const a of have) if (!keep.has(a.file)) repo.removeAttachment(a.id);
+    const stored = new Set(have.filter((a) => keep.has(a.file)).map((a) => a.file));
+    for (const file of files) if (!stored.has(file)) repo.addAttachment({ tourId, ownerType, ownerId, file });
   }
 
   function requireRunsMoney(tourId: string) {
@@ -248,6 +289,20 @@ export function createTourService(repo: Repo) {
       else repo.deleteTransfer(requireWaiting(repo.getTransfer(id)).id);
     },
 
+    /**
+     * The earliest shared transport leaving on the start date or the night before, which stands in for a start
+     * time the tour lacks. Later departures are the way on or back.
+     */
+    firstDeparture(tourId: string): { title: string; departsAt: string } | null {
+      const { startDate } = requireTour(tourId);
+      const eve = new Date(Date.parse(`${startDate}T00:00:00Z`) - 86_400_000);
+      const from = Number.isNaN(eve.getTime()) ? startDate : eve.toISOString().slice(0, 10);
+      const [first] = counted(tourId)
+        .expenses.filter((e) => !e.personalOf && e.departsAt && e.departsAt.slice(0, 10) >= from && e.departsAt.slice(0, 10) <= startDate)
+        .sort((a, b) => a.departsAt!.localeCompare(b.departsAt!));
+      return first ? { title: first.title, departsAt: first.departsAt! } : null;
+    },
+
     listTours(): Tour[] {
       return repo.listTours();
     },
@@ -260,23 +315,64 @@ export function createTourService(repo: Repo) {
       return repo.listActivity(tourId);
     },
 
-    startTour(name: string, ownerName: string, startDate: string, endDate?: string, ownerHoldsPot = false): Tour {
+    startTour(name: string, ownerName: string, startDate: string, endDate?: string, ownerHoldsPot = false, startTime: string | null = null): Tour {
       const tourName = name.trim();
       const owner = ownerName.trim();
       if (!tourName) throw new ValidationError('Tour name is required.');
       if (!owner) throw new ValidationError('Owner name is required.');
-      return repo.createTourWithOwner({ name: tourName, startDate, endDate: endDate ?? null, ownerName: owner, ownerHoldsPot }).tour;
+      if (startTime !== null && !isRealTime(startTime)) throw new ValidationError('Choose a real time.');
+      return repo.createTourWithOwner({ name: tourName, startDate, endDate: endDate ?? null, ownerName: owner, ownerHoldsPot, startTime }).tour;
     },
 
-    updateTour(tourId: string, change: { name: string; startDate: string; endDate: string | null }): Tour {
+    updateTour(tourId: string, change: { name: string; startDate: string; endDate: string | null; startTime?: string | null; startedAt?: string }): Tour {
       const tour = requireTour(tourId);
       const name = change.name.trim();
       const { startDate, endDate } = change;
       if (!name) throw new ValidationError('Tour name is required.');
       if (!isRealDate(startDate) || (endDate !== null && !isRealDate(endDate))) throw new ValidationError('Choose a real date.');
       if (endDate !== null && endDate < startDate) throw new ValidationError('The end date is before the start date.');
-      if (name === tour.name && startDate === tour.startDate && endDate === tour.endDate) return tour;
-      return repo.updateTour({ ...tour, name, startDate, endDate });
+      const startTime = change.startTime !== undefined ? change.startTime : (tour.startTime ?? null);
+      const startedAt = change.startedAt ?? tour.startedAt ?? null;
+      if (startTime !== null && !isRealTime(startTime)) throw new ValidationError('Choose a real time.');
+      if (change.startedAt !== undefined && change.startedAt !== tour.startedAt) {
+        if (!tour.startedAt) throw new ValidationError('This tour has not started.');
+        const at = Date.parse(change.startedAt);
+        if (Number.isNaN(at)) throw new ValidationError('Choose a real time.');
+        if (at > now().getTime()) throw new ValidationError('The start cannot be in the future.');
+        if (tour.stoppedAt && at > Date.parse(tour.stoppedAt)) throw new ValidationError('The start is after the tour ended.');
+      }
+      if (name === tour.name && startDate === tour.startDate && endDate === tour.endDate && startTime === (tour.startTime ?? null) && startedAt === (tour.startedAt ?? null)) return tour;
+      return repo.updateTour({ ...tour, name, startDate, endDate, startTime, startedAt });
+    },
+
+    /** The journey begins now. Planned dates are left as they are. A running or finished tour keeps its start. */
+    startNow(tourId: string): void {
+      const tour = requireTour(tourId);
+      if (!tour.startedAt) repo.updateTour({ ...tour, startedAt: now().toISOString(), stoppedAt: null });
+    },
+
+    stopTour(tourId: string): void {
+      const tour = requireTour(tourId);
+      if (!tour.startedAt) throw new ValidationError('This tour has not started.');
+      if (!tour.stoppedAt) repo.updateTour({ ...tour, stoppedAt: now().toISOString() });
+    },
+
+    /** Takes back a stop. */
+    resumeTour(tourId: string): void {
+      const tour = requireTour(tourId);
+      if (tour.stoppedAt) repo.updateTour({ ...tour, stoppedAt: null });
+    },
+
+    /** Takes back a start made by mistake. */
+    markNotStarted(tourId: string): void {
+      const tour = requireTour(tourId);
+      if (tour.startedAt) repo.updateTour({ ...tour, startedAt: null, stoppedAt: null });
+    },
+
+    /** Puts back the start and stop that markNotStarted cleared. */
+    restoreJourney(tourId: string, startedAt: string, stoppedAt: string | null): void {
+      const tour = requireTour(tourId);
+      if (!tour.startedAt) repo.updateTour({ ...tour, startedAt, stoppedAt });
     },
 
     /** Permanent: the tour with its people, expenses, money entries and activity log. Other tours are untouched. */
@@ -286,7 +382,7 @@ export function createTourService(repo: Repo) {
     },
 
     /** `userId` links the new person to an account found by search (shared trips only). */
-    addMember(tourId: string, name: string, isPotHolder: boolean, userId: string | null = null): Member {
+    addMember(tourId: string, name: string, isPotHolder: boolean, userId: string | null = null, note = ''): Member {
       requireTour(tourId);
       const trimmed = name.trim();
       if (!trimmed) throw new ValidationError('Member name is required.');
@@ -297,7 +393,7 @@ export function createTourService(repo: Repo) {
       if (existing.filter((m) => !m.removed).length >= MAX_MEMBERS) {
         throw new ValidationError(`A tour can have at most ${MAX_MEMBERS} members.`);
       }
-      return repo.addMember({ tourId, name: trimmed, isPotHolder, isOwner: false, removed: false, userId });
+      return repo.addMember({ tourId, name: trimmed, isPotHolder, isOwner: false, removed: false, userId, note: cleanNote(note) });
     },
 
     removeMember(tourId: string, memberId: string): Member {
@@ -334,6 +430,43 @@ export function createTourService(repo: Repo) {
     },
 
     /** The person's own money for this tour (0 clears it). Personal expenses are taken off it. */
+    setMemberNote(tourId: string, memberId: string, note: string): Member {
+      const member = repo.listMembers(tourId).find((m) => m.id === memberId);
+      if (!member) throw new ValidationError('Member not found.');
+      return repo.updateMember({ ...member, note: cleanNote(note) });
+    },
+
+    setTransferNote(id: string, note: string): Transfer {
+      if (!repo.getTransfer(id)) throw new ValidationError('Transfer not found.');
+      const old = repo.getTransfer(id)!;
+      const clean = cleanNote(note);
+      return clean === old.note ? old : repo.updateTransferNote(id, clean);
+    },
+
+    photos(ownerType: OwnerType, ownerId: string): Attachment[] {
+      return repo.listAttachments(ownerType, ownerId);
+    },
+
+    tourPhotos(tourId: string): Attachment[] {
+      return repo.listTourAttachments(tourId);
+    },
+
+    /** Makes the entry's photos exactly `files`, in that order. Photos already stored keep their rows. */
+    setPhotos(tourId: string, ownerType: OwnerType, ownerId: string, files: string[]): void {
+      applyPhotos(tourId, ownerType, ownerId, files);
+    },
+
+    /** Like setPhotos, but never throws: false means the photos were not stored. The entry they belong to is already saved, so a failure here must not undo or repeat it. */
+    trySetPhotos(tourId: string, ownerType: OwnerType, ownerId: string, files: string[]): boolean {
+      try {
+        applyPhotos(tourId, ownerType, ownerId, files);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
+
     setPersonalFund(tourId: string, memberId: string, amount: Paisa): Member {
       const member = memberMap(tourId).get(memberId);
       if (!member) throw new ValidationError('Member not found.');
@@ -344,7 +477,7 @@ export function createTourService(repo: Repo) {
 
     addExpense(input: ExpenseInput): Expense {
       requireTour(input.tourId);
-      return repo.saveExpense({ ...buildExpense(input, new Set()), status: statusFor(input.tourId, !!input.personal) });
+      return repo.saveExpense({ ...buildExpense(input, new Set()), ...departure(input.category, input.departsAt), note: cleanNote(input.note ?? ''), status: statusFor(input.tourId, !!input.personal) });
     },
 
     updateExpense(id: string, input: ExpenseInput): Expense {
@@ -353,7 +486,9 @@ export function createTourService(repo: Repo) {
       const keep = new Set(Object.keys(old.shares));
       for (const q of paymentsOf(old)) keep.add(q.payerId);
       if (old.personalOf) keep.add(old.personalOf);
-      return repo.saveExpense({ ...buildExpense(input, keep), id, status: statusFor(input.tourId, !!input.personal) });
+      return repo.saveExpense({
+        ...buildExpense(input, keep), ...departure(input.category, input.departsAt === undefined ? old.departsAt : input.departsAt), id, note: input.note === undefined ? old.note ?? '' : cleanNote(input.note), status: statusFor(input.tourId, !!input.personal),
+      });
     },
 
     deleteExpense(id: string): void {

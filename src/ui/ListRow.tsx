@@ -3,17 +3,27 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fontFamily, fontSize, minTap, space } from '../theme/tokens';
 import { ripple, withPressed } from './press';
 
-type Props = { title: string; subtitle?: string; left?: ReactNode; detail?: ReactNode; right?: ReactNode; onPress?: () => void; accessibilityLabel?: string };
+type Props = {
+  title: string;
+  subtitle?: string;
+  left?: ReactNode;
+  detail?: ReactNode;
+  right?: ReactNode;
+  /** A control of its own beside the tappable row, kept outside it so screen readers reach it separately. */
+  after?: ReactNode;
+  onPress?: () => void;
+  accessibilityLabel?: string;
+};
 
-export function ListRow({ title, subtitle, left, detail, right, onPress, accessibilityLabel }: Props) {
-  return (
+export function ListRow({ title, subtitle, left, detail, right, after, onPress, accessibilityLabel }: Props) {
+  const row = (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={accessibilityLabel}
       disabled={!onPress}
       onPress={onPress}
       android_ripple={onPress ? ripple : undefined}
-      style={onPress ? withPressed(styles.row) : styles.row}
+      style={onPress ? withPressed(styles.row, after != null && styles.inner) : [styles.row, after != null && styles.inner]}
     >
       {left}
       <View style={styles.main}>
@@ -23,6 +33,13 @@ export function ListRow({ title, subtitle, left, detail, right, onPress, accessi
       </View>
       {right}
     </Pressable>
+  );
+  if (after == null) return row;
+  return (
+    <View style={styles.withAfter}>
+      {row}
+      {after}
+    </View>
   );
 }
 
@@ -35,6 +52,15 @@ const styles = StyleSheet.create({
     gap: space.md,
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
+    backgroundColor: colors.surface,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+  },
+  inner: { flex: 1, borderBottomWidth: 0, paddingRight: space.sm },
+  withAfter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingRight: space.sm,
     backgroundColor: colors.surface,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,

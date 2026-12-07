@@ -16,6 +16,12 @@ export function formatDateRange(start: string, end: string | null): string {
   return `${a} – ${b}`;
 }
 
+/** "21:30" -> "9:30 PM". */
+export function formatTime(hhmm: string): string {
+  const [h, m] = hhmm.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
 /** "2026-02-01T09:05:00.000Z" -> "1 Feb 2026, 3:05 PM" in the phone's local time; unparseable input is returned unchanged. */
 export function formatDateTime(iso: string): string {
   const d = new Date(iso);

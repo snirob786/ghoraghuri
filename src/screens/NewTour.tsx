@@ -11,6 +11,7 @@ import { Button } from '../ui/Button';
 import { DateField } from '../ui/DateField';
 import { FieldMessage } from '../ui/FieldMessage';
 import { ScreenHeader } from '../ui/ScreenHeader';
+import { TimeField } from '../ui/TimeField';
 
 type Field = 'name' | 'owner';
 
@@ -28,6 +29,7 @@ export default function NewTour() {
   const [name, setName] = useState('');
   const [ownerName, setOwnerName] = useState(() => lastOwnerName(service));
   const [startDate, setStartDate] = useState(todayIso);
+  const [startTime, setStartTime] = useState<string | null>(null);
   const [endDate, setEndDate] = useState<string | null>(null);
   const [openDate, setOpenDate] = useState<'start' | 'end' | null>(null);
   const [ownerHoldsPot, setOwnerHoldsPot] = useState(false);
@@ -52,7 +54,7 @@ export default function NewTour() {
     }
     busy.current = true;
     try {
-      const tour = service.startTour(name, ownerName, startDate, endDate ?? undefined, ownerHoldsPot);
+      const tour = service.startTour(name, ownerName, startDate, endDate ?? undefined, ownerHoldsPot, startTime);
       router.replace(`/tour/${tour.id}`);
     } catch (e) {
       busy.current = false;
@@ -102,6 +104,11 @@ export default function NewTour() {
             open={openDate === 'start'}
             onOpenChange={(o) => setOpenDate(o ? 'start' : null)}
           />
+        </View>
+        <View style={styles.field}>
+          <Text style={styles.label}>Start time (optional)</Text>
+          <TimeField label="Start time" value={startTime} onChange={setStartTime} optional />
+          <Text style={styles.help}>Leave it empty to use the departure time of your bus or other transport.</Text>
         </View>
         <View style={styles.field}>
           <Text style={styles.label}>End date (optional)</Text>

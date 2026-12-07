@@ -10,7 +10,7 @@ export function usePreventRemove(prevent: boolean, onBlocked: (e: { repeat: () =
 
 /** Tabs inside a tour; every other tour page is a stack screen pushed above them. */
 const TAB: Record<string, string> = { expenses: 'Expenses', settle: 'Settle', people: 'People' };
-const STACK: Record<string, string> = { waiting: 'Waiting', activity: 'Activity', edit: 'EditTour', person: 'Person', 'money-in': 'MoneyIn', 'expense-form': 'ExpenseForm' };
+const STACK: Record<string, string> = { activity: 'Activity', transfer: 'TransferDetails', edit: 'EditTour', person: 'Person', 'money-in': 'MoneyIn', 'expense-form': 'ExpenseForm' };
 
 /**
  * Screens keep calling `router.push('/tour/<id>/settle')`-style paths; this maps them onto
@@ -32,9 +32,7 @@ export function useRouter() {
     // Tours is always the root, so going home unwinds instead of stacking a second copy.
     if (seg.length === 0) return nav.dispatch(StackActions.popToTop());
     if (seg[0] === 'backup') return nav.dispatch(act('Backup'));
-    if (seg[0] === 'account') return nav.dispatch(act('Account'));
     if (seg[0] === 'new-tour') return nav.dispatch(act('NewTour'));
-    if (seg[0] === 'how-it-works') return nav.dispatch(act('HowItWorks'));
     const id = seg[1];
     if (seg.length === 2) return nav.dispatch(act('Tour', { id }));
     if (TAB[seg[2]]) return (nav as any).navigate('Tour', { id, screen: TAB[seg[2]], params: { ...params, id } }, { pop: true });

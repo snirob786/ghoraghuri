@@ -185,18 +185,45 @@ describe('Overview', () => {
     expect(screen.getByText(/−৳716/)).toBeTruthy();
   });
 
+  it('gives tour money its own card with who gave it and a full button to add more', async () => {
+    const { service, ui } = await setup();
+    mockParams = { id: seedBandarban(service).id };
+    await render(ui(<Overview />));
+    expect(screen.getByRole('header', { name: 'Tour money' })).toBeTruthy();
+    expect(screen.getByText(/^From \d+ (person|people)/)).toBeTruthy();
+    const button = screen.getByRole('button', { name: 'Add to tour budget' });
+    expect(screen.getByText('Add to tour budget')).toBeTruthy();
+    await fireEvent.press(button);
+    expect(mockRouter.push).toHaveBeenCalledWith(expect.stringMatching(/\/money-in$/));
+  });
+
+  it('raises the header and folds the expense button to a plus once the page scrolls', async () => {
+    const { service, ui } = await setup();
+    mockParams = { id: seedBandarban(service).id };
+    await render(ui(<Overview />));
+    expect(screen.getByText('+ Expense')).toBeTruthy();
+    const scroll = screen.getByTestId('overview-scroll');
+    await act(async () => {
+      fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { y: 300, x: 0 }, contentSize: { height: 2000, width: 400 }, layoutMeasurement: { height: 800, width: 400 } } });
+    });
+    expect(screen.queryByText('+ Expense')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add expense' })).toBeTruthy();
+    const header = StyleSheet.flatten(screen.getByTestId('screen-header').props.style);
+    expect(header.elevation).toBeGreaterThan(0);
+  });
+
   it('shows the pot status for the pot holder', async () => {
     const { service, ui } = await setup();
     mockParams = { id: seedBandarban(service).id };
     await render(ui(<Overview />));
-    expect(screen.getByText(/Sagar Da: Treasurer is short ৳9,120/)).toBeTruthy();
+    expect(screen.getByText('Treasurer Sagar Da is short ৳9,120')).toBeTruthy();
   });
 
   it('shows a pot shortfall in the banner style, not small red text', async () => {
     const { service, ui } = await setup();
     mockParams = { id: seedBandarban(service).id };
     await render(ui(<Overview />));
-    const style = StyleSheet.flatten(screen.getByText(/Sagar Da: Treasurer is short/).props.style);
+    const style = StyleSheet.flatten(screen.getByText(/Treasurer Sagar Da is short/).props.style);
     expect(style.backgroundColor).toBe(colors.owesTint);
     expect(style.fontSize).toBeGreaterThanOrEqual(13);
   });
@@ -304,7 +331,7 @@ describe('Overview', () => {
     expect(screen.getByText('Total ৳0')).toBeTruthy();
     expect(screen.getByText(/\+৳500/)).toBeTruthy();
     expect(screen.getByText(/−৳500/)).toBeTruthy();
-    expect(screen.getByText('Sagar Da: Treasurer is holding ৳500')).toBeTruthy();
+    expect(screen.getByText('Treasurer Sagar Da holds ৳500')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add to tour budget' })).toBeTruthy();
   });
 
@@ -316,7 +343,7 @@ describe('Overview', () => {
     await render(ui(<Overview />));
     expect(screen.queryByText(/No expenses/)).toBeNull();
     expect(screen.getByLabelText('You are owed ৳3,560')).toBeTruthy();
-    expect(screen.getByText('Sagar Da: Treasurer is holding ৳13,960')).toBeTruthy();
+    expect(screen.getByText('Treasurer Sagar Da holds ৳13,960')).toBeTruthy();
   });
 
   it('shows no each figure once a 6th person joins', async () => {
@@ -494,14 +521,14 @@ describe('CategoryBar', () => {
 });
 
 describe('owner position', () => {
-  it('reads as one sentence under the budget figures, smaller than them, and opens your own page', async () => {
+  it('leads the panel as the headline, larger than the budget figures, and opens your own page', async () => {
     const { service, ui } = await setup();
     const tour = seedBandarban(service);
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
     const hero = screen.getByLabelText('You owe Sagar Da ৳1,056');
     expect(hero).toBeTruthy();
-    expect(StyleSheet.flatten(screen.getByText('You owe Sagar Da ৳1,056').props.style).fontSize).toBeLessThanOrEqual(20);
+    expect(StyleSheet.flatten(screen.getByText('You owe Sagar Da ৳1,056').props.style).fontSize).toBeGreaterThan(18);
     await fireEvent.press(screen.getByRole('button', { name: 'See how it adds up' }));
     const owner = service.tourSummary(tour.id).members.find((m) => m.isOwner)!;
     expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/person?memberId=${owner.id}`);

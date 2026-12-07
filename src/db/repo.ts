@@ -1,5 +1,5 @@
-import type { EntryStatus, Expense, Member, Tour, Transfer } from '../money/types';
-import { ACTIVITY_COLS, EXPENSE_COLS, MEMBER_COLS, TOUR_COLS, TRANSFER_COLS } from './columns';
+import type { Attachment, EntryStatus, Expense, Member, OwnerType, Tour, Transfer } from '../money/types';
+import { ACTIVITY_COLS, ATTACHMENT_COLS, EXPENSE_COLS, MEMBER_COLS, TOUR_COLS, TRANSFER_COLS } from './columns';
 import type { Db } from './db';
 
 export type ActivityAction = 'create' | 'edit' | 'delete';
@@ -32,8 +32,8 @@ interface ExpenseRow extends Omit<Expense, 'shares' | 'payments'> {
 }
 
 const toMember = (r: MemberRow): Member => ({ ...r, isPotHolder: !!r.isPotHolder, isOwner: !!r.isOwner, removed: !!r.removed });
-const toExpense = ({ payments, ...r }: ExpenseRow): Expense => ({
-  ...r, personalOf: r.personalOf ?? null, shares: JSON.parse(r.shares), ...(payments ? { payments: JSON.parse(payments) } : {}),
+const toExpense = ({ payments, departsAt, ...r }: ExpenseRow): Expense => ({
+  ...r, ...(departsAt ? { departsAt } : {}), personalOf: r.personalOf ?? null, shares: JSON.parse(r.shares), ...(payments ? { payments: JSON.parse(payments) } : {}),
 });
 
 /** Who is signed in (null when signed out), and a hook told after every write so sync can follow. */
@@ -110,10 +110,10 @@ export function createRepo(db: Db, newId: () => string, now: () => string, sessi
     listTours: (): Tour[] => db.all<Tour>(`SELECT ${TOUR_COLS} FROM tours WHERE deletedAt IS NULL ORDER BY startDate DESC, rowid DESC`),
 
     createTour(input: NewTour): Tour {
-      const tour: Tour = { ...input, id: newId(), updatedAt: now() };
+      const tour: Tour = { startTime: null, startedAt: null, stoppedAt: null, ...input, id: newId(), updatedAt: now() };
       return write(() => {
-        db.run('INSERT INTO tours (id, name, startDate, endDate, ownerMemberId, updatedAt, createdBy, updatedBy, dirty, cloud) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)', [
-          tour.id, tour.name, tour.startDate, tour.endDate, tour.ownerMemberId, tour.updatedAt, me(), me(), me() ? 1 : 0,
+        db.run('INSERT INTO tours (id, name, startDate, endDate, ownerMemberId, updatedAt, createdBy, updatedBy, dirty, cloud, startTime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)', [
+          tour.id, tour.name, tour.startDate, tour.endDate, tour.ownerMemberId, tour.updatedAt, me(), me(), me() ? 1 : 0, tour.startTime ?? null,
         ]);
         log(tour.id, 'create', 'tour', tour.id, null, tour);
         return tour;
@@ -125,8 +125,8 @@ export function createRepo(db: Db, newId: () => string, now: () => string, sessi
         const old = getTour(input.id);
         if (!old) throw new Error(`Tour not found: ${input.id}`);
         const tour: Tour = { ...input, updatedAt: now() };
-        db.run('UPDATE tours SET name = ?, startDate = ?, endDate = ?, updatedAt = ?, updatedBy = ?, dirty = 1 WHERE id = ?', [
-          tour.name, tour.startDate, tour.endDate, tour.updatedAt, me(), tour.id,
+        db.run('UPDATE tours SET name = ?, startDate = ?, endDate = ?, startTime = ?, startedAt = ?, stoppedAt = ?, updatedAt = ?, updatedBy = ?, dirty = 1 WHERE id = ?', [
+          tour.name, tour.startDate, tour.endDate, tour.startTime ?? null, tour.startedAt ?? null, tour.stoppedAt ?? null, tour.updatedAt, me(), tour.id,
         ]);
         log(tour.id, 'edit', 'tour', tour.id, old, tour);
         return tour;
@@ -149,19 +149,20 @@ export function createRepo(db: Db, newId: () => string, now: () => string, sessi
 
     /** Tour and its owner member are written in one transaction so a failure never leaves an ownerless tour. */
     createTourWithOwner(input: {
-      name: string; startDate: string; endDate: string | null; ownerName: string; ownerHoldsPot?: boolean;
+      name: string; startDate: string; endDate: string | null; ownerName: string; ownerHoldsPot?: boolean; startTime?: string | null;
     }): { tour: Tour; owner: Member } {
       const tourId = newId();
       const ownerId = newId();
       const tour: Tour = {
         id: tourId, name: input.name, startDate: input.startDate, endDate: input.endDate, ownerMemberId: ownerId, updatedAt: now(),
+        startTime: input.startTime ?? null, startedAt: null, stoppedAt: null,
       };
       const owner: Member = {
-        id: ownerId, tourId, name: input.ownerName, isPotHolder: !!input.ownerHoldsPot, isOwner: true, removed: false, personalFund: 0, updatedAt: now(),
+        id: ownerId, tourId, name: input.ownerName, isPotHolder: !!input.ownerHoldsPot, isOwner: true, removed: false, personalFund: 0, note: '', updatedAt: now(),
       };
       return write(() => {
-        db.run('INSERT INTO tours (id, name, startDate, endDate, ownerMemberId, updatedAt, createdBy, updatedBy, dirty, cloud) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)', [
-          tour.id, tour.name, tour.startDate, tour.endDate, tour.ownerMemberId, tour.updatedAt, me(), me(), me() ? 1 : 0,
+        db.run('INSERT INTO tours (id, name, startDate, endDate, ownerMemberId, updatedAt, createdBy, updatedBy, dirty, cloud, startTime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)', [
+          tour.id, tour.name, tour.startDate, tour.endDate, tour.ownerMemberId, tour.updatedAt, me(), me(), me() ? 1 : 0, tour.startTime ?? null,
         ]);
         log(tour.id, 'create', 'tour', tour.id, null, tour);
         // Signed in, the owner row is this account from the start, so the trip uploads as theirs.
@@ -175,10 +176,10 @@ export function createRepo(db: Db, newId: () => string, now: () => string, sessi
 
     addMember(input: NewMember): Member {
       const { userId = null, ...rest } = input;
-      const member: Member = { ...rest, personalFund: input.personalFund ?? 0, id: newId(), updatedAt: now() };
+      const member: Member = { ...rest, personalFund: input.personalFund ?? 0, note: input.note ?? '', id: newId(), updatedAt: now() };
       return write(() => {
-        db.run('INSERT INTO members (id, tourId, name, isPotHolder, isOwner, removed, personalFund, updatedAt, userId, createdBy, updatedBy, dirty, fundDirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)', [
-          member.id, member.tourId, member.name, +member.isPotHolder, +member.isOwner, +member.removed, member.personalFund, member.updatedAt, userId, me(), me(), member.personalFund ? 1 : 0,
+        db.run('INSERT INTO members (id, tourId, name, isPotHolder, isOwner, removed, personalFund, note, updatedAt, userId, createdBy, updatedBy, dirty, fundDirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)', [
+          member.id, member.tourId, member.name, +member.isPotHolder, +member.isOwner, +member.removed, member.personalFund, member.note, member.updatedAt, userId, me(), me(), member.personalFund ? 1 : 0,
         ]);
         log(member.tourId, 'create', 'member', member.id, null, member);
         return member;
@@ -191,9 +192,9 @@ export function createRepo(db: Db, newId: () => string, now: () => string, sessi
         if (!old) throw new Error(`Member not found: ${input.id}`);
         const member: Member = { ...input, updatedAt: now() };
         const fundChanged = old.personalFund !== member.personalFund;
-        const rowChanged = old.name !== member.name || old.isPotHolder !== member.isPotHolder || old.isOwner !== member.isOwner || old.removed !== member.removed;
-        db.run('UPDATE members SET name = ?, isPotHolder = ?, isOwner = ?, removed = ?, personalFund = ?, updatedAt = ?, updatedBy = ?, dirty = MAX(dirty, ?), fundDirty = MAX(fundDirty, ?) WHERE id = ?', [
-          member.name, +member.isPotHolder, +member.isOwner, +member.removed, member.personalFund, member.updatedAt, me(), +rowChanged, +fundChanged, member.id,
+        const rowChanged = old.name !== member.name || old.isPotHolder !== member.isPotHolder || old.isOwner !== member.isOwner || old.removed !== member.removed || (old.note ?? '') !== (member.note ?? '');
+        db.run('UPDATE members SET name = ?, isPotHolder = ?, isOwner = ?, removed = ?, personalFund = ?, note = ?, updatedAt = ?, updatedBy = ?, dirty = MAX(dirty, ?), fundDirty = MAX(fundDirty, ?) WHERE id = ?', [
+          member.name, +member.isPotHolder, +member.isOwner, +member.removed, member.personalFund, member.note ?? '', member.updatedAt, me(), +rowChanged, +fundChanged, member.id,
         ]);
         log(member.tourId, 'edit', 'member', member.id, old, member);
         return member;
@@ -206,16 +207,17 @@ export function createRepo(db: Db, newId: () => string, now: () => string, sessi
     saveExpense(input: ExpenseInput): Expense {
       return write(() => {
         const old = input.id ? getExpense(input.id) : null;
-        const e: Expense = { ...input, personalOf: input.personalOf ?? null, status: input.status ?? old?.status ?? 'approved', id: input.id ?? newId(), updatedAt: now() };
+        const e: Expense = { ...input, note: input.note ?? '', personalOf: input.personalOf ?? null, status: input.status ?? old?.status ?? 'approved', id: input.id ?? newId(), updatedAt: now() };
         const shares = JSON.stringify(e.shares);
         const payments = e.payments ? JSON.stringify(e.payments) : null;
+        const note = e.note ?? '';
         if (old) {
-          db.run('UPDATE expenses SET title = ?, category = ?, amount = ?, payerId = ?, shares = ?, personalOf = ?, payments = ?, date = ?, status = ?, updatedAt = ?, updatedBy = ?, dirty = 1 WHERE id = ?', [
-            e.title, e.category, e.amount, e.payerId, shares, e.personalOf, payments, e.date, e.status, e.updatedAt, me(), e.id,
+          db.run('UPDATE expenses SET title = ?, category = ?, amount = ?, payerId = ?, shares = ?, personalOf = ?, payments = ?, departsAt = ?, note = ?, date = ?, status = ?, updatedAt = ?, updatedBy = ?, dirty = 1 WHERE id = ?', [
+            e.title, e.category, e.amount, e.payerId, shares, e.personalOf, payments, e.departsAt ?? null, note, e.date, e.status, e.updatedAt, me(), e.id,
           ]);
         } else {
-          db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, personalOf, payments, date, status, updatedAt, createdBy, updatedBy, dirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)', [
-            e.id, e.tourId, e.title, e.category, e.amount, e.payerId, shares, e.personalOf, payments, e.date, e.status, e.updatedAt, me(), me(),
+          db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, personalOf, payments, note, date, status, updatedAt, createdBy, updatedBy, dirty, departsAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)', [
+            e.id, e.tourId, e.title, e.category, e.amount, e.payerId, shares, e.personalOf, payments, note, e.date, e.status, e.updatedAt, me(), me(), e.departsAt ?? null,
           ]);
         }
         log(e.tourId, old ? 'edit' : 'create', 'expense', e.id, old, e);
@@ -266,6 +268,32 @@ export function createRepo(db: Db, newId: () => string, now: () => string, sessi
 
     listTransfers: (tourId: string): Transfer[] =>
       db.all<Transfer>(`SELECT ${TRANSFER_COLS} FROM transfers WHERE tourId = ? AND deletedAt IS NULL ORDER BY date, rowid`, [tourId]),
+
+    /** Changes only a money entry's note. */
+    updateTransferNote(id: string, note: string): Transfer {
+      const old = getTransfer(id);
+      if (!old) throw new Error(`Transfer not found: ${id}`);
+      return this.saveTransfer({ ...old, note });
+    },
+
+    listAttachments: (ownerType: OwnerType, ownerId: string): Attachment[] =>
+      db.all<Attachment>(`SELECT ${ATTACHMENT_COLS} FROM attachments WHERE ownerType = ? AND ownerId = ? ORDER BY position, rowid`, [ownerType, ownerId]),
+
+    listTourAttachments: (tourId: string): Attachment[] =>
+      db.all<Attachment>(`SELECT ${ATTACHMENT_COLS} FROM attachments WHERE tourId = ? ORDER BY ownerId, position, rowid`, [tourId]),
+
+    addAttachment(a: { tourId: string; ownerType: OwnerType; ownerId: string; file: string }): Attachment {
+      const position = db.all<{ n: number }>('SELECT COUNT(*) AS n FROM attachments WHERE ownerType = ? AND ownerId = ?', [a.ownerType, a.ownerId])[0].n;
+      const row: Attachment = { ...a, id: newId(), position };
+      db.run('INSERT INTO attachments (id, tourId, ownerType, ownerId, file, position, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+        row.id, row.tourId, row.ownerType, row.ownerId, row.file, row.position, now(),
+      ]);
+      return row;
+    },
+
+    removeAttachment(id: string): void {
+      db.run('DELETE FROM attachments WHERE id = ?', [id]);
+    },
 
     listActivity: (tourId: string): ActivityEntry[] =>
       db.all<ActivityEntry>(`SELECT ${ACTIVITY_COLS} FROM activity WHERE tourId = ? ORDER BY rowid`, [tourId]),

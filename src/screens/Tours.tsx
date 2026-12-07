@@ -2,6 +2,8 @@ import { useFocusEffect, useRouter } from '../navigation/router';
 import { useCallback, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useNow } from '../features/tourClock/JourneyCard';
+import { tourClock } from '../features/tourClock/tourClock';
 import { formatTaka } from '../money/taka';
 import type { Paisa, Tour } from '../money/types';
 import { useTourService } from '../providers/providers';
@@ -22,6 +24,7 @@ interface TourRow {
   money: string | null;
   budget: { total: Paisa; spent: Paisa; left: Paisa };
   warnings: string[];
+  departure: { title: string; departsAt: string } | null;
 }
 
 /** The row's figure: what is left of the budget (or over it), else what has been spent. Nothing before any money. */
@@ -40,6 +43,20 @@ function TourFigure({ budget, settled }: { budget: TourRow['budget']; settled: b
   }
   if (spent > 0) return <Text accessibilityLabel={`Spent ${formatTaka(spent)}`} style={styles.figure}>{`Spent ${formatTaka(spent)}`}</Text>;
   return settled ? <Text style={styles.figure}>Settled</Text> : null;
+}
+
+/** One line under the row: how long until the start, or how the journey stands. Nothing for tours never timed. */
+function Countdown({ tour, departure }: Pick<TourRow, 'tour' | 'departure'>) {
+  // Ticks here, so a second passing redraws this line and not the whole list.
+  const { kind, headline, detail } = tourClock(tour, useNow(), departure);
+  if (kind === 'idle') return null;
+  // A running or finished tour says when it began on its own page.
+  return (
+    <>
+      <Text style={styles.money}>{headline}</Text>
+      {kind === 'upcoming' || kind === 'due' ? <Text style={styles.money}>{detail}</Text> : null}
+    </>
+  );
 }
 
 export default function Tours() {
@@ -71,7 +88,7 @@ export default function Tours() {
               : `${people} ${people === 1 ? 'person' : 'people'} · ${formatDate(tour.startDate)}`;
           const { total: budget, spent } = s.budget;
           const money = budget > 0 ? `Spent ${formatTaka(spent)} of ${formatTaka(budget)}` : null;
-          return { tour, balance, settled: s.settled, subtitle, money, budget: s.budget, warnings };
+          return { tour, balance, settled: s.settled, subtitle, money, budget: s.budget, warnings, departure: service.firstDeparture(tour.id) };
         }),
       );
       setLoaded(true);
@@ -145,7 +162,7 @@ export default function Tours() {
               )}
             </SummaryPanel>
             <Text accessibilityRole="header" style={styles.section}>Your tours</Text>
-            {rows.map(({ tour, settled, subtitle, money, budget, warnings }) => (
+            {rows.map(({ tour, settled, subtitle, money, budget, warnings, departure }) => (
               <View key={tour.id} style={styles.card}>
                 <ListRow
                   title={tour.name}
@@ -153,7 +170,8 @@ export default function Tours() {
                   right={<TourFigure budget={budget} settled={settled} />}
                   detail={
                     <>
-                      {money ? <Text style={styles.money}>{money}</Text> : null}
+                      <Countdown tour={tour} departure={departure} />
+                      {money ? <Text style={[styles.money, budget.left < 0 && styles.moneyOver]}>{money}</Text> : null}
                       {warnings.map((w) => (
                         <Text key={w} style={styles.warning}>
                           {w}
@@ -193,6 +211,7 @@ const styles = StyleSheet.create({
   figure: { flexShrink: 1, textAlign: 'right', fontFamily: fontFamily.extrabold, fontSize: 15, color: colors.forest, fontVariant: ['tabular-nums'] },
   figureOver: { color: colors.owes },
   money: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.teal },
+  moneyOver: { color: colors.owes },
   backup: { marginTop: space.xl },
   fabButton: { minHeight: 56, borderRadius: radius.card, elevation: 3 },
   card: { backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.line },

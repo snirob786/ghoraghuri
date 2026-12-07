@@ -18,13 +18,15 @@ type Props = {
   /** Shows a text link ("< Tours") on its own line instead of the arrow. */
   backText?: string;
   right?: ReactNode;
+  /** Content has scrolled under the bar: lift it with a shadow so the edge is clear. */
+  raised?: boolean;
 };
 
 /** The one screen header: fixed teal bar under the status bar, title as a header, optional back control. */
-export function ScreenHeader({ title, eyebrow, subtitle, onBack, backLabel = 'Back', backText, right }: Props) {
+export function ScreenHeader({ title, eyebrow, subtitle, onBack, backLabel = 'Back', backText, right, raised }: Props) {
   const insets = useSafeAreaInsets();
   return (
-    <View testID="screen-header" style={[styles.wrap, { paddingTop: insets.top + space.md }]}>
+    <View testID="screen-header" style={[styles.wrap, raised && styles.raised, { paddingTop: insets.top + space.md }]}>
       {onBack && backText ? (
         <Pressable
           accessibilityRole="button"
@@ -67,7 +69,8 @@ export function ScreenHeader({ title, eyebrow, subtitle, onBack, backLabel = 'Ba
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: colors.teal, paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.xs },
+  wrap: { backgroundColor: colors.teal, paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.xs, zIndex: 1 },
+  raised: { elevation: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   back: { minWidth: minTap, minHeight: minTap, alignItems: 'center', justifyContent: 'center', marginLeft: -space.md },
   backLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: minTap, paddingRight: space.md, gap: space.xs },

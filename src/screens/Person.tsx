@@ -15,6 +15,7 @@ import { colors, fontFamily, fontSize, space, tabular, text } from '../theme/tok
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { ListRow } from '../ui/ListRow';
 import { Money } from '../ui/Money';
+import { PhotoStrip } from '../ui/PhotoField';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Figures, SummaryHeadline, SummaryPanel } from '../ui/Summary';
 
@@ -28,17 +29,17 @@ export default function Person() {
   const service = useTourService();
   const insets = useSafeAreaInsets();
   const { id, memberId } = useLocalSearchParams<{ id: string; memberId: string }>();
-  const [data, setData] = useState<{ summary: TourSummary; tourName: string } | null>(null);
+  const [data, setData] = useState<{ summary: TourSummary; tourName: string; photos: string[] } | null>(null);
 
   useFocusEffect(
     useCallback(() => {
-      setData({ summary: service.tourSummary(id), tourName: service.getTour(id)?.name ?? '' });
-    }, [service, id]),
+      setData({ summary: service.tourSummary(id), tourName: service.getTour(id)?.name ?? '', photos: service.photos('member', memberId).map((p) => p.file) });
+    }, [service, id, memberId]),
   );
 
   if (!data) return <View style={styles.screen} />;
 
-  const { summary, tourName } = data;
+  const { summary, tourName, photos } = data;
   const member = summary.members.find((m) => m.id === memberId);
   if (!member) {
     return (
@@ -92,6 +93,15 @@ export default function Person() {
             ]}
           />
         </SummaryPanel>
+
+        {member.note || photos.length > 0 ? (
+          <Section title="Note and photos">
+            <View style={styles.noteBlock}>
+              {member.note ? <Text style={text.body}>{member.note}</Text> : null}
+              <PhotoStrip files={photos} />
+            </View>
+          </Section>
+        ) : null}
 
         <Section title="How the balance adds up">
           <Part label="Paid for expenses" value={b.paid} />
@@ -222,6 +232,7 @@ const styles = StyleSheet.create({
     paddingBottom: space.sm,
   },
   list: { backgroundColor: colors.surface, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line },
+  noteBlock: { padding: space.md, gap: space.md },
   line: {
     flexDirection: 'row',
     justifyContent: 'space-between',

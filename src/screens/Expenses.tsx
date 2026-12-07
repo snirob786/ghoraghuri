@@ -14,6 +14,7 @@ import { Button } from '../ui/Button';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { Chip } from '../ui/Chip';
 import { EmptyState } from '../ui/EmptyState';
+import { extraLine } from '../ui/extraLine';
 import { ListRow } from '../ui/ListRow';
 import { Money } from '../ui/Money';
 import { ScreenHeader } from '../ui/ScreenHeader';
@@ -21,7 +22,7 @@ import { Figures, SummaryPanel } from '../ui/Summary';
 
 const MAX_CHIPS = 4; // including "All"
 
-type Loaded = { summary: TourSummary; edited: Set<string>; tourName: string };
+type Loaded = { summary: TourSummary; edited: Set<string>; tourName: string; photoCount: Map<string, number> };
 
 function orderedCategories(expenses: Expense[]): string[] {
   const used = new Set(expenses.map((e) => e.category));
@@ -57,7 +58,9 @@ export default function Expenses() {
           .filter((a) => a.entityType === 'expense' && a.action === 'edit')
           .map((a) => a.entityId),
       );
-      setData({ summary: service.tourSummary(id), edited, tourName: service.getTour(id)?.name ?? '' });
+      const photoCount = new Map<string, number>();
+      for (const a of service.tourPhotos(id)) photoCount.set(a.ownerId, (photoCount.get(a.ownerId) ?? 0) + 1);
+      setData({ summary: service.tourSummary(id), edited, tourName: service.getTour(id)?.name ?? '', photoCount });
     }, [service, id]),
   );
 
@@ -68,7 +71,7 @@ export default function Expenses() {
 
   if (!data) return <View style={styles.screen} />;
 
-  const { summary, edited, tourName } = data;
+  const { summary, edited, tourName, photoCount } = data;
   const header = <ScreenHeader eyebrow={tourName} title="Expenses" />;
   const goToForm = (expenseId?: string) =>
     router.push(`/tour/${id}/expense-form${expenseId ? `?expenseId=${expenseId}` : ''}`);
@@ -132,6 +135,7 @@ export default function Expenses() {
                       ? `Personal · ${names.get(e.personalOf) ?? 'Someone'}`
                       : `${paymentLine(e, names, { due: false })} · shared by ${Object.keys(e.shares).length}`
                   }
+                  detail={extraLine(e.note, photoCount.get(e.id) ?? 0)}
                   onPress={() => goToForm(e.id)}
                   right={
                     <View style={styles.amount}>

@@ -39,6 +39,9 @@ export function migrate(db: Db): void {
     ['expenses', 'status', "TEXT NOT NULL DEFAULT 'approved'"],
     // Advance payments (JSON). NULL on older rows: they count as paid in full by their payer.
     ['expenses', 'payments', 'TEXT'],
+    // Free-text note on an expense or a person (money entries already had one).
+    ['expenses', 'note', "TEXT NOT NULL DEFAULT ''"],
+    ['members', 'note', "TEXT NOT NULL DEFAULT ''"],
     ['transfers', 'status', "TEXT NOT NULL DEFAULT 'approved'"],
     ['activity', 'actorUserId', 'TEXT'],
     // Sync tracking: dirty rows wait to upload; serverVersion is the server time of the copy the row is based on.
@@ -50,8 +53,17 @@ export function migrate(db: Db): void {
     ['members', 'mergedInto', 'TEXT'],
     // 1 when the trip is in the cloud; 0 keeps it on this phone only.
     ['tours', 'cloud', 'INTEGER NOT NULL DEFAULT 0'],
+    // Planned start time and the real start and stop. NULL on older rows.
+    ['expenses', 'departsAt', 'TEXT'],
+    ['tours', 'startTime', 'TEXT'], ['tours', 'startedAt', 'TEXT'], ['tours', 'stoppedAt', 'TEXT'],
   ];
   for (const [table, col, type] of syncColumns) if (!has(table, col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
+  // Photos kept with an entry. Only the file name is stored; the file is in the app's private folder.
+  db.exec(`CREATE TABLE IF NOT EXISTS attachments (
+    id TEXT PRIMARY KEY, tourId TEXT NOT NULL, ownerType TEXT NOT NULL, ownerId TEXT NOT NULL,
+    file TEXT NOT NULL, position INTEGER NOT NULL, createdAt TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS attachments_owner ON attachments (ownerType, ownerId)`);
   // Pull cursors per tour ("cursor:<tourId>", server time) and when the phone last pulled ("lastPullAt").
   db.exec('CREATE TABLE IF NOT EXISTS sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
   if (db.all('SELECT version FROM schema_version').length === 0) {

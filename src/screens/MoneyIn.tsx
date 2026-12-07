@@ -1,7 +1,8 @@
-import { useLocalSearchParams, useRouter } from '../navigation/router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from '../navigation/router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Trash2 } from 'lucide-react-native';
 import { dayLabel, todayIso } from '../features/expenses/dates';
 import { PayerPicker } from '../features/expenses/pickers';
 import { DiscardPrompt, useLeaveGuard } from '../features/forms/leaveGuard';
@@ -15,7 +16,12 @@ import { Button } from '../ui/Button';
 import { DateField } from '../ui/DateField';
 import { FieldMessage } from '../ui/FieldMessage';
 import { ScreenHeader } from '../ui/ScreenHeader';
+import { extraLine } from '../ui/extraLine';
+import { Icon } from '../ui/Icon';
 import { ListRow } from '../ui/ListRow';
+import { ripple } from '../ui/press';
+import { NoteField } from '../ui/NoteField';
+import { PhotoField } from '../ui/PhotoField';
 
 type Field = 'amount' | 'holder' | 'giver';
 
@@ -31,6 +37,8 @@ export default function MoneyIn() {
   const [members] = useState(() => service.tourSummary(id).members.filter((m) => !m.removed));
   const holders = members.filter((m) => m.isPotHolder);
   const [received, setReceived] = useState(() => moneyIn(service.tourSummary(id).transfers));
+  // Details (note, photos) is edited on another screen, so the list reloads whenever this one is shown again.
+  useFocusEffect(useCallback(() => setReceived(moneyIn(service.tourSummary(id).transfers)), [service, id]));
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [listError, setListError] = useState('');
   const deleting = useRef(false);
@@ -42,18 +50,19 @@ export default function MoneyIn() {
   const [fromId, setFromId] = useState('');
   const [date, setDate] = useState(todayIso());
   const [note, setNote] = useState('');
+  const [photos, setPhotos] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [amountLeft, setAmountLeft] = useState(false);
   const [shown, setShown] = useState<Field | null>(null);
   const busy = useRef(false);
 
-  const snapshot = JSON.stringify([amountText, toId, fromId, date, note]);
+  const snapshot = JSON.stringify([amountText, toId, fromId, date, note, photos]);
   const [initialSnapshot] = useState(snapshot);
   const guard = useLeaveGuard(snapshot !== initialSnapshot);
   const fields = useFieldScroll<Field>();
 
-  useEffect(() => setError(''), [fromId, toId, amountText, date, note]);
+  useEffect(() => setError(''), [fromId, toId, amountText, date, note, photos]);
 
   const amount = parseTaka(amountText);
   // The treasurer may add their own money too; that is a contribution from them to themselves.
@@ -85,8 +94,9 @@ export default function MoneyIn() {
     busy.current = true;
     setSaving(true);
     try {
-      service.recordContribution(id, fromId, toId, amount, date, note.trim());
-      snackbar.show(`Added to tour budget · ${formatTaka(amount)}`);
+      const saved = service.recordContribution(id, fromId, toId, amount, date, note);
+      const photosKept = service.trySetPhotos(id, 'transfer', saved.id, photos);
+      snackbar.show(`Added to tour budget · ${formatTaka(amount)}${photosKept ? '' : '. The photos could not be saved: open Details to add them again.'}`);
       guard.leave(() => router.back());
     } catch (e) {
       busy.current = false;
@@ -167,16 +177,8 @@ export default function MoneyIn() {
         <Text style={styles.label}>Date</Text>
         <DateField label="Date" value={date} onChange={(v) => v && setDate(v)} shortcuts={['today', 'yesterday']} />
 
-        <Text style={styles.label}>Note (optional)</Text>
-        <TextInput
-          accessibilityLabel="Note"
-          value={note}
-          onChangeText={setNote}
-          returnKeyType="done"
-          placeholder="e.g. First instalment"
-          placeholderTextColor={colors.grey}
-          style={styles.input}
-        />
+        <NoteField value={note} onChange={setNote} placeholder="e.g. First instalment" />
+        <PhotoField files={photos} onChange={setPhotos} />
 
         {received.length > 0 ? (
           <View style={styles.list}>
@@ -194,15 +196,22 @@ export default function MoneyIn() {
                   <ListRow
                     title={line}
                     subtitle={t.note ? `${dayLabel(t.date)} · ${t.note}` : dayLabel(t.date)}
-                    right={
+                    detail={extraLine('', service.photos('transfer', t.id).length)}
+                    // The row opens the details (note, photos); delete is a small icon so the text keeps the width.
+                    accessibilityLabel={`Details, ${line}`}
+                    onPress={() => router.push(`/tour/${id}/transfer?transferId=${t.id}`)}
+                    after={
                       confirmDeleteId === t.id ? null : (
-                        <Button
-                          title="Delete"
-                          variant="outline"
+                        <Pressable
+                          accessibilityRole="button"
                           accessibilityLabel={`Remove from budget, ${line}`}
-                          style={styles.small}
                           onPress={() => setConfirmDeleteId(t.id)}
-                        />
+                          android_ripple={{ ...ripple, borderless: true }}
+                          hitSlop={4}
+                          style={styles.trash}
+                        >
+                          <Icon icon={Trash2} size={20} color={colors.muted} />
+                        </Pressable>
                       )
                     }
                   />
@@ -252,6 +261,7 @@ const styles = StyleSheet.create({
   noHolder: { gap: space.sm, alignItems: 'flex-start' },
   list: { marginTop: space.lg, borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.surface },
   section: { fontFamily: fontFamily.extrabold, fontSize: fontSize.callout, color: colors.forest, padding: space.md },
+  trash: { width: minTap, height: minTap, alignItems: 'center', justifyContent: 'center' },
   small: { minHeight: minTap, paddingHorizontal: space.md },
   confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md },
   confirmText: { flex: 1 },

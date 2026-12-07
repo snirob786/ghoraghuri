@@ -9,6 +9,8 @@ export function setClock(fn?: () => Date): void {
   clock = fn ?? (() => new Date());
 }
 
+export const now = (): Date => clock();
+
 export function todayIso(): string {
   return isoOf(clock());
 }

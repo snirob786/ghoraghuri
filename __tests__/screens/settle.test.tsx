@@ -407,11 +407,6 @@ describe('Money in form', () => {
     expect(screen.getByText('Choose who keeps the money.')).toBeTruthy();
   });
 
-  it('finishes the note with Done', async () => {
-    await openMoneyIn();
-    expect(screen.getByLabelText('Note').props.returnKeyType).toBe('done');
-  });
-
   it('asks before throwing away typed input', async () => {
     await openMoneyIn();
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));

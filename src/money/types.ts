@@ -2,10 +2,17 @@ export type Paisa = number;
 /** A tour entry a member logged waits for a treasurer; only approved ones count. */
 export type EntryStatus = 'approved' | 'waiting';
 
-export interface Tour { id: string; name: string; startDate: string; endDate: string | null; ownerMemberId: string; updatedAt: string }
-export interface Member { id: string; tourId: string; name: string; isPotHolder: boolean; isOwner: boolean; removed: boolean; personalFund: Paisa; updatedAt: string }
+export interface Tour { id: string; name: string; startDate: string; endDate: string | null; ownerMemberId: string; updatedAt: string;
+  /** Planned start, 24-hour "HH:MM"; missing on tours saved before start times. */
+  startTime?: string | null;
+  /** When the journey really began and ended (ISO timestamps). */
+  startedAt?: string | null; stoppedAt?: string | null }
+export interface Member { id: string; tourId: string; name: string; isPotHolder: boolean; isOwner: boolean; removed: boolean; personalFund: Paisa; note?: string; updatedAt: string }
 /** Money handed to the seller: an advance, a later balance, or the lot. */
 export interface ExpensePayment { payerId: string; amount: Paisa; date: string; kind: 'advance' | 'balance' | 'full' }
 /** `payments` is absent on expenses saved before advances existed: they count as paid in full by `payerId`. */
-export interface Expense { id: string; tourId: string; title: string; category: string; amount: Paisa; payerId: string | null; shares: Record<string, Paisa>; personalOf: string | null; payments?: ExpensePayment[]; date: string; status: EntryStatus; updatedAt: string }
+export interface Expense { id: string; tourId: string; title: string; category: string; amount: Paisa; payerId: string | null; shares: Record<string, Paisa>; personalOf: string | null; payments?: ExpensePayment[]; /** Transport only: when it leaves, local "YYYY-MM-DDTHH:MM". */ departsAt?: string | null; note?: string; date: string; status: EntryStatus; updatedAt: string }
+export type OwnerType = 'expense' | 'transfer' | 'member';
+/** A photo kept with an entry: only the file name is stored; the file lives in the app's private folder. */
+export interface Attachment { id: string; tourId: string; ownerType: OwnerType; ownerId: string; file: string; position: number }
 export interface Transfer { id: string; tourId: string; fromId: string; toId: string; amount: Paisa; kind: 'contribution' | 'payment'; date: string; note: string; status: EntryStatus; updatedAt: string }
