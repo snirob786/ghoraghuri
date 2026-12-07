@@ -99,29 +99,22 @@ it('does not restart a running tour or stop one that never started', async () =>
   expect(service.getTour(id)!.startedAt).toBe('2026-12-11T09:00:00.000Z');
 });
 
-it('lets the actual start be corrected, but not into the future or past the stop', async () => {
+it('locks the start date and time once the tour has started', async () => {
   const {service} = await setup();
-  const {id} = service.startTour('Sajek', 'Nirob', '2026-12-11');
-  const change = (startedAt: string) => () =>
-    service.updateTour(id, {
-      name: 'Sajek',
-      startDate: '2026-12-11',
-      endDate: null,
-      startedAt,
-    });
-  clockAt('2026-12-12T00:00:00Z');
+  const {id} = service.startTour('Sajek', 'Nirob', '2026-12-11', undefined, false, '09:00');
+  const change = (startDate: string, startTime: string | null, name = 'Sajek') => () =>
+    service.updateTour(id, {name, startDate, endDate: null, startTime});
+  clockAt('2026-12-11T09:00:00Z');
   service.startNow(id);
-  change('2026-12-11T08:00:00.000Z')();
-  expect(service.getTour(id)!.startedAt).toBe('2026-12-11T08:00:00.000Z');
-  expect(change('2026-12-13T00:00:00.000Z')).toThrow(
-    'The start cannot be in the future.',
-  );
-  clockAt('2026-12-12T01:00:00Z');
-  service.stopTour(id);
-  clockAt('2026-12-14T00:00:00Z');
-  expect(change('2026-12-12T02:00:00.000Z')).toThrow(
-    'The start is after the tour ended.',
-  );
+  expect(change('2026-12-12', '09:00')).toThrow('This tour has started');
+  expect(change('2026-12-11', '10:00')).toThrow('This tour has started');
+  expect(change('2026-12-11', null)).toThrow('This tour has started');
+  // Everything else stays editable.
+  change('2026-12-11', '09:00', 'Sajek Valley')();
+  expect(service.getTour(id)!.name).toBe('Sajek Valley');
+  service.markNotStarted(id);
+  change('2026-12-12', '10:00')();
+  expect(service.getTour(id)!.startTime).toBe('10:00');
 });
 
 it('carries start time and start/stop through backup and restore', async () => {

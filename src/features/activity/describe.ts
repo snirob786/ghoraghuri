@@ -35,7 +35,6 @@ export function describeActivity(entry: ActivityEntry, members: Member[]): strin
       const rename = `${owner} renamed the tour from ${String(oldV.name)} to ${String(newV.name)}`;
       if (renamed && moved) return `${rename} and changed the dates to ${dates}`;
       if (renamed) return rename;
-      if (!moved && (oldV.startedAt ?? null) !== (newV.startedAt ?? null)) return `${owner} corrected the start of the journey`;
       if (!moved && (oldV.startTime ?? null) !== (newV.startTime ?? null)) return `${owner} changed the start time`;
       return `${owner} changed the tour dates to ${dates}`;
     }
