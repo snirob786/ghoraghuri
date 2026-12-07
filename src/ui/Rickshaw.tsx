@@ -63,7 +63,9 @@ export function RickshawRoad({ budget }: { budget: TourSummary['budget'] }) {
       style={styles.road}
     >
       <View style={styles.track}>
-        <View style={[styles.used, over && styles.usedOver, { width: `${fraction * 100}%` }]} />
+        {/* Over budget the whole road is used: the budget's share stays marigold, the overspend is coral. */}
+        <View style={[styles.used, { width: over ? `${(budget.total / budget.spent) * 100}%` : `${fraction * 100}%` }]} />
+        {over ? <View testID="road-over" style={[styles.over, { width: `${((budget.spent - budget.total) / budget.spent) * 100}%` }]} /> : null}
       </View>
       <Animated.View testID="rickshaw" style={[styles.rickshaw, { transform: [{ translateX: x }] }]}>
         <Svg width={W} height={H}>
@@ -96,9 +98,9 @@ export function RickshawRoad({ budget }: { budget: TourSummary['budget'] }) {
 
 const styles = StyleSheet.create({
   road: { height: H + 4, justifyContent: 'flex-end' },
-  track: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: colors.tealDeep },
-  used: { height: 8, borderRadius: 4, backgroundColor: colors.marigold },
-  usedOver: { backgroundColor: colors.owesTint },
+  track: { height: 8, borderRadius: 4, overflow: 'hidden', flexDirection: 'row', backgroundColor: colors.tealDeep },
+  used: { height: 8, backgroundColor: colors.marigold },
+  over: { height: 8, backgroundColor: colors.overOnTeal },
   rickshaw: { position: 'absolute', left: 0, top: 0, width: W, height: H },
   wheel: { position: 'absolute' },
 });

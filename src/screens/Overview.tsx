@@ -1,11 +1,14 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from '../navigation/router';
 import { useCallback, useState } from 'react';
-import { Check, ChevronRight } from 'lucide-react-native';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Check, ChevronRight, Plus, Wallet } from 'lucide-react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { JourneyCard } from '../features/tourClock/JourneyCard';
 import { categoryTotals } from '../money/categories';
 import { paidBy as paidByExpense } from '../money/payments';
 import { formatTaka } from '../money/taka';
+import type { Tour } from '../money/types';
 import { useTourService } from '../providers/providers';
+import { useSnackbar } from '../providers/snackbar';
 import type { TourSummary } from '../services/tourService';
 import {
   balanceWords,
@@ -39,6 +42,11 @@ export default function Overview() {
   const [summary, setSummary] = useState<TourSummary | null>(null);
   const [name, setName] = useState('');
   const [dates, setDates] = useState('');
+  const [journey, setJourney] = useState<Tour | null>(null);
+  const snackbar = useSnackbar();
+  // Once content slides under the header, the header lifts and the expense button folds to a plus.
+  const [scrolled, setScrolled] = useState(false);
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => setScrolled(e.nativeEvent.contentOffset.y > 4);
 
   useFocusEffect(
     useCallback(() => {
@@ -46,12 +54,31 @@ export default function Overview() {
       setSummary(service.tourSummary(id));
       setName(tour?.name ?? '');
       setDates(tour ? formatDateRange(tour.startDate, tour.endDate) : '');
-    }, [service, id]),
+      setJourney(tour ?? null);
+      // An Undo left on screen would act on a tour that is no longer showing.
+      return snackbar.dismissAction;
+    }, [service, id, snackbar]),
   );
 
   const getText = (mode: TextMode) => {
     const tour = service.getTour(id);
     return formatTourText(service.tourSummary(id), tour?.name ?? name, tour ? formatDateRange(tour.startDate, tour.endDate) : '', mode);
+  };
+
+  /** Runs a journey change and shows the tour as it now stands. */
+  const change = (run: () => void) => {
+    try {
+      run();
+    } catch (e) {
+      console.error(e);
+      snackbar.show('Could not save that. Nothing was changed. Please try again.');
+    }
+    setJourney(service.getTour(id) ?? null);
+  };
+  const notStarted = () => {
+    const { startedAt, stoppedAt } = service.getTour(id) ?? {};
+    change(() => service.markNotStarted(id));
+    if (startedAt) snackbar.show('Marked as not started', { label: 'Undo', onPress: () => change(() => service.restoreJourney(id, startedAt, stoppedAt ?? null)) });
   };
 
   if (!summary) return <View style={styles.screen} />;
@@ -62,6 +89,7 @@ export default function Overview() {
   const subtitle = [dates, `${active.length} ${active.length === 1 ? 'person' : 'people'}`].filter(Boolean).join(' · ');
   const empty = isEmptyTour(summary);
   const added = active.filter((m) => !m.isOwner).length;
+  const givers = Object.values(contributed).filter((v) => v > 0).length;
 
   const openMoneyIn = () => router.push(`/tour/${id}/money-in`);
   const openExpenseForm = () => router.push(`/tour/${id}/expense-form`);
@@ -73,6 +101,8 @@ export default function Overview() {
   // The owner's own payments come first: those are the ones they act on.
   const involvesOwner = (p: { fromId: string; toId: string }) => p.fromId === owner?.id || p.toId === owner?.id;
   const nextPayments = !settled && addsUp ? [...payments].sort((a, b) => Number(involvesOwner(b)) - Number(involvesOwner(a))) : [];
+  // Without a payment preview the books need attention and Settle up is the one teal action.
+  const settleFallback = !settled && nextPayments.length === 0 && (!addsUp || needsPayer.length > 0);
 
   const total = expenses.reduce((sum, e) => sum + e.amount, 0);
   const { each } = perPersonFigure(summary);
@@ -88,17 +118,35 @@ export default function Overview() {
       {/* Headers are hidden and iPhones have no back button, so the tour always offers a way out. */}
       <ScreenHeader title={name} subtitle={subtitle} onBack={() => router.replace('/')} backLabel="Back to tours" backText="Tours"
         right={<Button title="Edit" accessibilityLabel="Edit tour" variant="onTeal" onPress={() => router.push(`/tour/${id}/edit`)} />}
+        raised={scrolled}
       />
-      <ScrollView style={styles.screen} contentContainerStyle={!empty && styles.roomForButton}>
+      <ScrollView
+        testID="overview-scroll"
+        style={styles.screen}
+        contentContainerStyle={!empty && styles.roomForButton}
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+      >
+        {/* Where the owner stands is the answer they came for, so it leads; the budget figures follow. */}
         <SummaryPanel>
-          <BudgetSummary budget={budget} settled={settled} due={due} />
           {empty ? null : (
             <OwnerPosition
               sentence={ownerSentence(summary, owner?.id)}
               onOpen={owner ? () => router.push(`/tour/${id}/person?memberId=${owner.id}`) : undefined}
             />
           )}
+          <BudgetSummary budget={budget} settled={settled} due={due} />
         </SummaryPanel>
+        {journey ? (
+          <JourneyCard
+            tour={journey}
+            departure={service.firstDeparture(id)}
+            onStart={() => change(() => service.startNow(id))}
+            onStop={() => change(() => service.stopTour(id))}
+            onResume={() => change(() => service.resumeTour(id))}
+            onNotStarted={notStarted}
+          />
+        ) : null}
         {empty ? (
           <View style={styles.start}>
             <Text accessibilityRole="header" style={styles.startTitle}>
@@ -151,16 +199,12 @@ export default function Overview() {
                 ))}
                 {nextPayments.length > 2 ? <Text style={text.small}>{`+${nextPayments.length - 2} more`}</Text> : null}
               </Pressable>
-            ) : !settled && (!addsUp || needsPayer.length > 0) ? (
+            ) : settleFallback ? (
               // Without a payment preview the books need attention; Settle explains what, so keep it one tap away.
               <View style={styles.actions}>
                 <Button title="Settle up" variant="teal" onPress={openSettle} />
               </View>
             ) : null}
-            <View style={styles.actions}>
-              <Button title="Add budget" accessibilityLabel="Add to tour budget" variant="quiet" onPress={openMoneyIn} />
-            </View>
-
             <View style={styles.alerts}>
               <View accessibilityLiveRegion="polite">
                 {!addsUp && <Text accessibilityRole="alert" style={styles.banner}>{`Balances do not add up by ${formatTaka(imbalance)}`}</Text>}
@@ -174,11 +218,30 @@ export default function Overview() {
               {reopened && (
                 <Text style={styles.notice}>Payments were recorded, but balances changed. A few payments are needed again.</Text>
               )}
-              {visiblePots(summary).map(({ member: m, pot }) => (
-                <Text key={m.id} style={pot < 0 ? styles.banner : styles.holding}>
-                  {`${m.name}: ${pot < 0 ? `Treasurer is short ${formatTaka(-pot)}` : `Treasurer is holding ${formatTaka(pot)}`}`}
-                </Text>
-              ))}
+            </View>
+
+            <View style={styles.card}>
+              <View style={styles.moneyHead}>
+                <View style={styles.moneyIcon}>
+                  <Icon icon={Wallet} size={20} color={colors.teal} />
+                </View>
+                <View style={styles.grow}>
+                  <Text accessibilityRole="header" style={styles.cardTitle}>Tour money</Text>
+                  <Text style={text.small}>
+                    {givers > 0
+                      ? `From ${givers} ${givers === 1 ? 'person' : 'people'} · ${formatTaka(budget.total)} in`
+                      : 'Friends hand cash to the treasurer, who pays as you go.'}
+                  </Text>
+                </View>
+              </View>
+              {visiblePots(summary).map(({ member: m, pot }) =>
+                pot < 0 ? (
+                  <Text key={m.id} style={styles.short}>{`Treasurer ${m.name} is short ${formatTaka(-pot)}`}</Text>
+                ) : (
+                  <Text key={m.id} style={styles.holding}>{`Treasurer ${m.name} holds ${formatTaka(pot)}`}</Text>
+                ),
+              )}
+              <Button title="Add to tour budget" variant={settleFallback ? 'outline' : 'teal'} onPress={openMoneyIn} />
             </View>
 
             <View style={styles.card}>
@@ -252,7 +315,19 @@ export default function Overview() {
       </ScrollView>
       {empty ? null : (
         <View style={styles.fab}>
-          <Button title="+ Expense" accessibilityLabel="Add expense" style={styles.fabButton} onPress={openExpenseForm} />
+          {scrolled ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Add expense"
+              onPress={openExpenseForm}
+              android_ripple={ripple}
+              style={withPressed(styles.fabCompact)}
+            >
+              <Icon icon={Plus} color={colors.onMarigold} />
+            </Pressable>
+          ) : (
+            <Button title="+ Expense" accessibilityLabel="Add expense" style={styles.fabButton} onPress={openExpenseForm} />
+          )}
         </View>
       )}
     </View>
@@ -282,6 +357,9 @@ const styles = StyleSheet.create({
   bannerText: { fontFamily: fontFamily.medium, fontSize: fontSize.label, color: colors.owes },
   notice: { backgroundColor: colors.warnTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.forest },
   holding: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.muted },
+  short: { backgroundColor: colors.owesTint, borderRadius: radius.button, paddingHorizontal: space.md, paddingVertical: space.sm, fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.owes },
+  moneyHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  moneyIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.tealTint, alignItems: 'center', justifyContent: 'center' },
   section: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body, color: colors.forest, paddingHorizontal: space.lg, paddingTop: space.xl, paddingBottom: space.sm },
   list: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.card, marginHorizontal: space.lg, overflow: 'hidden' },
   person: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
@@ -291,4 +369,5 @@ const styles = StyleSheet.create({
   log: { marginTop: space.xl, borderTopWidth: 1, borderTopColor: colors.line },
   fab: { position: 'absolute', right: space.lg, bottom: space.lg },
   fabButton: { minHeight: 56, borderRadius: radius.card, elevation: 3 },
+  fabCompact: { width: 56, height: 56, borderRadius: radius.card, backgroundColor: colors.marigold, alignItems: 'center', justifyContent: 'center', elevation: 3, overflow: 'hidden' },
 });

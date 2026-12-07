@@ -1,7 +1,8 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from '../navigation/router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Trash2 } from 'lucide-react-native';
 import { dayLabel, todayIso } from '../features/expenses/dates';
 import { PayerPicker } from '../features/expenses/pickers';
 import { DiscardPrompt, useLeaveGuard } from '../features/forms/leaveGuard';
@@ -16,7 +17,9 @@ import { DateField } from '../ui/DateField';
 import { FieldMessage } from '../ui/FieldMessage';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { extraLine } from '../ui/extraLine';
+import { Icon } from '../ui/Icon';
 import { ListRow } from '../ui/ListRow';
+import { ripple } from '../ui/press';
 import { NoteField } from '../ui/NoteField';
 import { PhotoField } from '../ui/PhotoField';
 
@@ -194,24 +197,21 @@ export default function MoneyIn() {
                     title={line}
                     subtitle={t.note ? `${dayLabel(t.date)} · ${t.note}` : dayLabel(t.date)}
                     detail={extraLine('', service.photos('transfer', t.id).length)}
-                    right={
+                    // The row opens the details (note, photos); delete is a small icon so the text keeps the width.
+                    accessibilityLabel={`Details, ${line}`}
+                    onPress={() => router.push(`/tour/${id}/transfer?transferId=${t.id}`)}
+                    after={
                       confirmDeleteId === t.id ? null : (
-                        <View style={styles.rowButtons}>
-                        <Button
-                          title="Details"
-                          variant="outline"
-                          accessibilityLabel={`Details, ${line}`}
-                          style={styles.small}
-                          onPress={() => router.push(`/tour/${id}/transfer?transferId=${t.id}`)}
-                        />
-                        <Button
-                          title="Delete"
-                          variant="outline"
+                        <Pressable
+                          accessibilityRole="button"
                           accessibilityLabel={`Remove from budget, ${line}`}
-                          style={styles.small}
                           onPress={() => setConfirmDeleteId(t.id)}
-                        />
-                        </View>
+                          android_ripple={{ ...ripple, borderless: true }}
+                          hitSlop={4}
+                          style={styles.trash}
+                        >
+                          <Icon icon={Trash2} size={20} color={colors.muted} />
+                        </Pressable>
                       )
                     }
                   />
@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
   noHolder: { gap: space.sm, alignItems: 'flex-start' },
   list: { marginTop: space.lg, borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.surface },
   section: { fontFamily: fontFamily.extrabold, fontSize: fontSize.callout, color: colors.forest, padding: space.md },
-  rowButtons: { flexDirection: 'row', gap: space.sm },
+  trash: { width: minTap, height: minTap, alignItems: 'center', justifyContent: 'center' },
   small: { minHeight: minTap, paddingHorizontal: space.md },
   confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md },
   confirmText: { flex: 1 },

@@ -24,11 +24,19 @@ export function describeActivity(entry: ActivityEntry, members: Member[]): strin
     case 'tour': {
       if (entry.action !== 'edit' || !oldV || !newV) return `${owner} started the tour`;
       const renamed = oldV.name !== newV.name;
+      // Only an undo sets a start and an end at once.
+      if (!oldV.startedAt && newV.startedAt && newV.stoppedAt) return `${owner} restored the finished journey`;
+      if (!oldV.startedAt && newV.startedAt) return `${owner} started the journey`;
+      if (oldV.startedAt && !newV.startedAt) return `${owner} marked the tour as not started`;
+      if (!oldV.stoppedAt && newV.stoppedAt) return `${owner} ended the journey`;
+      if (oldV.stoppedAt && !newV.stoppedAt) return `${owner} resumed the tour`;
       const moved = oldV.startDate !== newV.startDate || oldV.endDate !== newV.endDate;
       const dates = formatDateRange(String(newV.startDate), newV.endDate ? String(newV.endDate) : null);
       const rename = `${owner} renamed the tour from ${String(oldV.name)} to ${String(newV.name)}`;
       if (renamed && moved) return `${rename} and changed the dates to ${dates}`;
       if (renamed) return rename;
+      if (!moved && (oldV.startedAt ?? null) !== (newV.startedAt ?? null)) return `${owner} corrected the start of the journey`;
+      if (!moved && (oldV.startTime ?? null) !== (newV.startTime ?? null)) return `${owner} changed the start time`;
       return `${owner} changed the tour dates to ${dates}`;
     }
 

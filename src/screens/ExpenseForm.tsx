@@ -22,6 +22,7 @@ import { FieldMessage } from '../ui/FieldMessage';
 import { NoteField } from '../ui/NoteField';
 import { PhotoField } from '../ui/PhotoField';
 import { ScreenHeader } from '../ui/ScreenHeader';
+import { TimeField } from '../ui/TimeField';
 
 /** A custom share box may be left blank or 0 (counts as 0); anything unreadable is null. */
 function parseShare(value: string): Paisa | null {
@@ -29,7 +30,7 @@ function parseShare(value: string): Paisa | null {
   return parseTaka(value);
 }
 
-type Field = 'amount' | 'title' | 'payer' | 'payments' | 'split';
+type Field = 'amount' | 'title' | 'departure' | 'payer' | 'payments' | 'split';
 
 
 export default function ExpenseForm() {
@@ -63,6 +64,10 @@ export default function ExpenseForm() {
   // Personal: paid from one person's own money, so it is not split and never touches the tour budget.
   const [personal, setPersonal] = useState(!!existing?.personalOf);
   const [date, setDate] = useState(existing?.date ?? todayIso());
+  const [tour] = useState(() => service.getTour(id));
+  const [firstDepartDay] = useState(existing?.departsAt?.slice(0, 10) ?? tour?.startDate ?? todayIso());
+  const [departDay, setDepartDay] = useState(firstDepartDay);
+  const [departTime, setDepartTime] = useState<string | null>(existing?.departsAt?.slice(11) ?? null);
   const [sharedIds, setSharedIds] = useState<string[]>(
     existing && !existing.personalOf ? Object.keys(existing.shares) : people.map((p) => p.id),
   );
@@ -88,12 +93,12 @@ export default function ExpenseForm() {
   const [amountLeft, setAmountLeft] = useState(false);
   const [shown, setShown] = useState<Field | null>(null);
 
-  const snapshot = JSON.stringify([amountText, title, category, payerId, date, sharedIds, custom, customText, personal, parts, rows, note, photos]);
+  const snapshot = JSON.stringify([amountText, title, category, payerId, date, sharedIds, custom, customText, personal, parts, rows, note, photos, departDay, departTime]);
   const [initialSnapshot] = useState(snapshot);
   const guard = useLeaveGuard(snapshot !== initialSnapshot);
   const fields = useFieldScroll<Field>();
 
-  useEffect(() => setError(''), [amountText, title, category, payerId, date, sharedIds, custom, customText, personal, parts, rows, note, photos]);
+  useEffect(() => setError(''), [amountText, title, category, payerId, date, sharedIds, custom, customText, personal, parts, rows, note, photos, departDay, departTime]);
 
   if (expenseId && !existing) {
     return (
@@ -125,6 +130,10 @@ export default function ExpenseForm() {
   const problems: { field: Field; message: string | null }[] = [];
   if (amount === null) problems.push({ field: 'amount', message: 'Enter an amount greater than zero.' });
   if (title.trim() === '') problems.push({ field: 'title', message: 'Add what this was for.' });
+  // A date picked without a time would be thrown away on save.
+  if (category === 'Transport' && !personal && !departTime && departDay !== firstDepartDay) {
+    problems.push({ field: 'departure', message: 'Choose the departure time.' });
+  }
   const paying = parts && !personal;
   if (!paying && payerId === '') problems.push({ field: 'payer', message: personal ? 'Choose whose personal money it is.' : 'Choose who paid.' });
   if (paying) {
@@ -182,6 +191,7 @@ export default function ExpenseForm() {
       personal,
       date,
       note,
+      departsAt: departTime ? `${departDay}T${departTime}` : null,
     };
     try {
       const saved = existing ? service.updateExpense(existing.id, input) : service.addExpense(input);
@@ -259,6 +269,20 @@ export default function ExpenseForm() {
 
         <Text style={styles.label}>Category</Text>
         <CategoryPicker categories={categories} value={category} onPick={setCategory} onAdd={addCategory} />
+
+        {category === 'Transport' && !personal ? (
+          <View style={styles.field} onLayout={fields.at('departure')}>
+            <Text style={styles.label}>Departure (optional)</Text>
+            <DateField label="Departure date" value={departDay} onChange={(v) => v && setDepartDay(v)} />
+            <TimeField label="Departure time" value={departTime} onChange={setDepartTime} optional />
+            <FieldMessage message={messageFor('departure')} />
+            <Text style={text.small}>
+              {tour?.startTime
+                ? 'This tour has its own start time, so the countdown will not change.'
+                : 'Leaving on the start date, or the night before, this becomes the tour start time.'}
+            </Text>
+          </View>
+        ) : null}
 
         <View style={styles.switchRow}>
           <View style={styles.switchText}>

@@ -196,9 +196,23 @@ function parseBackup(json: string): Backup {
     throw new BackupError(`This backup has version ${String(d.version)}, which this app cannot read. It reads versions 1 to ${BACKUP_VERSION}.`);
   }
 
+  // The countdown's times are optional, but one that is there must be readable.
+  const when = (r: Rec, key: string, what: string, i: number, ok: (v: string) => boolean): string | null => {
+    if (r[key] === undefined || r[key] === null) return null;
+    const v = str(r, key, what, i);
+    if (!ok(v)) fail(what, i, `has an unreadable "${key}"`);
+    return v;
+  };
+  const clockTime = (v: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+  const stamp = (v: string) => !Number.isNaN(Date.parse(v));
+
   const tours: Tour[] = list(d, 'tours').map((r, i) => ({
     id: id(r, 'id', 'tour', i), name: str(r, 'name', 'tour', i), startDate: str(r, 'startDate', 'tour', i),
     endDate: strOrNull(r, 'endDate', 'tour', i), ownerMemberId: id(r, 'ownerMemberId', 'tour', i), updatedAt: str(r, 'updatedAt', 'tour', i),
+    // Backups made before the countdown have none of these.
+    startTime: when(r, 'startTime', 'tour', i, clockTime),
+    startedAt: when(r, 'startedAt', 'tour', i, stamp),
+    stoppedAt: when(r, 'stoppedAt', 'tour', i, stamp),
   }));
   const tourIds = new Set(tours.map((t) => t.id));
   const tourId = (r: Rec, what: string, i: number) => {
@@ -236,6 +250,9 @@ function parseBackup(json: string): Backup {
     }
     return {
       ...(payments ? { payments } : {}),
+      ...(r.departsAt === undefined || r.departsAt === null
+        ? {}
+        : { departsAt: when(r, 'departsAt', 'expense', i, (v) => /^\d{4}-\d{2}-\d{2}T/.test(v) && clockTime(v.slice(11)))! }),
       note: noteOf(r, 'expense', i),
       id: id(r, 'id', 'expense', i), tourId: tourId(r, 'expense', i), title: str(r, 'title', 'expense', i),
       category: str(r, 'category', 'expense', i), amount: int(r, 'amount', 'expense', i), payerId: idOrNull(r, 'payerId', 'expense', i),
@@ -288,8 +305,8 @@ export function importAll(db: Db, json: string): { tours: number; skipped: numbe
       }
 
       for (const t of backup.tours.filter((x) => fresh.has(x.id))) {
-        db.run('INSERT INTO tours (id, name, startDate, endDate, ownerMemberId, updatedAt) VALUES (?, ?, ?, ?, ?, ?)', [
-          t.id, t.name, t.startDate, t.endDate, t.ownerMemberId, t.updatedAt,
+        db.run('INSERT INTO tours (id, name, startDate, endDate, ownerMemberId, updatedAt, startTime, startedAt, stoppedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+          t.id, t.name, t.startDate, t.endDate, t.ownerMemberId, t.updatedAt, t.startTime ?? null, t.startedAt ?? null, t.stoppedAt ?? null,
         ]);
       }
       table = 'people';
@@ -300,8 +317,8 @@ export function importAll(db: Db, json: string): { tours: number; skipped: numbe
       }
       table = 'expenses';
       for (const e of mine(backup.expenses)) {
-        db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, personalOf, payments, note, date, status, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-          e.id, e.tourId, e.title, e.category, e.amount, e.payerId, JSON.stringify(e.shares), e.personalOf, e.payments ? JSON.stringify(e.payments) : null, e.note ?? '', e.date, e.status, e.updatedAt,
+        db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, personalOf, payments, note, date, status, updatedAt, departsAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+          e.id, e.tourId, e.title, e.category, e.amount, e.payerId, JSON.stringify(e.shares), e.personalOf, e.payments ? JSON.stringify(e.payments) : null, e.note ?? '', e.date, e.status, e.updatedAt, e.departsAt ?? null,
         ]);
       }
       table = 'transfers';

@@ -20,6 +20,8 @@ export const colors = {
   tealDeep: '#0A524D',
   /** The darker end of the header wash; white and onTeal text only gain contrast against it. */
   tealWash: '#0B5F59',
+  /** Overspend on the teal panel: a warm coral that reads as "too far" next to marigold. */
+  overOnTeal: '#FF8A7A',
   /** Placeholders and the fifth chart colour; 4.5:1 on white and on sand. */
   grey: '#62706F',
   lightGrey: '#B9C1C0',

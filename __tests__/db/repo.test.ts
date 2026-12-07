@@ -212,7 +212,7 @@ describe('repo soft deletes (sync)', () => {
     const { repo, tour, a, b } = await seeded();
     const e = repo.saveExpense(lunch(tour.id, a.id, b.id));
     const t = repo.saveTransfer({ tourId: tour.id, fromId: a.id, toId: b.id, amount: 3000, kind: 'contribution', date: '2026-01-10', note: '' });
-    expect(Object.keys(repo.getTour(tour.id)!).sort()).toEqual(['endDate', 'id', 'name', 'ownerMemberId', 'startDate', 'updatedAt']);
+    expect(Object.keys(repo.getTour(tour.id)!).sort()).toEqual(['endDate', 'id', 'name', 'ownerMemberId', 'startDate', 'startTime', 'startedAt', 'stoppedAt', 'updatedAt']);
     expect(Object.keys(repo.listMembers(tour.id)[0]).sort()).toEqual(
       ['id', 'isOwner', 'isPotHolder', 'name', 'note', 'personalFund', 'removed', 'tourId', 'updatedAt']);
     expect(Object.keys(repo.getExpense(e.id)!).sort()).toEqual(

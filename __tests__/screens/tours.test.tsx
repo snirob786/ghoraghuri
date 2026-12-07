@@ -10,7 +10,7 @@ import { createTestDb } from '../helpers/testDb';
 import Tours from '../../src/screens/Tours';
 import NewTour from '../../src/screens/NewTour';
 import { StyleSheet } from 'react-native';
-import { space } from '../../src/theme/tokens';
+import { colors, space } from '../../src/theme/tokens';
 import { testInsets, withInsets } from '../helpers/safeArea';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
@@ -51,6 +51,12 @@ function seedBandarban(svc: ReturnType<typeof createTourService>) {
 }
 
 beforeEach(() => jest.clearAllMocks());
+
+/** The usual way a tour is made: with a start time. */
+async function pickTime() {
+  await fireEvent.press(screen.getByRole('button', { name: /^Start time, / }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Hour 9' }));
+}
 
 describe('Tours list', () => {
   it('shows the empty state with a New tour button', async () => {
@@ -111,6 +117,17 @@ describe('Tours list', () => {
     await render(ui(<Tours />));
     expect(screen.getByText('Needs a payer')).toBeTruthy();
     expect(screen.queryByText('Treasurer is short')).toBeNull();
+  });
+
+  it('shows spending over the budget in red, not the calm teal', async () => {
+    const { service, ui } = await setup();
+    const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
+    const pot = service.addMember(tour.id, 'Sagar Da', true);
+    const owner = service.tourSummary(tour.id).members[0];
+    service.recordContribution(tour.id, owner.id, pot.id, 100000, '2026-03-02');
+    service.addExpense({ tourId: tour.id, title: 'Boat', category: 'Transport', amount: 150000, payerId: pot.id, sharedBy: [owner.id, pot.id], date: '2026-03-02' });
+    await render(ui(<Tours />));
+    expect(StyleSheet.flatten(screen.getByText('Spent ৳1,500 of ৳1,000').props.style).color).toBe(colors.owes);
   });
 
   it('warns when the treasurer is short', async () => {
@@ -198,6 +215,7 @@ describe('New tour', () => {
     expect(service.listTours()).toHaveLength(0);
     expect(mockRouter.replace).not.toHaveBeenCalled();
     await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
+    await pickTime();
     await fireEvent.press(save());
     expect(service.listTours()).toHaveLength(1);
   });
@@ -240,6 +258,7 @@ describe('New tour', () => {
     await render(ui(<NewTour />));
     await fireEvent.changeText(screen.getByLabelText('Tour name'), "Cox's Bazar Trip");
     await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
+    await pickTime();
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     const tours = service.listTours();
     expect(tours.map((t) => t.name)).toEqual(["Cox's Bazar Trip"]);
@@ -256,6 +275,7 @@ describe('New tour', () => {
     await fireEvent.press(screen.getByLabelText('Sunday 10 May 2026'));
     await fireEvent.press(screen.getByRole('button', { name: /^End date, / }));
     await fireEvent.press(screen.getByLabelText('Thursday 14 May 2026'));
+    await pickTime();
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     const [tour] = service.listTours();
     expect([tour.startDate, tour.endDate]).toEqual(['2026-05-10', '2026-05-14']);
@@ -272,6 +292,7 @@ describe('New tour', () => {
     const early = screen.getByLabelText('Friday 15 May 2026');
     expect(early.props.accessibilityState.disabled).toBe(true);
     await fireEvent.press(early);
+    await pickTime();
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     expect(service.listTours()[0].endDate).toBeNull();
     setClock();
@@ -291,6 +312,7 @@ describe('New tour', () => {
     await render(ui(<NewTour />));
     await fireEvent.changeText(screen.getByLabelText('Tour name'), 'Trip');
     await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
+    await pickTime();
     const save = screen.getByRole('button', { name: 'Save' });
     await fireEvent.press(save);
     await fireEvent.press(save);
@@ -306,6 +328,7 @@ describe('New tour', () => {
     await fireEvent.changeText(screen.getByLabelText('Tour name'), 'Trip');
     await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
     await fireEvent(screen.getByLabelText('I am the treasurer'), 'valueChange', true);
+    await pickTime();
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     const [tour] = service.listTours();
     expect(service.tourSummary(tour.id).members[0].isPotHolder).toBe(true);
@@ -322,6 +345,7 @@ describe('New tour', () => {
     await render(ui(<NewTour />));
     await fireEvent.changeText(screen.getByLabelText('Tour name'), 'Trip');
     await fireEvent.changeText(screen.getByLabelText('Your name'), 'Nirob');
+    await pickTime();
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     const [tour] = service.listTours();
     expect(service.tourSummary(tour.id).members[0].isPotHolder).toBe(false);

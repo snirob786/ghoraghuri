@@ -3,6 +3,8 @@ import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DiscardPrompt, useLeaveGuard } from '../features/forms/leaveGuard';
+import { todayIso } from '../features/expenses/dates';
+import { formatDate, formatTime } from '../ui/formatDate';
 import { useTourService } from '../providers/providers';
 import { useSnackbar } from '../providers/snackbar';
 import { ValidationError } from '../services/tourService';
@@ -11,7 +13,14 @@ import { Button } from '../ui/Button';
 import { DateField } from '../ui/DateField';
 import { FieldMessage } from '../ui/FieldMessage';
 import { ScreenHeader } from '../ui/ScreenHeader';
+import { TimeField } from '../ui/TimeField';
 import { NameField } from './NewTour';
+
+const pad = (n: number) => String(n).padStart(2, '0');
+/** An ISO timestamp as the phone's local day and "HH:MM", and back. */
+const localDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const localTime = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const toIso = (day: string, time: string) => new Date(`${day}T${time}:00`).toISOString();
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -38,14 +47,19 @@ export default function EditTour() {
   const [name, setName] = useState(loaded?.tour.name ?? '');
   const [startDate, setStartDate] = useState(loaded?.tour.startDate ?? '');
   const [endDate, setEndDate] = useState<string | null>(loaded?.tour.endDate ?? null);
-  const [openDate, setOpenDate] = useState<'start' | 'end' | null>(null);
+  const [startTime, setStartTime] = useState<string | null>(loaded?.tour.startTime ?? null);
+  const [departure] = useState(() => service.firstDeparture(id));
+  const began = loaded?.tour.startedAt ? new Date(loaded.tour.startedAt) : null;
+  const [beganDay, setBeganDay] = useState(began ? localDay(began) : '');
+  const [beganTime, setBeganTime] = useState(began ? localTime(began) : '');
+  const [openDate, setOpenDate] = useState<'start' | 'end' | 'began' | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const busy = useRef(false);
   const scroll = useRef<ScrollView>(null);
 
-  const snapshot = JSON.stringify([name, startDate, endDate]);
+  const snapshot = JSON.stringify([name, startDate, endDate, startTime, beganDay, beganTime]);
   const [initialSnapshot] = useState(snapshot);
   const guard = useLeaveGuard(snapshot !== initialSnapshot);
 
@@ -68,7 +82,9 @@ export default function EditTour() {
     }
     busy.current = true;
     try {
-      service.updateTour(id, { name, startDate, endDate });
+      // Only a changed actual start is sent, so saving does not drop its seconds.
+      const corrected = began && (beganDay !== localDay(began) || beganTime !== localTime(began));
+      service.updateTour(id, { name, startDate, endDate, startTime, ...(corrected ? { startedAt: toIso(beganDay, beganTime) } : {}) });
       snackbar.show('Tour saved');
       guard.leave(() => router.back());
     } catch (e) {
@@ -122,6 +138,15 @@ export default function EditTour() {
           />
         </View>
         <View style={styles.field}>
+          <Text style={styles.label}>Start time (optional)</Text>
+          <TimeField label="Start time" value={startTime} onChange={setStartTime} optional />
+          <Text style={styles.help}>
+            {!startTime && departure
+              ? `Using ${departure.title}: ${formatDate(departure.departsAt.slice(0, 10))}, ${formatTime(departure.departsAt.slice(11))}.`
+              : 'Leave it empty to use the departure time of your bus or other transport.'}
+          </Text>
+        </View>
+        <View style={styles.field}>
           <Text style={styles.label}>End date (optional)</Text>
           <DateField
             label="End date"
@@ -134,6 +159,21 @@ export default function EditTour() {
             onOpenChange={(o) => setOpenDate(o ? 'end' : null)}
           />
         </View>
+
+        {began ? (
+          <View style={styles.field}>
+            <Text style={styles.label}>Actually started</Text>
+            <DateField
+              label="Actual start date"
+              value={beganDay}
+              onChange={(v) => v && setBeganDay(v)}
+              max={todayIso()}
+              open={openDate === 'began'}
+              onOpenChange={(o) => setOpenDate(o ? 'began' : null)}
+            />
+            <TimeField label="Actual start time" value={beganTime} onChange={(v) => v && setBeganTime(v)} />
+          </View>
+        ) : null}
 
         <View style={styles.deleteArea}>
           {confirming ? (
@@ -170,6 +210,7 @@ const styles = StyleSheet.create({
   content: { padding: space.lg, gap: space.md },
   field: { gap: space.xs },
   label: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest },
+  help: { ...text.small },
   deleteArea: { marginTop: space.xl },
   confirm: { backgroundColor: colors.owesTint, borderRadius: radius.button, padding: space.md, gap: space.md },
   confirmTitle: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body, color: colors.owes },

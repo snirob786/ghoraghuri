@@ -32,8 +32,8 @@ interface ExpenseRow extends Omit<Expense, 'shares' | 'payments'> {
 }
 
 const toMember = (r: MemberRow): Member => ({ ...r, isPotHolder: !!r.isPotHolder, isOwner: !!r.isOwner, removed: !!r.removed });
-const toExpense = ({ payments, ...r }: ExpenseRow): Expense => ({
-  ...r, personalOf: r.personalOf ?? null, shares: JSON.parse(r.shares), ...(payments ? { payments: JSON.parse(payments) } : {}),
+const toExpense = ({ payments, departsAt, ...r }: ExpenseRow): Expense => ({
+  ...r, ...(departsAt ? { departsAt } : {}), personalOf: r.personalOf ?? null, shares: JSON.parse(r.shares), ...(payments ? { payments: JSON.parse(payments) } : {}),
 });
 
 /** Who is signed in (null when signed out), and a hook told after every write so sync can follow. */
@@ -110,10 +110,10 @@ export function createRepo(db: Db, newId: () => string, now: () => string, sessi
     listTours: (): Tour[] => db.all<Tour>(`SELECT ${TOUR_COLS} FROM tours WHERE deletedAt IS NULL ORDER BY startDate DESC, rowid DESC`),
 
     createTour(input: NewTour): Tour {
-      const tour: Tour = { ...input, id: newId(), updatedAt: now() };
+      const tour: Tour = { startTime: null, startedAt: null, stoppedAt: null, ...input, id: newId(), updatedAt: now() };
       return write(() => {
-        db.run('INSERT INTO tours (id, name, startDate, endDate, ownerMemberId, updatedAt, createdBy, updatedBy, dirty, cloud) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)', [
-          tour.id, tour.name, tour.startDate, tour.endDate, tour.ownerMemberId, tour.updatedAt, me(), me(), me() ? 1 : 0,
+        db.run('INSERT INTO tours (id, name, startDate, endDate, ownerMemberId, updatedAt, createdBy, updatedBy, dirty, cloud, startTime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)', [
+          tour.id, tour.name, tour.startDate, tour.endDate, tour.ownerMemberId, tour.updatedAt, me(), me(), me() ? 1 : 0, tour.startTime ?? null,
         ]);
         log(tour.id, 'create', 'tour', tour.id, null, tour);
         return tour;
@@ -125,8 +125,8 @@ export function createRepo(db: Db, newId: () => string, now: () => string, sessi
         const old = getTour(input.id);
         if (!old) throw new Error(`Tour not found: ${input.id}`);
         const tour: Tour = { ...input, updatedAt: now() };
-        db.run('UPDATE tours SET name = ?, startDate = ?, endDate = ?, updatedAt = ?, updatedBy = ?, dirty = 1 WHERE id = ?', [
-          tour.name, tour.startDate, tour.endDate, tour.updatedAt, me(), tour.id,
+        db.run('UPDATE tours SET name = ?, startDate = ?, endDate = ?, startTime = ?, startedAt = ?, stoppedAt = ?, updatedAt = ?, updatedBy = ?, dirty = 1 WHERE id = ?', [
+          tour.name, tour.startDate, tour.endDate, tour.startTime ?? null, tour.startedAt ?? null, tour.stoppedAt ?? null, tour.updatedAt, me(), tour.id,
         ]);
         log(tour.id, 'edit', 'tour', tour.id, old, tour);
         return tour;
@@ -149,19 +149,20 @@ export function createRepo(db: Db, newId: () => string, now: () => string, sessi
 
     /** Tour and its owner member are written in one transaction so a failure never leaves an ownerless tour. */
     createTourWithOwner(input: {
-      name: string; startDate: string; endDate: string | null; ownerName: string; ownerHoldsPot?: boolean;
+      name: string; startDate: string; endDate: string | null; ownerName: string; ownerHoldsPot?: boolean; startTime?: string | null;
     }): { tour: Tour; owner: Member } {
       const tourId = newId();
       const ownerId = newId();
       const tour: Tour = {
         id: tourId, name: input.name, startDate: input.startDate, endDate: input.endDate, ownerMemberId: ownerId, updatedAt: now(),
+        startTime: input.startTime ?? null, startedAt: null, stoppedAt: null,
       };
       const owner: Member = {
         id: ownerId, tourId, name: input.ownerName, isPotHolder: !!input.ownerHoldsPot, isOwner: true, removed: false, personalFund: 0, note: '', updatedAt: now(),
       };
       return write(() => {
-        db.run('INSERT INTO tours (id, name, startDate, endDate, ownerMemberId, updatedAt, createdBy, updatedBy, dirty, cloud) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)', [
-          tour.id, tour.name, tour.startDate, tour.endDate, tour.ownerMemberId, tour.updatedAt, me(), me(), me() ? 1 : 0,
+        db.run('INSERT INTO tours (id, name, startDate, endDate, ownerMemberId, updatedAt, createdBy, updatedBy, dirty, cloud, startTime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)', [
+          tour.id, tour.name, tour.startDate, tour.endDate, tour.ownerMemberId, tour.updatedAt, me(), me(), me() ? 1 : 0, tour.startTime ?? null,
         ]);
         log(tour.id, 'create', 'tour', tour.id, null, tour);
         // Signed in, the owner row is this account from the start, so the trip uploads as theirs.
@@ -211,12 +212,12 @@ export function createRepo(db: Db, newId: () => string, now: () => string, sessi
         const payments = e.payments ? JSON.stringify(e.payments) : null;
         const note = e.note ?? '';
         if (old) {
-          db.run('UPDATE expenses SET title = ?, category = ?, amount = ?, payerId = ?, shares = ?, personalOf = ?, payments = ?, note = ?, date = ?, status = ?, updatedAt = ?, updatedBy = ?, dirty = 1 WHERE id = ?', [
-            e.title, e.category, e.amount, e.payerId, shares, e.personalOf, payments, note, e.date, e.status, e.updatedAt, me(), e.id,
+          db.run('UPDATE expenses SET title = ?, category = ?, amount = ?, payerId = ?, shares = ?, personalOf = ?, payments = ?, departsAt = ?, note = ?, date = ?, status = ?, updatedAt = ?, updatedBy = ?, dirty = 1 WHERE id = ?', [
+            e.title, e.category, e.amount, e.payerId, shares, e.personalOf, payments, e.departsAt ?? null, note, e.date, e.status, e.updatedAt, me(), e.id,
           ]);
         } else {
-          db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, personalOf, payments, note, date, status, updatedAt, createdBy, updatedBy, dirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)', [
-            e.id, e.tourId, e.title, e.category, e.amount, e.payerId, shares, e.personalOf, payments, note, e.date, e.status, e.updatedAt, me(), me(),
+          db.run('INSERT INTO expenses (id, tourId, title, category, amount, payerId, shares, personalOf, payments, note, date, status, updatedAt, createdBy, updatedBy, dirty, departsAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)', [
+            e.id, e.tourId, e.title, e.category, e.amount, e.payerId, shares, e.personalOf, payments, note, e.date, e.status, e.updatedAt, me(), me(), e.departsAt ?? null,
           ]);
         }
         log(e.tourId, old ? 'edit' : 'create', 'expense', e.id, old, e);

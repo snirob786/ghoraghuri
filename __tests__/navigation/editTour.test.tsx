@@ -20,6 +20,8 @@ async function press(name: string) {
 async function openEdit({ empty = false } = {}) {
   const app = await setupApp();
   const tour = empty ? app.service.startTour('Bandarban', 'Nirob', '2026-01-01') : seedBandarban(app.service);
+  // Most saved tours have a start time.
+  app.db.run("UPDATE tours SET startTime = '09:00' WHERE id = ?", [tour.id]);
   const initialState = {
     routes: [{ name: 'Tours' }, { name: 'Tour', params: { id: tour.id }, state: { routes: [{ name: 'Overview', params: { id: tour.id } }] } }],
   };

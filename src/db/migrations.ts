@@ -53,6 +53,9 @@ export function migrate(db: Db): void {
     ['members', 'mergedInto', 'TEXT'],
     // 1 when the trip is in the cloud; 0 keeps it on this phone only.
     ['tours', 'cloud', 'INTEGER NOT NULL DEFAULT 0'],
+    // Planned start time and the real start and stop. NULL on older rows.
+    ['expenses', 'departsAt', 'TEXT'],
+    ['tours', 'startTime', 'TEXT'], ['tours', 'startedAt', 'TEXT'], ['tours', 'stoppedAt', 'TEXT'],
   ];
   for (const [table, col, type] of syncColumns) if (!has(table, col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
   // Photos kept with an entry. Only the file name is stored; the file is in the app's private folder.

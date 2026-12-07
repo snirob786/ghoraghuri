@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { BudgetSummary } from '../../src/ui/Summary';
 import { rideFraction } from '../../src/ui/Rickshaw';
 
@@ -20,6 +20,17 @@ describe('the budget road', () => {
     const road = screen.getByTestId('rickshaw-road', { includeHiddenElements: true });
     expect(road.props.accessibilityElementsHidden).toBe(true);
     expect(screen.getByTestId('rickshaw', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('marks the overspend as its own stretch of road', async () => {
+    await render(<BudgetSummary budget={{ total: 100000, spent: 150000, left: -50000 }} settled={false} />);
+    const over = screen.getByTestId('road-over', { includeHiddenElements: true });
+    expect(StyleSheet.flatten(over.props.style).width).toMatch(/^33\.33+\d*%$/);
+  });
+
+  it('has no overspend stretch within budget', async () => {
+    await render(<BudgetSummary budget={{ total: 100000, spent: 50000, left: 50000 }} settled={false} />);
+    expect(screen.queryByTestId('road-over', { includeHiddenElements: true })).toBeNull();
   });
 
   it('has no road without a budget', async () => {

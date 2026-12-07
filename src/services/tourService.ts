@@ -1,5 +1,5 @@
 import type { ActivityEntry, Repo } from '../db/repo';
-import { isRealDate } from '../features/expenses/dates';
+import { now, isRealDate } from '../features/expenses/dates';
 import { computeBalances, expensesNeedingPayer, potStatus } from '../money/balances';
 import { checkPayments, paymentsOf } from '../money/payments';
 import { settlePayments } from '../money/settle';
@@ -55,6 +55,8 @@ export interface ExpenseInput {
   date: string;
   /** Free text; left out on an edit keeps the old one. */
   note?: string;
+  /** Transport only, "YYYY-MM-DDTHH:MM"; null clears it, left out on an edit keeps the old one. */
+  departsAt?: string | null;
 }
 
 export interface TourSummary {
@@ -84,6 +86,17 @@ export interface TourSummary {
 
 function requireAmount(amount: Paisa) {
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new ValidationError('Amount must be greater than zero.');
+}
+
+/** "HH:MM" on a 24-hour clock. */
+const isRealTime = (v: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+
+/** A departure to store: only a transport expense has one. */
+function departure(category: string, value: string | null | undefined): { departsAt?: string } {
+  if (category !== 'Transport' || !value) return {};
+  const [day, time] = value.split('T');
+  if (!isRealDate(day) || !isRealTime(time ?? '')) throw new ValidationError('Choose a real departure time.');
+  return { departsAt: value };
 }
 
 export function createTourService(repo: Repo) {
@@ -276,6 +289,20 @@ export function createTourService(repo: Repo) {
       else repo.deleteTransfer(requireWaiting(repo.getTransfer(id)).id);
     },
 
+    /**
+     * The earliest shared transport leaving on the start date or the night before, which stands in for a start
+     * time the tour lacks. Later departures are the way on or back.
+     */
+    firstDeparture(tourId: string): { title: string; departsAt: string } | null {
+      const { startDate } = requireTour(tourId);
+      const eve = new Date(Date.parse(`${startDate}T00:00:00Z`) - 86_400_000);
+      const from = Number.isNaN(eve.getTime()) ? startDate : eve.toISOString().slice(0, 10);
+      const [first] = counted(tourId)
+        .expenses.filter((e) => !e.personalOf && e.departsAt && e.departsAt.slice(0, 10) >= from && e.departsAt.slice(0, 10) <= startDate)
+        .sort((a, b) => a.departsAt!.localeCompare(b.departsAt!));
+      return first ? { title: first.title, departsAt: first.departsAt! } : null;
+    },
+
     listTours(): Tour[] {
       return repo.listTours();
     },
@@ -288,23 +315,64 @@ export function createTourService(repo: Repo) {
       return repo.listActivity(tourId);
     },
 
-    startTour(name: string, ownerName: string, startDate: string, endDate?: string, ownerHoldsPot = false): Tour {
+    startTour(name: string, ownerName: string, startDate: string, endDate?: string, ownerHoldsPot = false, startTime: string | null = null): Tour {
       const tourName = name.trim();
       const owner = ownerName.trim();
       if (!tourName) throw new ValidationError('Tour name is required.');
       if (!owner) throw new ValidationError('Owner name is required.');
-      return repo.createTourWithOwner({ name: tourName, startDate, endDate: endDate ?? null, ownerName: owner, ownerHoldsPot }).tour;
+      if (startTime !== null && !isRealTime(startTime)) throw new ValidationError('Choose a real time.');
+      return repo.createTourWithOwner({ name: tourName, startDate, endDate: endDate ?? null, ownerName: owner, ownerHoldsPot, startTime }).tour;
     },
 
-    updateTour(tourId: string, change: { name: string; startDate: string; endDate: string | null }): Tour {
+    updateTour(tourId: string, change: { name: string; startDate: string; endDate: string | null; startTime?: string | null; startedAt?: string }): Tour {
       const tour = requireTour(tourId);
       const name = change.name.trim();
       const { startDate, endDate } = change;
       if (!name) throw new ValidationError('Tour name is required.');
       if (!isRealDate(startDate) || (endDate !== null && !isRealDate(endDate))) throw new ValidationError('Choose a real date.');
       if (endDate !== null && endDate < startDate) throw new ValidationError('The end date is before the start date.');
-      if (name === tour.name && startDate === tour.startDate && endDate === tour.endDate) return tour;
-      return repo.updateTour({ ...tour, name, startDate, endDate });
+      const startTime = change.startTime !== undefined ? change.startTime : (tour.startTime ?? null);
+      const startedAt = change.startedAt ?? tour.startedAt ?? null;
+      if (startTime !== null && !isRealTime(startTime)) throw new ValidationError('Choose a real time.');
+      if (change.startedAt !== undefined && change.startedAt !== tour.startedAt) {
+        if (!tour.startedAt) throw new ValidationError('This tour has not started.');
+        const at = Date.parse(change.startedAt);
+        if (Number.isNaN(at)) throw new ValidationError('Choose a real time.');
+        if (at > now().getTime()) throw new ValidationError('The start cannot be in the future.');
+        if (tour.stoppedAt && at > Date.parse(tour.stoppedAt)) throw new ValidationError('The start is after the tour ended.');
+      }
+      if (name === tour.name && startDate === tour.startDate && endDate === tour.endDate && startTime === (tour.startTime ?? null) && startedAt === (tour.startedAt ?? null)) return tour;
+      return repo.updateTour({ ...tour, name, startDate, endDate, startTime, startedAt });
+    },
+
+    /** The journey begins now. Planned dates are left as they are. A running or finished tour keeps its start. */
+    startNow(tourId: string): void {
+      const tour = requireTour(tourId);
+      if (!tour.startedAt) repo.updateTour({ ...tour, startedAt: now().toISOString(), stoppedAt: null });
+    },
+
+    stopTour(tourId: string): void {
+      const tour = requireTour(tourId);
+      if (!tour.startedAt) throw new ValidationError('This tour has not started.');
+      if (!tour.stoppedAt) repo.updateTour({ ...tour, stoppedAt: now().toISOString() });
+    },
+
+    /** Takes back a stop. */
+    resumeTour(tourId: string): void {
+      const tour = requireTour(tourId);
+      if (tour.stoppedAt) repo.updateTour({ ...tour, stoppedAt: null });
+    },
+
+    /** Takes back a start made by mistake. */
+    markNotStarted(tourId: string): void {
+      const tour = requireTour(tourId);
+      if (tour.startedAt) repo.updateTour({ ...tour, startedAt: null, stoppedAt: null });
+    },
+
+    /** Puts back the start and stop that markNotStarted cleared. */
+    restoreJourney(tourId: string, startedAt: string, stoppedAt: string | null): void {
+      const tour = requireTour(tourId);
+      if (!tour.startedAt) repo.updateTour({ ...tour, startedAt, stoppedAt });
     },
 
     /** Permanent: the tour with its people, expenses, money entries and activity log. Other tours are untouched. */
@@ -409,7 +477,7 @@ export function createTourService(repo: Repo) {
 
     addExpense(input: ExpenseInput): Expense {
       requireTour(input.tourId);
-      return repo.saveExpense({ ...buildExpense(input, new Set()), note: cleanNote(input.note ?? ''), status: statusFor(input.tourId, !!input.personal) });
+      return repo.saveExpense({ ...buildExpense(input, new Set()), ...departure(input.category, input.departsAt), note: cleanNote(input.note ?? ''), status: statusFor(input.tourId, !!input.personal) });
     },
 
     updateExpense(id: string, input: ExpenseInput): Expense {
@@ -419,7 +487,7 @@ export function createTourService(repo: Repo) {
       for (const q of paymentsOf(old)) keep.add(q.payerId);
       if (old.personalOf) keep.add(old.personalOf);
       return repo.saveExpense({
-        ...buildExpense(input, keep), id, note: input.note === undefined ? old.note ?? '' : cleanNote(input.note), status: statusFor(input.tourId, !!input.personal),
+        ...buildExpense(input, keep), ...departure(input.category, input.departsAt === undefined ? old.departsAt : input.departsAt), id, note: input.note === undefined ? old.note ?? '' : cleanNote(input.note), status: statusFor(input.tourId, !!input.personal),
       });
     },
 
