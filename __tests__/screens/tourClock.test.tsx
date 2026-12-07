@@ -5,6 +5,7 @@ import {createRepo} from '../../src/db/repo';
 import {setClock} from '../../src/features/expenses/dates';
 import {ServiceProvider} from '../../src/providers/providers';
 import {SnackbarProvider} from '../../src/providers/snackbar';
+import EditTour from '../../src/screens/EditTour';
 import ExpenseForm from '../../src/screens/ExpenseForm';
 import NewTour from '../../src/screens/NewTour';
 import Overview from '../../src/screens/Overview';
@@ -147,4 +148,15 @@ it('asks for the departure time instead of dropping a chosen departure date', as
   expect(screen.getByText('Choose the departure time.')).toBeTruthy();
   expect(service.tourSummary(id).expenses).toHaveLength(0);
   expect(ownerMemberId).toBeTruthy();
+});
+
+it('shows the start of a started tour as locked on Edit tour', async () => {
+  const {service, ui} = await setup();
+  const {id} = service.startTour('Sajek', 'Nirob', '2026-12-11', undefined, false, '09:00');
+  service.startNow(id);
+  mockParams = {id};
+  await render(ui(<EditTour />));
+  expect(screen.getByText('11 Dec 2026, 9:00 AM')).toBeTruthy();
+  expect(screen.getByText(/mark the tour as not started/)).toBeTruthy();
+  expect(screen.queryByRole('button', {name: /^(Actual start|Start) (date|time), /})).toBeNull();
 });

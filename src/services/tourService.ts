@@ -324,7 +324,7 @@ export function createTourService(repo: Repo) {
       return repo.createTourWithOwner({ name: tourName, startDate, endDate: endDate ?? null, ownerName: owner, ownerHoldsPot, startTime }).tour;
     },
 
-    updateTour(tourId: string, change: { name: string; startDate: string; endDate: string | null; startTime?: string | null; startedAt?: string }): Tour {
+    updateTour(tourId: string, change: { name: string; startDate: string; endDate: string | null; startTime?: string | null }): Tour {
       const tour = requireTour(tourId);
       const name = change.name.trim();
       const { startDate, endDate } = change;
@@ -332,17 +332,12 @@ export function createTourService(repo: Repo) {
       if (!isRealDate(startDate) || (endDate !== null && !isRealDate(endDate))) throw new ValidationError('Choose a real date.');
       if (endDate !== null && endDate < startDate) throw new ValidationError('The end date is before the start date.');
       const startTime = change.startTime !== undefined ? change.startTime : (tour.startTime ?? null);
-      const startedAt = change.startedAt ?? tour.startedAt ?? null;
       if (startTime !== null && !isRealTime(startTime)) throw new ValidationError('Choose a real time.');
-      if (change.startedAt !== undefined && change.startedAt !== tour.startedAt) {
-        if (!tour.startedAt) throw new ValidationError('This tour has not started.');
-        const at = Date.parse(change.startedAt);
-        if (Number.isNaN(at)) throw new ValidationError('Choose a real time.');
-        if (at > now().getTime()) throw new ValidationError('The start cannot be in the future.');
-        if (tour.stoppedAt && at > Date.parse(tour.stoppedAt)) throw new ValidationError('The start is after the tour ended.');
+      if (tour.startedAt && (startDate !== tour.startDate || startTime !== (tour.startTime ?? null))) {
+        throw new ValidationError('This tour has started, so its start cannot be changed. Mark it as not started first.');
       }
-      if (name === tour.name && startDate === tour.startDate && endDate === tour.endDate && startTime === (tour.startTime ?? null) && startedAt === (tour.startedAt ?? null)) return tour;
-      return repo.updateTour({ ...tour, name, startDate, endDate, startTime, startedAt });
+      if (name === tour.name && startDate === tour.startDate && endDate === tour.endDate && startTime === (tour.startTime ?? null)) return tour;
+      return repo.updateTour({ ...tour, name, startDate, endDate, startTime });
     },
 
     /** The journey begins now. Planned dates are left as they are. A running or finished tour keeps its start. */
