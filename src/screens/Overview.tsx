@@ -43,6 +43,7 @@ export default function Overview() {
   const [name, setName] = useState('');
   const [dates, setDates] = useState('');
   const [journey, setJourney] = useState<Tour | null>(null);
+  const [packing, setPacking] = useState({ packed: 0, total: 0 });
   const snackbar = useSnackbar();
   // Once content slides under the header, the header lifts and the expense button folds to a plus.
   const [scrolled, setScrolled] = useState(false);
@@ -55,6 +56,8 @@ export default function Overview() {
       setName(tour?.name ?? '');
       setDates(tour ? formatDateRange(tour.startDate, tour.endDate) : '');
       setJourney(tour ?? null);
+      const items = service.packingList(id);
+      setPacking({ packed: items.filter((i) => i.packed).length, total: items.length });
       // An Undo left on screen would act on a tour that is no longer showing.
       return snackbar.dismissAction;
     }, [service, id, snackbar]),
@@ -89,6 +92,7 @@ export default function Overview() {
   const subtitle = [dates, `${active.length} ${active.length === 1 ? 'person' : 'people'}`].filter(Boolean).join(' · ');
   const empty = isEmptyTour(summary);
   const added = active.filter((m) => !m.isOwner).length;
+  const packingLine = packing.total ? `${packing.packed} of ${packing.total} packed` : 'Your own list of things to bring';
   const givers = Object.values(contributed).filter((v) => v > 0).length;
 
   const openMoneyIn = () => router.push(`/tour/${id}/money-in`);
@@ -147,6 +151,15 @@ export default function Overview() {
             onNotStarted={notStarted}
           />
         ) : null}
+        <View style={styles.packing}>
+          <ListRow
+            title="Packing list"
+            subtitle={packingLine}
+            accessibilityLabel={`Packing list, ${packingLine}`}
+            right={<Icon icon={ChevronRight} color={colors.muted} />}
+            onPress={() => router.push(`/tour/${id}/packing`)}
+          />
+        </View>
         {empty ? (
           <View style={styles.start}>
             <Text accessibilityRole="header" style={styles.startTitle}>
@@ -337,6 +350,7 @@ export default function Overview() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
   roomForButton: { paddingBottom: inset.listBottom },
+  packing: { marginHorizontal: space.lg, marginTop: space.lg, borderWidth: 1, borderColor: colors.line, borderRadius: radius.card, overflow: 'hidden' },
   start: { padding: space.lg, paddingTop: space.xl, gap: space.md },
   startTitle: { ...text.say, fontSize: fontSize.large },
   startBody: { fontFamily: fontFamily.medium, fontSize: fontSize.body, lineHeight: 22, color: colors.muted },

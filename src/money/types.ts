@@ -16,3 +16,12 @@ export type OwnerType = 'expense' | 'transfer' | 'member';
 /** A photo kept with an entry: only the file name is stored; the file lives in the app's private folder. */
 export interface Attachment { id: string; tourId: string; ownerType: OwnerType; ownerId: string; file: string; position: number }
 export interface Transfer { id: string; tourId: string; fromId: string; toId: string; amount: Paisa; kind: 'contribution' | 'payment'; date: string; note: string; status: EntryStatus; updatedAt: string }
+
+/** One line of the phone holder's packing list for a tour. */
+export interface PackingItem {
+  id: string;
+  tourId: string;
+  name: string;
+  packed: boolean;
+  updatedAt: string;
+}

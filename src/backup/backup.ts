@@ -1,10 +1,11 @@
-import { ACTIVITY_COLS, EXPENSE_COLS, MEMBER_COLS, TOUR_COLS, TRANSFER_COLS } from '../db/columns';
+import { ACTIVITY_COLS, EXPENSE_COLS, MEMBER_COLS, PACKING_COLS, TOUR_COLS, TRANSFER_COLS } from '../db/columns';
 import type { Db } from '../db/db';
+import { MAX_PACKING_NAME } from '../services/tourService';
 import { formatTaka } from '../money/taka';
-import type { Expense, ExpensePayment, Member, Tour, Transfer } from '../money/types';
+import type { Expense, ExpensePayment, Member, PackingItem, Tour, Transfer } from '../money/types';
 
-/** 2 added advance payments, 3 added notes. This build reads 1 to 3; an older build refuses a newer one rather than drop data. */
-export const BACKUP_VERSION = 3;
+/** 2 added advance payments, 3 added notes, 4 added packing lists. This build reads 1 to 4; an older build refuses a newer one rather than drop data. */
+export const BACKUP_VERSION = 4;
 
 /** Thrown for any problem with backup text; the message is safe to show to the owner. */
 export class BackupError extends Error {
@@ -33,6 +34,7 @@ interface Backup {
   expenses: Expense[];
   transfers: Transfer[];
   activity: ActivityRow[];
+  packing: PackingItem[];
   /** Ids of log entries with a value that could not be read and was restored as empty. */
   unreadable: Set<string>;
 }
@@ -56,6 +58,7 @@ export function exportAll(db: Db, now: () => string = () => new Date().toISOStri
     })) as unknown as Expense[],
     transfers: all<Transfer>(db, 'transfers', TRANSFER_COLS),
     activity: all<ActivityRow>(db, 'activity', ACTIVITY_COLS),
+    packing: all<Record<string, unknown>>(db, 'packing_items', PACKING_COLS).map((p) => ({ ...p, packed: !!p.packed })) as unknown as PackingItem[],
   };
   return JSON.stringify(backup);
 }
@@ -192,7 +195,7 @@ function parseBackup(json: string): Backup {
     throw new BackupError('This is not a valid backup. Paste the whole backup text you exported.');
   }
   const d = doc as Rec;
-  if (d.version !== 1 && d.version !== 2 && d.version !== BACKUP_VERSION) {
+  if (!Number.isInteger(d.version) || (d.version as number) < 1 || (d.version as number) > BACKUP_VERSION) {
     throw new BackupError(`This backup has version ${String(d.version)}, which this app cannot read. It reads versions 1 to ${BACKUP_VERSION}.`);
   }
 
@@ -278,11 +281,19 @@ function parseBackup(json: string): Backup {
     newValue: recordText(r, 'newValue', 'log entry', i), at: str(r, 'at', 'log entry', i),
   }));
 
+  // Backups made before packing lists have none.
+  const packing: PackingItem[] = ((d.version as number) < 4 ? [] : list(d, 'packing')).map((r, i) => {
+    const name = str(r, 'name', 'packing item', i).trim();
+    if (!name || name.length > MAX_PACKING_NAME) fail('packing item', i, 'has no valid "name"');
+    return { id: id(r, 'id', 'packing item', i), tourId: tourId(r, 'packing item', i), name, packed: bool(r, 'packed', 'packing item', i), updatedAt: str(r, 'updatedAt', 'packing item', i) };
+  });
+  if (new Set(packing.map((p) => p.id)).size !== packing.length) throw new BackupError('This backup looks damaged: the packing list has an id more than once.');
+
   checkMeaning({ tours, members, expenses, transfers, activity });
   const raw = list(d, 'activity');
   const unreadable = new Set(activity.filter((a, i) => (raw[i].oldValue != null && a.oldValue === null) || (raw[i].newValue != null && a.newValue === null)).map((a) => a.id));
 
-  return { version: BACKUP_VERSION, exportedAt: typeof d.exportedAt === 'string' ? d.exportedAt : '', tours, members, expenses, transfers, activity, unreadable };
+  return { version: BACKUP_VERSION, exportedAt: typeof d.exportedAt === 'string' ? d.exportedAt : '', tours, members, expenses, transfers, activity, packing, unreadable };
 }
 
 /**
@@ -300,7 +311,7 @@ export function importAll(db: Db, json: string): { tours: number; skipped: numbe
       const mine = <T extends { tourId: string }>(rows: T[]) => rows.filter((r) => fresh.has(r.tourId));
       // A trip deleted on this phone comes back whole: clear its deleted copy so the restored rows do not clash.
       for (const tourId of fresh) {
-        for (const t of ['activity', 'transfers', 'expenses', 'members']) db.run(`DELETE FROM ${t} WHERE tourId = ?`, [tourId]);
+        for (const t of ['packing_items', 'activity', 'transfers', 'expenses', 'members']) db.run(`DELETE FROM ${t} WHERE tourId = ?`, [tourId]);
         db.run('DELETE FROM tours WHERE id = ?', [tourId]);
       }
 
@@ -332,6 +343,10 @@ export function importAll(db: Db, json: string): { tours: number; skipped: numbe
         db.run('INSERT INTO activity (id, tourId, action, entityType, entityId, oldValue, newValue, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
           a.id, a.tourId, a.action, a.entityType, a.entityId, a.oldValue, a.newValue, a.at,
         ]);
+      }
+      table = 'packing items';
+      for (const p of mine(backup.packing)) {
+        db.run('INSERT INTO packing_items (id, tourId, name, packed, updatedAt) VALUES (?, ?, ?, ?, ?)', [p.id, p.tourId, p.name, +p.packed, p.updatedAt]);
       }
       const unreadable = mine(backup.activity).filter((a) => backup.unreadable.has(a.id)).length;
       return { tours: fresh.size, skipped: backup.tours.length - fresh.size, unreadable };

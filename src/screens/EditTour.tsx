@@ -28,12 +28,14 @@ export default function EditTour() {
     const tour = service.getTour(id);
     if (!tour) return null;
     const s = service.tourSummary(id);
+    const packing = service.packingList(tour.id).length;
     return {
       tour,
       losing: [
         plural(s.members.filter((m) => !m.removed).length, 'person', 'people'),
         plural(s.expenses.length + s.personalExpenses.length, 'expense', 'expenses'),
         plural(s.transfers.length, 'budget or payment entry', 'budget or payment entries'),
+        ...(packing ? [plural(packing, 'packing item', 'packing items')] : []),
       ].join(', '),
     };
   });

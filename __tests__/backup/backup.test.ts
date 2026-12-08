@@ -15,7 +15,7 @@ describe('backup export and import', () => {
     const { a } = await twoDbs();
     seedBandarban(a.service);
     const doc = JSON.parse(exportAll(a.db, () => '2026-03-01T10:00:00.000Z'));
-    expect(doc.version).toBe(3);
+    expect(doc.version).toBe(4);
     expect(doc.exportedAt).toBe('2026-03-01T10:00:00.000Z');
     expect(doc.tours).toHaveLength(1);
     expect(typeof doc.expenses[0].shares).toBe('object');
@@ -103,7 +103,7 @@ describe('backup export and import', () => {
     const { a, b } = await twoDbs();
     seedBandarban(a.service);
     const doc = JSON.parse(exportAll(a.db));
-    doc.version = 4;
+    doc.version = 5;
     expect(() => importAll(b.db, JSON.stringify(doc))).toThrow(BackupError);
     expect(() => importAll(b.db, JSON.stringify(doc))).toThrow(/version/i);
     expect(counts(b)).toEqual([0, 0, 0, 0, 0]);

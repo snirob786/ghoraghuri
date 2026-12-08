@@ -64,6 +64,10 @@ export function migrate(db: Db): void {
     file TEXT NOT NULL, position INTEGER NOT NULL, createdAt TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS attachments_owner ON attachments (ownerType, ownerId)`);
+  // The phone holder's own packing list. Private, so it has no sync columns and is never logged.
+  db.exec(`CREATE TABLE IF NOT EXISTS packing_items (
+    id TEXT PRIMARY KEY, tourId TEXT NOT NULL, name TEXT NOT NULL, packed INTEGER NOT NULL DEFAULT 0, updatedAt TEXT NOT NULL, deletedAt TEXT
+  )`);
   // Pull cursors per tour ("cursor:<tourId>", server time) and when the phone last pulled ("lastPullAt").
   db.exec('CREATE TABLE IF NOT EXISTS sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
   if (db.all('SELECT version FROM schema_version').length === 0) {

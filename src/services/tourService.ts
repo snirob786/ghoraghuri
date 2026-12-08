@@ -6,7 +6,7 @@ import { settlePayments } from '../money/settle';
 import type { Payment } from '../money/settle';
 import { checkCustomSplit, equalSplit } from '../money/split';
 import { formatTaka } from '../money/taka';
-import type { Attachment, EntryStatus, Expense, ExpensePayment, Member, OwnerType, Paisa, Tour, Transfer } from '../money/types';
+import type { Attachment, EntryStatus, Expense, ExpensePayment, Member, OwnerType, PackingItem, Paisa, Tour, Transfer } from '../money/types';
 
 export type { ActivityEntry };
 
@@ -14,6 +14,7 @@ export const MAX_MEMBERS = 15;
 /** Photos one entry can hold. */
 export const MAX_PHOTOS = 10;
 const MAX_NOTE = 2000;
+export const MAX_PACKING_NAME = 60;
 
 function cleanNote(note: string): string {
   const trimmed = note.trim();
@@ -266,7 +267,60 @@ export function createTourService(repo: Repo) {
     return entry;
   }
 
+  const onList = (tourId: string, name: string) => repo.listPacking(tourId).some((i) => i.name.toLowerCase() === name.toLowerCase());
+
   return {
+    packingList(tourId: string): PackingItem[] {
+      return repo.listPacking(tourId);
+    },
+
+    addPackingItem(tourId: string, name: string): PackingItem {
+      requireTour(tourId);
+      const trimmed = name.trim();
+      if (!trimmed) throw new ValidationError('Type what to pack.');
+      if (trimmed.length > MAX_PACKING_NAME) throw new ValidationError(`An item can have up to ${MAX_PACKING_NAME} characters.`);
+      if (onList(tourId, trimmed)) throw new ValidationError(`${trimmed} is already on the list.`);
+      return repo.addPackingItem(tourId, trimmed);
+    },
+
+    setPacked(id: string, packed: boolean): void {
+      repo.setPacked(id, packed);
+    },
+
+    removePackingItem(id: string): void {
+      repo.setPackingDeleted(id, true);
+    },
+
+    /** The Undo of a removal. Refused if the same name is on the list again; nothing to do once the tour is gone. */
+    restorePackingItem(id: string): void {
+      const item = repo.findPackingItem(id);
+      if (!item || !repo.getTour(item.tourId)) return;
+      if (onList(item.tourId, item.name)) throw new ValidationError(`${item.name} is already on the list.`);
+      repo.setPackingDeleted(id, false);
+    },
+
+    /** Other tours that have a list to copy. */
+    packingSources(tourId: string): { id: string; name: string; count: number }[] {
+      return repo.listTours()
+        .filter((t) => t.id !== tourId)
+        .map((t) => ({ id: t.id, name: t.name, count: repo.listPacking(t.id).length }))
+        .filter((s) => s.count > 0);
+    },
+
+    /** Adds the other tour's items, unticked, skipping names already listed. Returns how many were added. */
+    copyPacking(fromTourId: string, toTourId: string): number {
+      requireTour(toTourId);
+      return repo.transaction(() => {
+        let added = 0;
+        for (const { name } of repo.listPacking(fromTourId)) {
+          if (onList(toTourId, name)) continue;
+          repo.addPackingItem(toTourId, name);
+          added += 1;
+        }
+        return added;
+      });
+    },
+
     access: (tourId: string) => repo.access(tourId),
 
     /** Entries waiting for a treasurer that this account deals with: all of them for a treasurer or the owner, else only their own. */

@@ -70,7 +70,7 @@ export default function Backup() {
         <Text style={text.body}>
           Your trips are stored only on this phone. Export a backup now and then so a lost phone doesn't lose them.
         </Text>
-        <Text style={text.small}>Notes are saved in the backup. Photos are not: they stay on this phone only.</Text>
+        <Text style={text.small}>Notes and packing lists are saved in the backup. Photos are not: they stay on this phone only.</Text>
 
         <View style={styles.actions}>
           <Button title="Export backup" style={styles.action} onPress={() => void shareBackup()} />

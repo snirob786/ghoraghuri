@@ -1,5 +1,5 @@
-import type { Attachment, EntryStatus, Expense, Member, OwnerType, Tour, Transfer } from '../money/types';
-import { ACTIVITY_COLS, ATTACHMENT_COLS, EXPENSE_COLS, MEMBER_COLS, TOUR_COLS, TRANSFER_COLS } from './columns';
+import type { Attachment, EntryStatus, Expense, Member, OwnerType, PackingItem, Tour, Transfer } from '../money/types';
+import { ACTIVITY_COLS, ATTACHMENT_COLS, EXPENSE_COLS, MEMBER_COLS, PACKING_COLS, TOUR_COLS, TRANSFER_COLS } from './columns';
 import type { Db } from './db';
 
 export type ActivityAction = 'create' | 'edit' | 'delete';
@@ -144,6 +144,7 @@ export function createRepo(db: Db, newId: () => string, now: () => string, sessi
           db.run(`UPDATE ${table} SET deletedAt = ?, updatedAt = ?, updatedBy = ?, dirty = 1 WHERE tourId = ? AND deletedAt IS NULL`, [at, at, me(), id]);
         }
         db.run('UPDATE tours SET deletedAt = ?, updatedAt = ?, updatedBy = ?, dirty = 1 WHERE id = ?', [at, at, me(), id]);
+        db.run('UPDATE packing_items SET deletedAt = ?, updatedAt = ? WHERE tourId = ? AND deletedAt IS NULL', [at, at, id]);
       });
     },
 
@@ -294,6 +295,32 @@ export function createRepo(db: Db, newId: () => string, now: () => string, sessi
     removeAttachment(id: string): void {
       db.run('DELETE FROM attachments WHERE id = ?', [id]);
     },
+
+    /** Unpacked first, each group in the order the items were added. */
+    listPacking: (tourId: string): PackingItem[] =>
+      db.all<Omit<PackingItem, 'packed'> & { packed: number }>(`SELECT ${PACKING_COLS} FROM packing_items WHERE tourId = ? AND deletedAt IS NULL ORDER BY packed, rowid`, [tourId])
+        .map((r) => ({ ...r, packed: !!r.packed })),
+
+    /** The item as stored, deleted or not, so an Undo can find it. */
+    findPackingItem: (id: string): { tourId: string; name: string } | undefined =>
+      db.all<{ tourId: string; name: string }>('SELECT tourId, name FROM packing_items WHERE id = ?', [id])[0],
+
+    addPackingItem(tourId: string, name: string): PackingItem {
+      const item: PackingItem = { id: newId(), tourId, name, packed: false, updatedAt: now() };
+      db.run('INSERT INTO packing_items (id, tourId, name, packed, updatedAt) VALUES (?, ?, ?, 0, ?)', [item.id, tourId, name, item.updatedAt]);
+      return item;
+    },
+
+    setPacked(id: string, packed: boolean): void {
+      db.run('UPDATE packing_items SET packed = ?, updatedAt = ? WHERE id = ?', [+packed, now(), id]);
+    },
+
+    setPackingDeleted(id: string, deleted: boolean): void {
+      const at = now();
+      db.run('UPDATE packing_items SET deletedAt = ?, updatedAt = ? WHERE id = ?', [deleted ? at : null, at, id]);
+    },
+
+    transaction: <T>(fn: () => T): T => db.transaction(fn),
 
     listActivity: (tourId: string): ActivityEntry[] =>
       db.all<ActivityEntry>(`SELECT ${ACTIVITY_COLS} FROM activity WHERE tourId = ? ORDER BY rowid`, [tourId]),

@@ -6,6 +6,7 @@ import EditTour from '../screens/EditTour';
 import ExpenseForm from '../screens/ExpenseForm';
 import MoneyIn from '../screens/MoneyIn';
 import NewTour from '../screens/NewTour';
+import Packing from '../screens/Packing';
 import Person from '../screens/Person';
 import Tours from '../screens/Tours';
 import TransferDetails from '../screens/TransferDetails';
@@ -31,6 +32,7 @@ export default function AppNavigator({ initialState }: { initialState?: InitialS
         <Stack.Screen name="Person" component={Person} />
         <Stack.Screen name="EditTour" component={EditTour} />
         <Stack.Screen name="Activity" component={Activity} />
+        <Stack.Screen name="Packing" component={Packing} />
         <Stack.Screen name="TransferDetails" component={TransferDetails} />
       </Stack.Navigator>
     </NavigationContainer>
