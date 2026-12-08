@@ -65,6 +65,8 @@ export default function Packing() {
 
   const packed = items.filter((i) => i.packed).length;
   const sources = service.packingSources(id);
+  const listed = new Set(items.map((i) => i.name.toLowerCase()));
+  const suggestions = STARTERS.filter((s) => !listed.has(s.toLowerCase()));
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -103,16 +105,7 @@ export default function Packing() {
         </View>
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
 
-        {items.length === 0 ? (
-          <View style={styles.starters}>
-            <Text style={text.small}>Nothing listed yet. Type above, or tap to add:</Text>
-            <View style={styles.chips}>
-              {STARTERS.map((s) => (
-                <Chip key={s} label={s} accessibilityLabel={`Add ${s}`} onPress={() => change(() => service.addPackingItem(id, s))} />
-              ))}
-            </View>
-          </View>
-        ) : (
+        {items.length === 0 ? null : (
           <View style={styles.card}>
             {items.map((item, i) => (
               <View key={item.id} style={[styles.item, i > 0 && styles.divider]}>
@@ -140,6 +133,17 @@ export default function Packing() {
                 </Pressable>
               </View>
             ))}
+          </View>
+        )}
+
+        {suggestions.length === 0 ? null : (
+          <View style={styles.starters}>
+            <Text style={text.small}>{items.length === 0 ? 'Nothing listed yet. Type above, or tap to add:' : 'Tap to add:'}</Text>
+            <View style={styles.chips}>
+              {suggestions.map((s) => (
+                <Chip key={s} label={s} accessibilityLabel={`Add ${s}`} onPress={() => change(() => service.addPackingItem(id, s))} />
+              ))}
+            </View>
           </View>
         )}
 
