@@ -5,4 +5,5 @@ export const MEMBER_COLS = 'id, tourId, name, isPotHolder, isOwner, removed, per
 export const EXPENSE_COLS = 'id, tourId, title, category, amount, payerId, shares, personalOf, payments, note, date, status, updatedAt, departsAt';
 export const TRANSFER_COLS = 'id, tourId, fromId, toId, amount, kind, date, note, status, updatedAt';
 export const ACTIVITY_COLS = 'id, tourId, action, entityType, entityId, oldValue, newValue, at';
+export const PACKING_COLS = 'id, tourId, name, packed, updatedAt';
 export const ATTACHMENT_COLS = 'id, tourId, ownerType, ownerId, file, position';
