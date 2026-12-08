@@ -79,6 +79,21 @@ describe('Packing screen', () => {
     expect(names()).toEqual([]);
   });
 
+  it('keeps suggesting what is not on the list yet, whatever its capitals', async () => {
+    await open((app, id) => app.service.addPackingItem(id, 'nid CARD'));
+    expect(screen.queryByRole('button', { name: 'Add NID card' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add Towel' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add Towel' }));
+    expect(screen.queryByRole('button', { name: 'Add Towel' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove Towel' }));
+    expect(screen.getByRole('button', { name: 'Add Towel' })).toBeTruthy();
+  });
+
+  it('drops the suggestion area once every suggestion is on the list', async () => {
+    await open((app, id) => ['NID card', 'Phone charger', 'Power bank', 'Medicine', 'Toothbrush', 'Towel'].forEach((n) => app.service.addPackingItem(id, n)));
+    expect(screen.queryByText(/tap to add/i)).toBeNull();
+  });
+
   it('offers starter items on an empty list', async () => {
     const { names } = await open();
     await fireEvent.press(screen.getByRole('button', { name: 'Add NID card' }));
