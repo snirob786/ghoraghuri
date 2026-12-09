@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import type { ReactElement } from 'react';
 import Overview from '../../src/screens/Overview';
 import Tours from '../../src/screens/Tours';
@@ -6,6 +7,7 @@ import { CostSummary } from '../../src/ui/Summary';
 import { setupApp } from '../helpers/appDb';
 import { withInsets } from '../helpers/safeArea';
 import { withSnackbar } from '../helpers/snackbar';
+import { colors } from '../../src/theme/tokens';
 
 let mockParams: { id: string } = { id: '' };
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
@@ -43,13 +45,11 @@ async function tripWithHotels() {
   return { ...app, tour, show };
 }
 
-const even = { kind: 'even', amount: 0 } as const;
-
-describe('the tour heading leads with your balance, paid and total cost', () => {
-  it('Overview shows your balance, what is paid and the total cost, with every expense in the total', async () => {
+describe('the tour heading leads with the tour balance, paid and total cost', () => {
+  it('Overview shows the tour balance, what is paid and the total cost, with every expense in the total', async () => {
     const { show } = await tripWithHotels();
     await show(<Overview />);
-    expect(screen.getByLabelText(/^Your balance, (you get|you owe) ৳/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Tour balance, /)).toBeTruthy();
     expect(screen.getByLabelText('Paid ৳8,000')).toBeTruthy();
     expect(screen.getByLabelText('Total cost ৳17,000')).toBeTruthy();
   });
@@ -63,11 +63,12 @@ describe('the tour heading leads with your balance, paid and total cost', () => 
     expect(screen.getByText(/৳20,000 in/)).toBeTruthy();
   });
 
-  it('Overview has no owner headline, and still opens your own page from the panel', async () => {
+  it('Overview says nothing about the owner in the panel: it is about the tour', async () => {
     const { show } = await tripWithHotels();
     await show(<Overview />);
     expect(screen.queryByLabelText(/^You (owe|are owed) /)).toBeNull();
-    expect(screen.getByRole('button', { name: 'See how it adds up' })).toBeTruthy();
+    expect(screen.queryByLabelText(/^Your balance/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'See how it adds up' })).toBeNull();
   });
 
   it('Overview shows everything as paid when every expense is paid', async () => {
@@ -133,24 +134,66 @@ describe('the tour heading leads with your balance, paid and total cost', () => 
     expect(screen.getByText('You owe ৳1,000 · 1 Jan 2026')).toBeTruthy();
   });
 
-  it('Overview says your balance once', async () => {
+  it('Overview says the tour balance once', async () => {
     const { show } = await tripWithHotels();
     await show(<Overview />);
-    expect(screen.getAllByLabelText(/^Your balance/)).toHaveLength(1);
+    expect(screen.getAllByLabelText(/^Tour balance/)).toHaveLength(1);
   });
 
   it('the paid figure never goes below zero', async () => {
-    await render(<CostSummary spent={50000} due={80000} position={even} />);
+    await render(<CostSummary spent={50000} due={80000} balance={0} treasury={null} />);
     expect(screen.getByLabelText('Paid ৳0')).toBeTruthy();
   });
 
   it('shows no road before anything costs money', async () => {
-    await render(<CostSummary spent={0} due={0} position={even} />);
+    await render(<CostSummary spent={0} due={0} balance={0} treasury={null} />);
     expect(screen.queryByTestId('rickshaw-road', { includeHiddenElements: true })).toBeNull();
   });
 
   it('puts the rickshaw on the road once there is a cost', async () => {
-    await render(<CostSummary spent={1700000} due={900000} position={even} />);
+    await render(<CostSummary spent={1700000} due={900000} balance={0} treasury={null} />);
     expect(screen.getByTestId('rickshaw-road', { includeHiddenElements: true })).toBeTruthy();
+  });
+});
+
+describe('the tour balance says whether the money covers what is due', () => {
+  // Cost ৳17,000, ৳9,000 of it still due, ৳6,970 short with the treasurer.
+  const panel = (balance: number, treasury: number | null) =>
+    render(<CostSummary spent={1700000} due={900000} balance={balance} treasury={treasury} />);
+
+  it('is a red minus figure with the words when the cash is short of the dues', async () => {
+    await panel(-1597000, -697000);
+    expect(screen.getByLabelText('Tour balance, short ৳15,970')).toBeTruthy();
+    const figure = StyleSheet.flatten(screen.getByText('−৳15,970').props.style);
+    expect(figure.color).toBe(colors.owesOnTeal);
+    expect(figure.fontSize).toBeGreaterThan(18);
+    expect(screen.getByText('short after dues')).toBeTruthy();
+  });
+
+  it('is a green plus figure with the words when the cash covers the dues', async () => {
+    await panel(50000, 950000);
+    expect(screen.getByLabelText('Tour balance, ৳500 left after dues')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByText('+৳500').props.style).color).toBe(colors.getsOnTeal);
+    expect(screen.getByText('left after dues')).toBeTruthy();
+  });
+
+  it('is plain and even at zero', async () => {
+    await panel(0, null);
+    expect(screen.getByLabelText('Tour balance, even')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByText('৳0', { exact: true }).props.style).color).toBe(colors.surface);
+  });
+
+  it('keeps cost, paid and due plain, and lists what is due and what the treasury holds', async () => {
+    await panel(-1597000, -697000);
+    expect(StyleSheet.flatten(screen.getByText('৳8,000').props.style).color).toBe(colors.surface);
+    expect(StyleSheet.flatten(screen.getByText('৳17,000').props.style).color).toBe(colors.surface);
+    expect(screen.getByLabelText('Due ৳9,000')).toBeTruthy();
+    expect(screen.getByLabelText('In treasury −৳6,970')).toBeTruthy();
+  });
+
+  it('leaves the treasury out when nobody holds the tour money', async () => {
+    await panel(-900000, null);
+    expect(screen.getByLabelText('Due ৳9,000')).toBeTruthy();
+    expect(screen.queryByLabelText(/^In treasury/)).toBeNull();
   });
 });

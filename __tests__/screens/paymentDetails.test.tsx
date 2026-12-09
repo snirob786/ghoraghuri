@@ -94,11 +94,11 @@ describe('payment details', () => {
     expect(screen.getAllByLabelText('Spent ৳4,800')).toHaveLength(2); // the heading figure and the row
   });
 
-  it('your balance on Overview is larger than the other figures', async () => {
+  it('the tour balance on Overview is larger than the other figures', async () => {
     const { show } = await trip();
     await show(<Overview />);
     const figure = StyleSheet.flatten(screen.getByText('৳4,800').props.style).fontSize;
-    // The first signed amount on the screen is your balance, ahead of the rows below.
+    // The first signed amount on the screen is the tour balance, ahead of the rows below.
     const owner = StyleSheet.flatten(screen.getAllByText(/^[+−]৳/)[0].props.style).fontSize;
     expect(owner).toBeGreaterThan(figure);
   });

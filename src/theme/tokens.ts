@@ -22,7 +22,9 @@ export const colors = {
   tealWash: '#0B5F59',
   /** Overspend on the teal panel: a warm coral that reads as "too far" next to marigold. */
   overOnTeal: '#FF8A7A',
-  /** Your balance on the teal panel: a mint for "you get" and a pale coral for "you owe", each 3:1 or better as large bold text. */
+  /** The still-due stretch of the road on the teal panel: a lighter teal beside the marigold paid stretch. */
+  dueOnTeal: '#4F9C94',
+  /** The tour balance on the teal panel: a mint for "you get" and a pale coral for "you owe", each 3:1 or better as large bold text. */
   getsOnTeal: '#9CEFC4',
   owesOnTeal: '#FFB4A8',
   /** Placeholders and the fifth chart colour; 4.5:1 on white and on sand. */
