@@ -141,45 +141,45 @@ describe('the tour heading leads with the tour balance, paid and total cost', ()
   });
 
   it('the paid figure never goes below zero', async () => {
-    await render(<CostSummary advance={0} spent={50000} due={80000} />);
+    await render(<CostSummary advance={0} treasure={0} spent={50000} due={80000} />);
     expect(screen.getByLabelText('Paid ৳0')).toBeTruthy();
   });
 
   it('shows no road before anything costs money', async () => {
-    await render(<CostSummary advance={0} spent={0} due={0} />);
+    await render(<CostSummary advance={0} treasure={0} spent={0} due={0} />);
     expect(screen.queryByTestId('rickshaw-road', { includeHiddenElements: true })).toBeNull();
   });
 
   it('puts the rickshaw on the road once there is a cost', async () => {
-    await render(<CostSummary advance={0} spent={1700000} due={900000} />);
+    await render(<CostSummary advance={0} treasure={0} spent={1700000} due={900000} />);
     expect(screen.getByTestId('rickshaw-road', { includeHiddenElements: true })).toBeTruthy();
   });
 });
 
-describe('the tour balance reads like a cash book', () => {
+describe('the tour balance shows the treasure, or what is due when the treasure is empty', () => {
   // Cost ৳17,000 with ৳9,000 still due, so ৳8,000 is paid. The advance is the money people put in.
-  const panel = (advance: number) => render(<CostSummary advance={advance} spent={1700000} due={900000} />);
+  const panel = (treasure: number, advance = 300000) =>
+    render(<CostSummary advance={advance} treasure={treasure} spent={1700000} due={900000} />);
 
-  it('is a red minus figure with the words when the advance falls short of what is due', async () => {
+  it('is a green plus figure with the words while the treasure holds money, even with dues outstanding', async () => {
     await panel(300000);
-    expect(screen.getByLabelText('Tour balance, ৳6,000 still needed')).toBeTruthy();
-    const figure = StyleSheet.flatten(screen.getByText('−৳6,000').props.style);
-    expect(figure.color).toBe(colors.owesOnTeal);
+    expect(screen.getByLabelText('Tour balance, ৳3,000 in treasure')).toBeTruthy();
+    const figure = StyleSheet.flatten(screen.getByText('+৳3,000').props.style);
+    expect(figure.color).toBe(colors.getsOnTeal);
     expect(figure.fontSize).toBeGreaterThan(18);
-    expect(screen.getByText('still needed')).toBeTruthy();
+    expect(screen.getByText('in treasure')).toBeTruthy();
   });
 
-  it('is a green plus figure with the words when the advance covers what is due', async () => {
-    await panel(1000000);
-    expect(screen.getByLabelText('Tour balance, ৳1,000 left over')).toBeTruthy();
-    expect(StyleSheet.flatten(screen.getByText('+৳1,000').props.style).color).toBe(colors.getsOnTeal);
-    expect(screen.getByText('left over')).toBeTruthy();
+  it('is a red minus figure with the words when the treasure is empty and something is due', async () => {
+    await panel(0, 0);
+    expect(screen.getByLabelText('Tour balance, ৳9,000 still due')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByText('−৳9,000').props.style).color).toBe(colors.owesOnTeal);
+    expect(screen.getByText('still due')).toBeTruthy();
   });
 
-  it('is plain and even at zero', async () => {
-    await panel(900000);
+  it('is plain and even when nothing is held and nothing is due', async () => {
+    await render(<CostSummary advance={0} treasure={0} spent={0} due={0} />);
     expect(screen.getByLabelText('Tour balance, even')).toBeTruthy();
-    expect(StyleSheet.flatten(screen.getByText('even').props.style).color).not.toBe(colors.getsOnTeal);
     expect(screen.queryByText(/^[+−]৳/)).toBeNull();
   });
 
@@ -189,7 +189,7 @@ describe('the tour balance reads like a cash book', () => {
       expect(screen.getByLabelText(label)).toBeTruthy();
     }
     for (const value of ['৳3,000', '৳8,000', '৳9,000', '৳17,000']) {
-      expect(StyleSheet.flatten(screen.getByText(value).props.style).color).toBe(colors.surface);
+      expect(StyleSheet.flatten(screen.getAllByText(value).slice(-1)[0].props.style).color).toBe(colors.surface);
     }
   });
 

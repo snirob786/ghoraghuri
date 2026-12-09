@@ -53,10 +53,15 @@ export function ownerSentence(
 }
 
 /**
- * The tour as a cash book. Money in is the advances people put in plus every expense a person has paid; money out is the
- * whole cost. What is left is the advances minus what is still due: negative means the book still needs that much.
+ * The treasure: the advances the treasurers hold, less what they have paid out for costs. It never goes below zero: a
+ * treasurer who paid more than the advances put their own money in, which is not treasure. Zero once settled.
  */
-export const tourBalance = (advance: Paisa, spent: Paisa, due: Paisa): Paisa => advance - Math.min(due, spent);
+export function treasureLeft(summary: Pick<TourSummary, 'members' | 'pots' | 'settled'>): Paisa {
+  return Math.max(0, visiblePots(summary).reduce((sum, p) => sum + p.pot, 0));
+}
+
+/** The big figure: the treasure while it holds money, otherwise what is due as a negative. Due never eats into the treasure. */
+export const tourBalance = (treasure: Paisa, due: Paisa): Paisa => (treasure > 0 ? treasure : 0 - due); // 0 - due, so no due gives 0 and not -0
 
 /** A person's own money in words; null when they have none and spent none. */
 export function personalMoneyText(p: TourSummary['personal'][string] | undefined): string | null {
