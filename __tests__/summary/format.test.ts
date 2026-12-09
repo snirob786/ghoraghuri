@@ -1,4 +1,4 @@
-import { formatTourText, ownerSentence, ownerSentenceText, perPersonFigure, visiblePots } from '../../src/summary/format';
+import { formatTourText, ownerSentence, ownerSentenceText, perPersonFigure, tourBalance, visiblePots } from '../../src/summary/format';
 import { computeBalances, potStatus } from '../../src/money/balances';
 import { settlePayments } from '../../src/money/settle';
 import type { Expense, Member } from '../../src/money/types';
@@ -169,6 +169,22 @@ describe('ownerSentence', () => {
 
   it('is even when there is no owner', () => {
     expect(ownerSentence(bandarban(), undefined)).toEqual({ kind: 'even', amount: 0 });
+  });
+});
+
+describe('tourBalance', () => {
+  it('is the treasurer cash minus what is still due, and says what the treasury holds', () => {
+    expect(tourBalance(bandarban())).toEqual({ amount: -912000, treasury: -912000 });
+    expect(tourBalance({ ...bandarban(), due: 100000 })).toEqual({ amount: -1012000, treasury: -912000 });
+  });
+
+  it('is only the due amount, negative, when nobody holds the tour money', () => {
+    const members = bandarbanMembers.map((m) => ({ ...m, isPotHolder: false }));
+    expect(tourBalance({ ...summarise(members, bandarbanExpenses), due: 100000 })).toEqual({ amount: -100000, treasury: null });
+  });
+
+  it('is zero once the tour is settled', () => {
+    expect(tourBalance({ ...bandarban(), settled: true })).toEqual({ amount: 0, treasury: null });
   });
 });
 

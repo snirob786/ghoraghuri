@@ -52,6 +52,16 @@ export function ownerSentence(
   return receiver ? { kind: 'owe', amount: -balance, to: receiver.name } : { kind: 'owe', amount: -balance };
 }
 
+/**
+ * The tour's own balance: what the treasurers hold (minus what they are short) less what is still due to the sellers.
+ * Positive means the tour money covers what is left to pay. `treasury` is null when no treasurer's cash is showing.
+ */
+export function tourBalance(summary: Pick<TourSummary, 'members' | 'pots' | 'settled' | 'due'>): { amount: Paisa; treasury: Paisa | null } {
+  const pots = visiblePots(summary);
+  const treasury = pots.length ? pots.reduce((sum, p) => sum + p.pot, 0) : null;
+  return { amount: (treasury ?? 0) - summary.due, treasury };
+}
+
 /** A person's own money in words; null when they have none and spent none. */
 export function personalMoneyText(p: TourSummary['personal'][string] | undefined): string | null {
   if (!p || (p.fund === 0 && p.spent === 0)) return null;

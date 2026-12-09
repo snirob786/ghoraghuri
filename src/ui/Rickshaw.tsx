@@ -31,9 +31,9 @@ function Wheel({ r, x, y, turn }: { r: number; x: number; y: number; turn: Anima
 
 /**
  * A total as a road: a cartoon rickshaw rides from the start to how much of it is used (spent of a budget, or paid of a cost).
- * Decoration only: the figures above say the same thing in words.
+ * `rest` colours the part still to ride (the due stretch). Decoration only: the figures say the same thing in words.
  */
-export function RickshawRoad({ budget }: { budget: TourSummary['budget'] }) {
+export function RickshawRoad({ budget, rest }: { budget: TourSummary['budget']; rest?: string }) {
   const fraction = rideFraction(budget);
   const over = budget.total > 0 && budget.left < 0;
   const [road, setRoad] = useState(0);
@@ -62,7 +62,7 @@ export function RickshawRoad({ budget }: { budget: TourSummary['budget'] }) {
       onLayout={(e) => setRoad(e.nativeEvent.layout.width)}
       style={styles.road}
     >
-      <View style={styles.track}>
+      <View style={[styles.track, rest ? { backgroundColor: rest } : null]}>
         {/* Over budget the whole road is used: the budget's share stays marigold, the overspend is coral. */}
         <View style={[styles.used, { width: over ? `${(budget.total / budget.spent) * 100}%` : `${fraction * 100}%` }]} />
         {over ? <View testID="road-over" style={[styles.over, { width: `${((budget.spent - budget.total) / budget.spent) * 100}%` }]} /> : null}

@@ -9,7 +9,7 @@ import { CategoryBar } from '../../src/ui/CategoryBar';
 import { TabIcon, TabLabel } from '../../src/ui/TabItem';
 import { Wallet } from 'lucide-react-native';
 import { Share, StyleSheet } from 'react-native';
-import { formatTourText } from '../../src/summary/format';
+import { formatTourText, tourBalance } from '../../src/summary/format';
 import { formatDateRange } from '../../src/ui/formatDate';
 import { formatTaka } from '../../src/money/taka';
 import { colors, fontFamily } from '../../src/theme/tokens';
@@ -60,12 +60,12 @@ function seedBandarban(svc: ReturnType<typeof createTourService>) {
 beforeEach(() => jest.clearAllMocks());
 
 describe('Overview', () => {
-  it('leads with your balance and a Settle up button', async () => {
+  it('leads with the tour balance and a Settle up button', async () => {
     const { service, ui } = await setup();
     const tour = seedBandarban(service);
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    expect(screen.getByLabelText('Your balance, you owe ৳1,056')).toBeTruthy();
+    expect(screen.getByLabelText(/^Tour balance, /)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Settle up' }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/settle`);
   });
@@ -148,7 +148,7 @@ describe('Overview', () => {
     expect(screen.queryByText('Not set')).toBeNull();
     expect(screen.getByLabelText('Total cost ৳10')).toBeTruthy();
     expect(screen.getByLabelText('Paid ৳10')).toBeTruthy();
-    expect(screen.getByLabelText('Your balance, even')).toBeTruthy();
+    expect(screen.getByLabelText('Tour balance, even')).toBeTruthy();
   });
 
   it('keeps put-in and personal money off the Overview; they live on the person page', async () => {
@@ -169,7 +169,7 @@ describe('Overview', () => {
     await render(ui(<Overview />));
     expect(screen.getByLabelText('Total cost ৳23,080')).toBeTruthy();
     expect(screen.getByLabelText(/^Paid ৳/)).toBeTruthy();
-    expect(screen.getByLabelText(/^Your balance, /)).toBeTruthy();
+    expect(screen.getByLabelText(/^Tour balance, /)).toBeTruthy();
     expect(screen.queryByText('Budget')).toBeNull();
   });
 
@@ -184,8 +184,7 @@ describe('Overview', () => {
     expect(screen.getByText(/\+৳4,504/)).toBeTruthy();
     expect(screen.getByText(/−৳1,616/)).toBeTruthy();
     expect(screen.getByText(/−৳1,116/)).toBeTruthy();
-    // Once as your balance at the top, once on your own row.
-    expect(screen.getAllByText(/−৳1,056/)).toHaveLength(2);
+    expect(screen.getByText(/−৳1,056/)).toBeTruthy();
     expect(screen.getByText(/−৳716/)).toBeTruthy();
   });
 
@@ -333,7 +332,9 @@ describe('Overview', () => {
     await render(ui(<Overview />));
     expect(screen.queryByText(/No expenses/)).toBeNull();
     expect(screen.getByText('Total ৳0')).toBeTruthy();
-    expect(screen.getByText(/\+৳500/)).toBeTruthy();
+    // Sagar's row and the tour balance both read +৳500: the treasurer holds it and nothing is due.
+    expect(screen.getAllByText(/\+৳500/)).toHaveLength(2);
+    expect(screen.getByLabelText('Tour balance, ৳500 left after dues')).toBeTruthy();
     expect(screen.getByText(/−৳500/)).toBeTruthy();
     expect(screen.getByText('Treasurer Sagar Da holds ৳500')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add to tour budget' })).toBeTruthy();
@@ -346,7 +347,7 @@ describe('Overview', () => {
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
     expect(screen.queryByText(/No expenses/)).toBeNull();
-    expect(screen.getByLabelText('Your balance, you get ৳3,560')).toBeTruthy();
+    expect(screen.getByLabelText('Tour balance, ৳13,960 left after dues')).toBeTruthy();
     expect(screen.getByText('Treasurer Sagar Da holds ৳13,960')).toBeTruthy();
   });
 
@@ -366,7 +367,7 @@ describe('Overview', () => {
     for (const p of service.tourSummary(tour.id).payments) service.recordPayment(tour.id, p.fromId, p.toId, p.amount, '2026-02-02');
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    expect(screen.getByLabelText('Your balance, settled up')).toBeTruthy();
+    expect(screen.getByLabelText('Tour balance, even')).toBeTruthy();
     expect(screen.queryByText(/Treasurer/)).toBeNull();
   });
 
@@ -442,61 +443,6 @@ describe('Share bar', () => {
   });
 });
 
-describe('Overview sentence', () => {
-  async function owned(build: (s: ReturnType<typeof createTourService>, tourId: string, ownerId: string, ayonId: string) => void) {
-    const { service, ui } = await setup();
-    const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
-    const ownerId = service.tourSummary(tour.id).members[0].id;
-    const ayon = service.addMember(tour.id, 'Ayon', false);
-    build(service, tour.id, ownerId, ayon.id);
-    mockParams = { id: tour.id };
-    await render(ui(<Overview />));
-  }
-  const spend = (s: ReturnType<typeof createTourService>, tourId: string, payerId: string, sharedBy: string[]) =>
-    s.addExpense({ tourId, title: 'Boat', category: 'Transport', amount: 2000, payerId, sharedBy, date: '2026-03-02' });
-
-  it('says you are owed when the owner is ahead', async () => {
-    await owned((s, t, o, a) => spend(s, t, o, [o, a]));
-    expect(screen.getByLabelText('Your balance, you get ৳10')).toBeTruthy();
-  });
-
-  it('says you are even with a zero balance and no payments', async () => {
-    await owned((s, t, o) => spend(s, t, o, [o]));
-    expect(screen.getByLabelText('Your balance, even')).toBeTruthy();
-  });
-
-  it('says all settled after every payment is recorded', async () => {
-    await owned((s, t, o, a) => {
-      spend(s, t, o, [o, a]);
-      s.recordPayment(t, a, o, 1000, '2026-03-03');
-    });
-    expect(screen.getByLabelText('Your balance, settled up')).toBeTruthy();
-  });
-
-  it('adds up what the owner owes two people', async () => {
-    const { service, ui } = await setup();
-    const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
-    const o = service.tourSummary(tour.id).members[0].id;
-    const a = service.addMember(tour.id, 'Ayon', false).id;
-    const b = service.addMember(tour.id, 'Bithi', false).id;
-    service.addExpense({ tourId: tour.id, title: 'Boat', category: 'Transport', amount: 50000, payerId: a, sharedBy: [o, a], date: '2026-03-02' });
-    service.addExpense({ tourId: tour.id, title: 'Tea', category: 'Food', amount: 30000, payerId: b, sharedBy: [o, b], date: '2026-03-02' });
-    mockParams = { id: tour.id };
-    await render(ui(<Overview />));
-    expect(screen.getByLabelText('Your balance, you owe ৳400')).toBeTruthy();
-  });
-
-  it('says you owe when no payment names a receiver', async () => {
-    const { service, repo, ui } = await setup();
-    const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
-    const owner = service.tourSummary(tour.id).members[0];
-    repo.saveExpense({ tourId: tour.id, title: 'Tea', category: 'Food', amount: 1000, payerId: null, shares: { [owner.id]: 1000 }, date: '2026-03-02' });
-    mockParams = { id: tour.id };
-    await render(ui(<Overview />));
-    expect(screen.getByLabelText('Your balance, you owe ৳10')).toBeTruthy();
-  });
-});
-
 describe('Tab items', () => {
   it('marks the active tab with a bold label and a filled pill, not colour alone', async () => {
     await render(
@@ -524,20 +470,18 @@ describe('CategoryBar', () => {
   });
 });
 
-describe('owner position', () => {
-  it('shows what you owe as a red minus figure, with the words, larger than the other figures, and opens your own page', async () => {
+describe('tour balance', () => {
+  it('is a red minus figure with the words when the treasurer is short, and has no link to your own page', async () => {
     const { service, ui } = await setup();
     const tour = seedBandarban(service);
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    expect(screen.getByLabelText('Your balance, you owe ৳1,056')).toBeTruthy();
-    expect(screen.queryByLabelText(/^You owe /)).toBeNull();
-    const figure = StyleSheet.flatten(screen.getByText('−৳1,056').props.style);
+    const { amount } = tourBalance(service.tourSummary(tour.id));
+    expect(amount).toBeLessThan(0);
+    expect(screen.getByLabelText(`Tour balance, short ${formatTaka(-amount)}`)).toBeTruthy();
+    const figure = StyleSheet.flatten(screen.getAllByText(`−${formatTaka(-amount)}`)[0].props.style);
     expect(figure.color).toBe(colors.owesOnTeal);
-    expect(figure.fontSize).toBeGreaterThan(18);
-    expect(screen.getByText('you owe')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'See how it adds up' }));
-    const owner = service.tourSummary(tour.id).members.find((m) => m.isOwner)!;
-    expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/person?memberId=${owner.id}`);
+    expect(screen.queryByRole('button', { name: 'See how it adds up' })).toBeNull();
+    expect(screen.queryByLabelText(/^You (owe|are owed) /)).toBeNull();
   });
 });
