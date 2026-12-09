@@ -43,11 +43,13 @@ async function tripWithHotels() {
   return { ...app, tour, show };
 }
 
-describe('the tour heading leads with balance, paid and total cost', () => {
-  it('Overview shows the balance still to pay, what is paid and the total cost, with every expense in the total', async () => {
+const even = { kind: 'even', amount: 0 } as const;
+
+describe('the tour heading leads with your balance, paid and total cost', () => {
+  it('Overview shows your balance, what is paid and the total cost, with every expense in the total', async () => {
     const { show } = await tripWithHotels();
     await show(<Overview />);
-    expect(screen.getByLabelText('Balance ৳9,000')).toBeTruthy();
+    expect(screen.getByLabelText(/^Your balance, (you get|you owe) ৳/)).toBeTruthy();
     expect(screen.getByLabelText('Paid ৳8,000')).toBeTruthy();
     expect(screen.getByLabelText('Total cost ৳17,000')).toBeTruthy();
   });
@@ -61,14 +63,14 @@ describe('the tour heading leads with balance, paid and total cost', () => {
     expect(screen.getByText(/৳20,000 in/)).toBeTruthy();
   });
 
-  it('Overview still says where the owner stands, as a smaller second line', async () => {
+  it('Overview has no owner headline, and still opens your own page from the panel', async () => {
     const { show } = await tripWithHotels();
     await show(<Overview />);
-    expect(screen.getByLabelText(/^You (owe|are owed) /)).toBeTruthy();
+    expect(screen.queryByLabelText(/^You (owe|are owed) /)).toBeNull();
     expect(screen.getByRole('button', { name: 'See how it adds up' })).toBeTruthy();
   });
 
-  it('Overview shows a balance of zero when everything is paid', async () => {
+  it('Overview shows everything as paid when every expense is paid', async () => {
     const { service, tour, show } = await tripWithHotels();
     const [a, b] = service.tourSummary(tour.id).expenses;
     const pay = (id: string, amount: number) => ({ payerId: id, amount, date: '2026-01-03', kind: 'balance' as const });
@@ -76,7 +78,6 @@ describe('the tour heading leads with balance, paid and total cost', () => {
     service.updateExpense(a.id, { tourId: tour.id, title: a.title, category: a.category, amount: a.amount, sharedBy: Object.keys(a.shares), date: a.date, payments: [...a.payments!, pay(me, 200000)] });
     service.updateExpense(b.id, { tourId: tour.id, title: b.title, category: b.category, amount: b.amount, sharedBy: Object.keys(b.shares), date: b.date, payments: [...b.payments!, pay(me, 700000)] });
     await show(<Overview />);
-    expect(screen.getByLabelText('Balance ৳0')).toBeTruthy();
     expect(screen.getByLabelText('Paid ৳17,000')).toBeTruthy();
   });
 
@@ -132,25 +133,24 @@ describe('the tour heading leads with balance, paid and total cost', () => {
     expect(screen.getByText('You owe ৳1,000 · 1 Jan 2026')).toBeTruthy();
   });
 
-  it('Overview says the balance once', async () => {
+  it('Overview says your balance once', async () => {
     const { show } = await tripWithHotels();
     await show(<Overview />);
-    expect(screen.getAllByLabelText(/^Balance /)).toHaveLength(1);
+    expect(screen.getAllByLabelText(/^Your balance/)).toHaveLength(1);
   });
 
   it('the paid figure never goes below zero', async () => {
-    await render(<CostSummary spent={50000} due={80000} />);
+    await render(<CostSummary spent={50000} due={80000} position={even} />);
     expect(screen.getByLabelText('Paid ৳0')).toBeTruthy();
-    expect(screen.getByLabelText('Balance ৳800')).toBeTruthy();
   });
 
   it('shows no road before anything costs money', async () => {
-    await render(<CostSummary spent={0} due={0} />);
+    await render(<CostSummary spent={0} due={0} position={even} />);
     expect(screen.queryByTestId('rickshaw-road', { includeHiddenElements: true })).toBeNull();
   });
 
   it('puts the rickshaw on the road once there is a cost', async () => {
-    await render(<CostSummary spent={1700000} due={900000} />);
+    await render(<CostSummary spent={1700000} due={900000} position={even} />);
     expect(screen.getByTestId('rickshaw-road', { includeHiddenElements: true })).toBeTruthy();
   });
 });

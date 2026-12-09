@@ -32,9 +32,9 @@ import { ripple, withPressed } from '../ui/press';
 import { Money } from '../ui/Money';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { ShareBar } from '../ui/ShareBar';
-import { CostSummary, OwnerPosition, SummaryPanel } from '../ui/Summary';
+import { CostSummary, HowItAddsUp, SummaryPanel } from '../ui/Summary';
 
-/** Summary first (position, balance, paid, total cost), then the next payments and anything wrong, then the details. Put-in and personal money live on the person page. */
+/** Summary first (your balance, paid, total cost), then the next payments and anything wrong, then the details. Put-in and personal money live on the person page. */
 export default function Overview() {
   const router = useRouter();
   const service = useTourService();
@@ -131,15 +131,10 @@ export default function Overview() {
         onScroll={onScroll}
         scrollEventThrottle={32}
       >
-        {/* Where the owner stands is the answer they came for, so it leads; the cost figures follow. */}
+        {/* Where the owner stands is the answer they came for, so it is the first figure; paid and total cost follow. */}
         <SummaryPanel>
-          {empty ? null : (
-            <OwnerPosition
-              sentence={ownerSentence(summary, owner?.id)}
-              onOpen={owner ? () => router.push(`/tour/${id}/person?memberId=${owner.id}`) : undefined}
-            />
-          )}
-          <CostSummary spent={budget.spent} due={due} />
+          <CostSummary spent={budget.spent} due={due} position={ownerSentence(summary, owner?.id)} />
+          {empty || !owner ? null : <HowItAddsUp onOpen={() => router.push(`/tour/${id}/person?memberId=${owner.id}`)} />}
         </SummaryPanel>
         {journey ? (
           <JourneyCard
