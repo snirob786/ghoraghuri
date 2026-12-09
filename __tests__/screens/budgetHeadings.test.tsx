@@ -141,59 +141,61 @@ describe('the tour heading leads with the tour balance, paid and total cost', ()
   });
 
   it('the paid figure never goes below zero', async () => {
-    await render(<CostSummary spent={50000} due={80000} balance={0} treasury={null} />);
+    await render(<CostSummary advance={0} spent={50000} due={80000} />);
     expect(screen.getByLabelText('Paid ৳0')).toBeTruthy();
   });
 
   it('shows no road before anything costs money', async () => {
-    await render(<CostSummary spent={0} due={0} balance={0} treasury={null} />);
+    await render(<CostSummary advance={0} spent={0} due={0} />);
     expect(screen.queryByTestId('rickshaw-road', { includeHiddenElements: true })).toBeNull();
   });
 
   it('puts the rickshaw on the road once there is a cost', async () => {
-    await render(<CostSummary spent={1700000} due={900000} balance={0} treasury={null} />);
+    await render(<CostSummary advance={0} spent={1700000} due={900000} />);
     expect(screen.getByTestId('rickshaw-road', { includeHiddenElements: true })).toBeTruthy();
   });
 });
 
-describe('the tour balance says whether the money covers what is due', () => {
-  // Cost ৳17,000, ৳9,000 of it still due, ৳6,970 short with the treasurer.
-  const panel = (balance: number, treasury: number | null) =>
-    render(<CostSummary spent={1700000} due={900000} balance={balance} treasury={treasury} />);
+describe('the tour balance reads like a cash book', () => {
+  // Cost ৳17,000 with ৳9,000 still due, so ৳8,000 is paid. The advance is the money people put in.
+  const panel = (advance: number) => render(<CostSummary advance={advance} spent={1700000} due={900000} />);
 
-  it('is a red minus figure with the words when the cash is short of the dues', async () => {
-    await panel(-1597000, -697000);
-    expect(screen.getByLabelText('Tour balance, short ৳15,970')).toBeTruthy();
-    const figure = StyleSheet.flatten(screen.getByText('−৳15,970').props.style);
+  it('is a red minus figure with the words when the advance falls short of what is due', async () => {
+    await panel(300000);
+    expect(screen.getByLabelText('Tour balance, ৳6,000 still needed')).toBeTruthy();
+    const figure = StyleSheet.flatten(screen.getByText('−৳6,000').props.style);
     expect(figure.color).toBe(colors.owesOnTeal);
     expect(figure.fontSize).toBeGreaterThan(18);
-    expect(screen.getByText('short after dues')).toBeTruthy();
+    expect(screen.getByText('still needed')).toBeTruthy();
   });
 
-  it('is a green plus figure with the words when the cash covers the dues', async () => {
-    await panel(50000, 950000);
-    expect(screen.getByLabelText('Tour balance, ৳500 left after dues')).toBeTruthy();
-    expect(StyleSheet.flatten(screen.getByText('+৳500').props.style).color).toBe(colors.getsOnTeal);
-    expect(screen.getByText('left after dues')).toBeTruthy();
+  it('is a green plus figure with the words when the advance covers what is due', async () => {
+    await panel(1000000);
+    expect(screen.getByLabelText('Tour balance, ৳1,000 left over')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByText('+৳1,000').props.style).color).toBe(colors.getsOnTeal);
+    expect(screen.getByText('left over')).toBeTruthy();
   });
 
   it('is plain and even at zero', async () => {
-    await panel(0, null);
+    await panel(900000);
     expect(screen.getByLabelText('Tour balance, even')).toBeTruthy();
-    expect(StyleSheet.flatten(screen.getByText('৳0', { exact: true }).props.style).color).toBe(colors.surface);
+    expect(StyleSheet.flatten(screen.getByText('even').props.style).color).not.toBe(colors.getsOnTeal);
+    expect(screen.queryByText(/^[+−]৳/)).toBeNull();
   });
 
-  it('keeps cost, paid and due plain, and lists what is due and what the treasury holds', async () => {
-    await panel(-1597000, -697000);
-    expect(StyleSheet.flatten(screen.getByText('৳8,000').props.style).color).toBe(colors.surface);
-    expect(StyleSheet.flatten(screen.getByText('৳17,000').props.style).color).toBe(colors.surface);
-    expect(screen.getByLabelText('Due ৳9,000')).toBeTruthy();
-    expect(screen.getByLabelText('In treasury −৳6,970')).toBeTruthy();
+  it('lists advance in, paid, due and total cost as plain rows', async () => {
+    await panel(300000);
+    for (const label of ['Advance in ৳3,000', 'Paid ৳8,000', 'Due ৳9,000', 'Total cost ৳17,000']) {
+      expect(screen.getByLabelText(label)).toBeTruthy();
+    }
+    for (const value of ['৳3,000', '৳8,000', '৳9,000', '৳17,000']) {
+      expect(StyleSheet.flatten(screen.getByText(value).props.style).color).toBe(colors.surface);
+    }
   });
 
-  it('leaves the treasury out when nobody holds the tour money', async () => {
-    await panel(-900000, null);
-    expect(screen.getByLabelText('Due ৳9,000')).toBeTruthy();
-    expect(screen.queryByLabelText(/^In treasury/)).toBeNull();
+  it('keeps the rows in cash-book order', async () => {
+    await panel(300000);
+    const order = screen.getAllByText(/^(Advance in|Paid|Due|Total cost)$/).map((n) => String(n.props.children));
+    expect(order).toEqual(['Advance in', 'Paid', 'Due', 'Total cost']);
   });
 });

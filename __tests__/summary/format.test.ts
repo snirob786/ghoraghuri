@@ -173,18 +173,18 @@ describe('ownerSentence', () => {
 });
 
 describe('tourBalance', () => {
-  it('is the treasurer cash minus what is still due, and says what the treasury holds', () => {
-    expect(tourBalance(bandarban())).toEqual({ amount: -912000, treasury: -912000 });
-    expect(tourBalance({ ...bandarban(), due: 100000 })).toEqual({ amount: -1012000, treasury: -912000 });
+  // Money in is the advances plus every expense a person has paid; the balance is that minus the total cost.
+  it('is the advances minus what is still due', () => {
+    expect(tourBalance(300000, 2405000, 1020000)).toBe(-720000);
   });
 
-  it('is only the due amount, negative, when nobody holds the tour money', () => {
-    const members = bandarbanMembers.map((m) => ({ ...m, isPotHolder: false }));
-    expect(tourBalance({ ...summarise(members, bandarbanExpenses), due: 100000 })).toEqual({ amount: -100000, treasury: null });
+  it('is what the advances still hold when nothing is due, even if the cost is higher', () => {
+    expect(tourBalance(1396000, 2308000, 0)).toBe(1396000);
   });
 
-  it('is zero once the tour is settled', () => {
-    expect(tourBalance({ ...bandarban(), settled: true })).toEqual({ amount: 0, treasury: null });
+  it('is zero without advances or dues, and never counts more due than the cost', () => {
+    expect(tourBalance(0, 1000, 0)).toBe(0);
+    expect(tourBalance(0, 5000, 8000)).toBe(-5000);
   });
 });
 
