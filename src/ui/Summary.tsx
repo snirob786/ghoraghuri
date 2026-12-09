@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { formatTaka } from '../money/taka';
 import type { Paisa } from '../money/types';
-import type { TourSummary } from '../services/tourService';
 import { ChevronRight } from 'lucide-react-native';
 import { ownerSentenceText, type OwnerSentence } from '../summary/format';
 import { colors, fontFamily, fontSize, minTap, radius, space, tabular } from '../theme/tokens';
@@ -36,7 +35,7 @@ export function SummaryHeadline({ children }: { children: string }) {
   return <Text style={styles.headline}>{children}</Text>;
 }
 
-/** Where the owner stands, as the panel's headline above the budget: who they owe (or that they are owed), then the amount. */
+/** Where the owner stands, as the panel's headline above the figures: who they owe (or that they are owed), then the amount. */
 export function OwnerPosition({ sentence, onOpen }: { sentence: OwnerSentence; onOpen?: () => void }) {
   const text = ownerSentenceText(sentence);
   return (
@@ -68,24 +67,22 @@ export function Figures({ items }: { items: { label: string; value: string }[] }
   );
 }
 
-/** Budget and what is left, with a bar for how much is used. Spent is the bar; it is shown as a figure only when there is no budget to compare with. */
-export function BudgetSummary({ budget, settled, due = 0 }: { budget: TourSummary['budget']; settled: boolean; due?: Paisa }) {
-  const { total, spent, left } = budget;
-  const over = total > 0 && left < 0;
-  // Once everyone has settled, what was left has been handed back, so it is no longer "left".
-  const leftLabel = over ? 'Over by' : settled ? 'Unused' : 'Left';
+/**
+ * What the tour costs and how much of it is paid: balance (still to pay), paid, and total cost. The total adds every
+ * expense at its whole cost, paid or not. The rickshaw rides along the road as the cost gets paid.
+ */
+export function CostSummary({ spent, due }: { spent: Paisa; due: Paisa }) {
+  const paid = Math.max(0, spent - due);
   return (
-    <View accessibilityLabel="Tour budget" style={styles.budget}>
+    <View accessibilityLabel="Tour cost" style={styles.cost}>
       <Figures
         items={[
-          { label: 'Budget', value: total > 0 ? formatTaka(total) : 'Not set' },
-          // Every expense is added into spent at its whole cost, paid or not.
-          { label: 'Spent', value: formatTaka(spent) },
-          ...(total > 0 ? [{ label: leftLabel, value: formatTaka(Math.abs(left)) }] : []),
+          { label: 'Balance', value: formatTaka(due) },
+          { label: 'Paid', value: formatTaka(paid) },
+          { label: 'Total cost', value: formatTaka(spent) },
         ]}
       />
-      {due > 0 ? <Text style={styles.paidLine}>{`Paid ${formatTaka(Math.max(0, spent - due))} · Still to pay ${formatTaka(due)}`}</Text> : null}
-      {total > 0 ? <RickshawRoad budget={budget} /> : null}
+      {spent > 0 ? <RickshawRoad budget={{ total: spent, spent: paid, left: spent - paid }} /> : null}
     </View>
   );
 }
@@ -102,12 +99,11 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: radius.panel,
   },
   headline: { fontFamily: fontFamily.extrabold, fontSize: fontSize.headline, lineHeight: 30, letterSpacing: -0.6, color: colors.surface },
-  budget: { gap: space.md },
+  cost: { gap: space.md },
   figures: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, rowGap: space.md },
   figure: { flexGrow: 1, flexBasis: '28%', minWidth: 88, gap: 2 },
   label: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.onTeal },
   value: { fontFamily: fontFamily.extrabold, fontSize: 18, color: colors.surface, ...tabular },
-  paidLine: { fontFamily: fontFamily.semibold, fontSize: fontSize.callout, color: colors.onTeal, ...tabular },
   position: { gap: 0 },
   positionText: { fontFamily: fontFamily.extrabold, fontSize: fontSize.headline, lineHeight: 30, letterSpacing: -0.6, color: colors.surface, ...tabular },
   heroLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: minTap, gap: 2 },

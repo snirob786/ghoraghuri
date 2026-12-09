@@ -138,15 +138,17 @@ describe('Overview', () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/settle`);
   });
 
-  it('shows spent when no budget is set, since there is no left to show', async () => {
+  it('shows the cost figures when no budget is set', async () => {
     const { service, ui } = await setup();
     const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
     const o = service.tourSummary(tour.id).members[0].id;
     service.addExpense({ tourId: tour.id, title: 'Tea', category: 'Food', amount: 1000, payerId: o, sharedBy: [o], date: '2026-03-02' });
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    expect(screen.getByText('Not set')).toBeTruthy();
-    expect(screen.getByText('Spent')).toBeTruthy();
+    expect(screen.queryByText('Not set')).toBeNull();
+    expect(screen.getByLabelText('Total cost ৳10')).toBeTruthy();
+    expect(screen.getByLabelText('Paid ৳10')).toBeTruthy();
+    expect(screen.getByLabelText('Balance ৳0')).toBeTruthy();
   });
 
   it('keeps put-in and personal money off the Overview; they live on the person page', async () => {
@@ -161,13 +163,14 @@ describe('Overview', () => {
     expect(screen.queryByText(/^put in /)).toBeNull();
   });
 
-  it('shows budget, spent and what is left, with every expense added into spent', async () => {
+  it('shows balance, paid and total cost, with every expense added into the total', async () => {
     const { service, ui } = await setup();
     mockParams = { id: seedBandarban(service).id };
     await render(ui(<Overview />));
-    expect(screen.getByText('Budget')).toBeTruthy();
-    expect(screen.getByLabelText('Spent ৳23,080')).toBeTruthy();
-    expect(screen.getByLabelText(/^(Left|Over by) ৳/)).toBeTruthy();
+    expect(screen.getByLabelText('Total cost ৳23,080')).toBeTruthy();
+    expect(screen.getByLabelText(/^Paid ৳/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Balance ৳/)).toBeTruthy();
+    expect(screen.queryByText('Budget')).toBeNull();
   });
 
   it('lists five balance rows with words', async () => {
@@ -264,7 +267,7 @@ describe('Overview', () => {
     expect(screen.queryByText('No expenses or money yet')).toBeNull();
     expect(screen.queryByText(/NaN|Infinity/)).toBeNull();
     expect(screen.getByText('0 added')).toBeTruthy();
-    expect(screen.getByText('Budget')).toBeTruthy();
+    expect(screen.getByText('Total cost')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Add people' }));
     expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/people`);
     // The first expense opens the form itself, not the Expenses tab.

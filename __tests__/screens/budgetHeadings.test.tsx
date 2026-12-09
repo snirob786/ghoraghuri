@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import Overview from '../../src/screens/Overview';
 import Tours from '../../src/screens/Tours';
-import { BudgetSummary } from '../../src/ui/Summary';
+import { CostSummary } from '../../src/ui/Summary';
 import { setupApp } from '../helpers/appDb';
 import { withInsets } from '../helpers/safeArea';
 import { withSnackbar } from '../helpers/snackbar';
@@ -43,19 +43,22 @@ async function tripWithHotels() {
   return { ...app, tour, show };
 }
 
-describe('the tour heading leads with the budget', () => {
-  it('Overview shows budget, spent and left first, with every expense added into spent', async () => {
+describe('the tour heading leads with balance, paid and total cost', () => {
+  it('Overview shows the balance still to pay, what is paid and the total cost, with every expense in the total', async () => {
     const { show } = await tripWithHotels();
     await show(<Overview />);
-    expect(screen.getByLabelText('Budget ৳20,000')).toBeTruthy();
-    expect(screen.getByLabelText('Spent ৳17,000')).toBeTruthy();
-    expect(screen.getByLabelText('Left ৳3,000')).toBeTruthy();
+    expect(screen.getByLabelText('Balance ৳9,000')).toBeTruthy();
+    expect(screen.getByLabelText('Paid ৳8,000')).toBeTruthy();
+    expect(screen.getByLabelText('Total cost ৳17,000')).toBeTruthy();
   });
 
-  it('Overview says how much of the spend is paid and how much is still due', async () => {
+  it('Overview no longer shows the budget figures; the budget lives in the tour money card', async () => {
     const { show } = await tripWithHotels();
     await show(<Overview />);
-    expect(screen.getByText('Paid ৳8,000 · Still to pay ৳9,000')).toBeTruthy();
+    expect(screen.queryByLabelText(/^Budget ৳/)).toBeNull();
+    expect(screen.queryByLabelText(/^(Spent|Left|Over by|Unused) ৳/)).toBeNull();
+    expect(screen.queryByText(/Still to pay/)).toBeNull();
+    expect(screen.getByText(/৳20,000 in/)).toBeTruthy();
   });
 
   it('Overview still says where the owner stands, as a smaller second line', async () => {
@@ -65,7 +68,7 @@ describe('the tour heading leads with the budget', () => {
     expect(screen.getByRole('button', { name: 'See how it adds up' })).toBeTruthy();
   });
 
-  it('Overview leaves out the paid line when everything is paid', async () => {
+  it('Overview shows a balance of zero when everything is paid', async () => {
     const { service, tour, show } = await tripWithHotels();
     const [a, b] = service.tourSummary(tour.id).expenses;
     const pay = (id: string, amount: number) => ({ payerId: id, amount, date: '2026-01-03', kind: 'balance' as const });
@@ -73,7 +76,8 @@ describe('the tour heading leads with the budget', () => {
     service.updateExpense(a.id, { tourId: tour.id, title: a.title, category: a.category, amount: a.amount, sharedBy: Object.keys(a.shares), date: a.date, payments: [...a.payments!, pay(me, 200000)] });
     service.updateExpense(b.id, { tourId: tour.id, title: b.title, category: b.category, amount: b.amount, sharedBy: Object.keys(b.shares), date: b.date, payments: [...b.payments!, pay(me, 700000)] });
     await show(<Overview />);
-    expect(screen.queryByText(/Still to pay/)).toBeNull();
+    expect(screen.getByLabelText('Balance ৳0')).toBeTruthy();
+    expect(screen.getByLabelText('Paid ৳17,000')).toBeTruthy();
   });
 
   it('the tour list heads with the budget across trips and keeps the owner line small', async () => {
@@ -128,15 +132,25 @@ describe('the tour heading leads with the budget', () => {
     expect(screen.getByText('You owe ৳1,000 · 1 Jan 2026')).toBeTruthy();
   });
 
-  it('Overview says what is still to pay once, in the budget block', async () => {
+  it('Overview says the balance once', async () => {
     const { show } = await tripWithHotels();
     await show(<Overview />);
-    expect(screen.getAllByText(/Still to pay/)).toHaveLength(1);
+    expect(screen.getAllByLabelText(/^Balance /)).toHaveLength(1);
   });
 
   it('the paid figure never goes below zero', async () => {
-    const { render: r } = { render };
-    await r(<BudgetSummary budget={{ total: 100000, spent: 50000, left: 50000 }} settled={false} due={80000} />);
-    expect(screen.getByText('Paid ৳0 · Still to pay ৳800')).toBeTruthy();
+    await render(<CostSummary spent={50000} due={80000} />);
+    expect(screen.getByLabelText('Paid ৳0')).toBeTruthy();
+    expect(screen.getByLabelText('Balance ৳800')).toBeTruthy();
+  });
+
+  it('shows no road before anything costs money', async () => {
+    await render(<CostSummary spent={0} due={0} />);
+    expect(screen.queryByTestId('rickshaw-road', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('puts the rickshaw on the road once there is a cost', async () => {
+    await render(<CostSummary spent={1700000} due={900000} />);
+    expect(screen.getByTestId('rickshaw-road', { includeHiddenElements: true })).toBeTruthy();
   });
 });

@@ -1,7 +1,6 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
-import { BudgetSummary } from '../../src/ui/Summary';
-import { rideFraction } from '../../src/ui/Rickshaw';
+import { RickshawRoad, rideFraction } from '../../src/ui/Rickshaw';
 
 describe('how far the rickshaw has ridden', () => {
   it.each([
@@ -14,33 +13,28 @@ describe('how far the rickshaw has ridden', () => {
   });
 });
 
-describe('the budget road', () => {
-  it('has a rickshaw on it once there is a budget, hidden from screen readers', async () => {
-    await render(<BudgetSummary budget={{ total: 2500000, spent: 520000, left: 1980000 }} settled={false} />);
+describe('the road', () => {
+  it('has a rickshaw on it, hidden from screen readers', async () => {
+    await render(<RickshawRoad budget={{ total: 2500000, spent: 520000, left: 1980000 }} />);
     const road = screen.getByTestId('rickshaw-road', { includeHiddenElements: true });
     expect(road.props.accessibilityElementsHidden).toBe(true);
     expect(screen.getByTestId('rickshaw', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('marks the overspend as its own stretch of road', async () => {
-    await render(<BudgetSummary budget={{ total: 100000, spent: 150000, left: -50000 }} settled={false} />);
+    await render(<RickshawRoad budget={{ total: 100000, spent: 150000, left: -50000 }} />);
     const over = screen.getByTestId('road-over', { includeHiddenElements: true });
     expect(StyleSheet.flatten(over.props.style).width).toMatch(/^33\.33+\d*%$/);
   });
 
   it('has no overspend stretch within budget', async () => {
-    await render(<BudgetSummary budget={{ total: 100000, spent: 50000, left: 50000 }} settled={false} />);
+    await render(<RickshawRoad budget={{ total: 100000, spent: 50000, left: 50000 }} />);
     expect(screen.queryByTestId('road-over', { includeHiddenElements: true })).toBeNull();
-  });
-
-  it('has no road without a budget', async () => {
-    await render(<BudgetSummary budget={{ total: 0, spent: 5000, left: -5000 }} settled={false} />);
-    expect(screen.queryByTestId('rickshaw-road', { includeHiddenElements: true })).toBeNull();
   });
 
   it('parks the rickshaw where it belongs at once when animations are off', async () => {
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
-    await render(<BudgetSummary budget={{ total: 1000, spent: 500, left: 500 }} settled={false} />);
+    await render(<RickshawRoad budget={{ total: 1000, spent: 500, left: 500 }} />);
     const road = screen.getByTestId('rickshaw-road', { includeHiddenElements: true });
     await act(async () => {
       road.props.onLayout({ nativeEvent: { layout: { width: 264, height: 60, x: 0, y: 0 } } });

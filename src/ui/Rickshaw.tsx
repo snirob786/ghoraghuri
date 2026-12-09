@@ -30,7 +30,7 @@ function Wheel({ r, x, y, turn }: { r: number; x: number; y: number; turn: Anima
 }
 
 /**
- * The budget as a road: a cartoon rickshaw rides from the start to how much is spent.
+ * A total as a road: a cartoon rickshaw rides from the start to how much of it is used (spent of a budget, or paid of a cost).
  * Decoration only: the figures above say the same thing in words.
  */
 export function RickshawRoad({ budget }: { budget: TourSummary['budget'] }) {
