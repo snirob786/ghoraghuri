@@ -553,6 +553,15 @@ export function createTourService(repo: Repo) {
       return recordTransfer(tourId, fromId, toId, amount, date, 'payment', '');
     },
 
+    /** Changes an advance's amount and date; who gave and who holds it stay as recorded. A save that changes nothing writes nothing. */
+    updateContribution(id: string, amount: Paisa, date: string): Transfer {
+      const old = repo.getTransfer(id);
+      if (!old) throw new ValidationError('Transfer not found.');
+      if (old.kind !== 'contribution') throw new ValidationError('Only money added to the tour budget can be changed here.');
+      requireAmount(amount);
+      return amount === old.amount && date === old.date ? old : repo.saveTransfer({ ...old, amount, date });
+    },
+
     /** Deletes a contribution or an undone payment; the repo logs the old value. */
     deleteTransfer(id: string): void {
       if (!repo.getTransfer(id)) throw new ValidationError('Transfer not found.');
