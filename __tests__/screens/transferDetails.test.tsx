@@ -79,3 +79,42 @@ describe('money in', () => {
     expect(service.photos('transfer', t.id).map((p) => p.file)).toEqual(['slip.jpg']);
   });
 });
+
+describe('advance details', () => {
+  async function advance() {
+    const app = await trip();
+    const t = app.service.recordContribution(app.tour.id, app.ayon, app.nirob, 300000, '2026-01-02');
+    mockParams = { id: app.tour.id, transferId: t.id };
+    await render(withInsets(withSnackbar(app.ui(<TransferDetails />))));
+    return { ...app, t };
+  }
+
+  it('lets the amount and date of an advance be changed along with the note', async () => {
+    const { service, tour, t } = await advance();
+    expect(screen.getByLabelText('Amount').props.value).toBe('3000');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '2500');
+    await fireEvent.changeText(screen.getByLabelText('Note'), 'second try');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save details' }));
+    const saved = service.tourSummary(tour.id).transfers.find((x) => x.id === t.id)!;
+    expect(saved).toMatchObject({ amount: 250000, note: 'second try' });
+    expect(mockRouter.back).toHaveBeenCalled();
+  });
+
+  it('says what is wrong with the amount and saves nothing', async () => {
+    const { service, tour, t } = await advance();
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '0');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save details' }));
+    expect(screen.getByText('Enter an amount greater than zero.')).toBeTruthy();
+    expect(service.tourSummary(tour.id).transfers.find((x) => x.id === t.id)!.amount).toBe(300000);
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it('does not offer an amount on a payment between people', async () => {
+    const { service, ui, tour, nirob, ayon } = await trip();
+    service.addExpense({ tourId: tour.id, title: 'Jeep', category: 'Transport', amount: 1000, payerId: nirob, sharedBy: [nirob, ayon], date: '2026-01-02' });
+    const p = service.recordPayment(tour.id, ayon, nirob, 500, '2026-01-03');
+    mockParams = { id: tour.id, transferId: p.id };
+    await render(withInsets(withSnackbar(ui(<TransferDetails />))));
+    expect(screen.queryByLabelText('Amount')).toBeNull();
+  });
+});

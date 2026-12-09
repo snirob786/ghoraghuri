@@ -1,6 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from '../navigation/router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Trash2 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dayLabel } from '../features/expenses/dates';
 import { paidBy, paymentsOf } from '../money/payments';
@@ -11,7 +12,11 @@ import { formatDate } from '../ui/formatDate';
 import { useTourService } from '../providers/providers';
 import type { TourSummary } from '../services/tourService';
 import { ownerSentence, ownerSentenceText, personalMoneyText, visiblePots } from '../summary/format';
-import { colors, fontFamily, fontSize, space, tabular, text } from '../theme/tokens';
+import { colors, fontFamily, fontSize, minTap, space, tabular, text } from '../theme/tokens';
+import { Button } from '../ui/Button';
+import { FieldMessage } from '../ui/FieldMessage';
+import { Icon } from '../ui/Icon';
+import { ripple } from '../ui/press';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { ListRow } from '../ui/ListRow';
 import { Money } from '../ui/Money';
@@ -31,11 +36,25 @@ export default function Person() {
   const { id, memberId } = useLocalSearchParams<{ id: string; memberId: string }>();
   const [data, setData] = useState<{ summary: TourSummary; tourName: string; photos: string[] } | null>(null);
 
-  useFocusEffect(
-    useCallback(() => {
-      setData({ summary: service.tourSummary(id), tourName: service.getTour(id)?.name ?? '', photos: service.photos('member', memberId).map((p) => p.file) });
-    }, [service, id, memberId]),
-  );
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [listError, setListError] = useState('');
+
+  const load = useCallback(() => {
+    setData({ summary: service.tourSummary(id), tourName: service.getTour(id)?.name ?? '', photos: service.photos('member', memberId).map((p) => p.file) });
+  }, [service, id, memberId]);
+  useFocusEffect(load);
+
+  function removeAdvance(transferId: string) {
+    try {
+      service.deleteTransfer(transferId);
+      setListError('');
+    } catch (e) {
+      setListError(e instanceof Error ? e.message : 'Could not remove it from the budget.');
+    } finally {
+      setConfirmId(null);
+      load();
+    }
+  }
 
   if (!data) return <View style={styles.screen} />;
 
@@ -186,14 +205,49 @@ export default function Person() {
 
         {b.transfers.length > 0 ? (
           <Section title="Money given and received">
-            {newestFirst(b.transfers).map((t) => (
-              <ListRow
-                key={t.id}
-                title={moved(t)}
-                subtitle={t.note ? `${dayLabel(t.date)} · ${t.note}` : dayLabel(t.date)}
-                right={<Money value={t.amount} />}
-              />
-            ))}
+            <View style={styles.listError}>
+              <FieldMessage message={listError} />
+            </View>
+            {newestFirst(b.transfers).map((t) => {
+              const line = `${moved(t)}, ${formatTaka(t.amount)}`;
+              const row = {
+                title: moved(t),
+                subtitle: t.note ? `${dayLabel(t.date)} · ${t.note}` : dayLabel(t.date),
+                right: <Money value={t.amount} />,
+              };
+              // An advance opens for editing and can be removed; a payment between people is changed from Settle.
+              if (t.kind !== 'contribution') return <ListRow key={t.id} {...row} />;
+              return (
+                <View key={t.id}>
+                  <ListRow
+                    {...row}
+                    accessibilityLabel={`Details, ${line}`}
+                    onPress={() => router.push(`/tour/${id}/transfer?transferId=${t.id}`)}
+                    after={
+                      confirmId === t.id ? null : (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remove from budget, ${line}`}
+                          onPress={() => setConfirmId(t.id)}
+                          android_ripple={{ ...ripple, borderless: true }}
+                          hitSlop={4}
+                          style={styles.trash}
+                        >
+                          <Icon icon={Trash2} size={20} color={colors.muted} />
+                        </Pressable>
+                      )
+                    }
+                  />
+                  {confirmId === t.id ? (
+                    <View accessibilityLiveRegion="polite" style={styles.confirm}>
+                      <Text style={[text.body, styles.confirmText]}>Remove this from the budget?</Text>
+                      <Button title="Cancel" variant="outline" style={styles.small} onPress={() => setConfirmId(null)} />
+                      <Button title="Yes, delete" style={styles.small} onPress={() => removeAdvance(t.id)} />
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
           </Section>
         ) : null}
       </ScrollView>
@@ -247,4 +301,9 @@ const styles = StyleSheet.create({
   totalLabel: { ...text.body, flex: 1, fontFamily: fontFamily.extrabold },
   part: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.forest, ...tabular },
   short: { color: colors.owes },
+  trash: { width: minTap, height: minTap, alignItems: 'center', justifyContent: 'center' },
+  small: { minHeight: minTap, paddingHorizontal: space.md },
+  confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md },
+  confirmText: { flex: 1 },
+  listError: { paddingHorizontal: space.md },
 });
