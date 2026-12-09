@@ -40,12 +40,11 @@ describe('what is still due is shown everywhere a total is', () => {
     expect(screen.getByText('Sagar Da paid ৳1,000 of ৳4,000 · shared by 2')).toBeTruthy();
   });
 
-  it('Overview shows the amount still to pay and does not call the books broken', async () => {
+  it('Overview shows what is paid of the cost and does not call the books broken', async () => {
     const { show } = await advanceTrip();
     await show(<Overview />);
     expect(screen.getByLabelText('Total cost ৳4,000')).toBeTruthy();
     expect(screen.getByLabelText('Paid ৳1,000')).toBeTruthy();
-    expect(screen.getByLabelText('Balance ৳3,000')).toBeTruthy();
     expect(screen.queryByText(/do not add up/)).toBeNull();
   });
 

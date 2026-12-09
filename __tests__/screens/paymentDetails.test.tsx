@@ -94,11 +94,12 @@ describe('payment details', () => {
     expect(screen.getAllByLabelText('Spent ৳4,800')).toHaveLength(2); // the heading figure and the row
   });
 
-  it('the owner line on Overview is the headline, larger than the budget figures', async () => {
+  it('your balance on Overview is larger than the other figures', async () => {
     const { show } = await trip();
     await show(<Overview />);
     const figure = StyleSheet.flatten(screen.getByText('৳4,800').props.style).fontSize;
-    const owner = StyleSheet.flatten(screen.getByText(/^You (owe|are owed)/).props.style).fontSize;
+    // The first signed amount on the screen is your balance, ahead of the rows below.
+    const owner = StyleSheet.flatten(screen.getAllByText(/^[+−]৳/)[0].props.style).fontSize;
     expect(owner).toBeGreaterThan(figure);
   });
 });

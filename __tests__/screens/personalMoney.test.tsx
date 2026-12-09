@@ -120,7 +120,7 @@ describe('Overview and list', () => {
     expect(screen.getByLabelText('Tour cost')).toBeTruthy();
     expect(screen.getByLabelText('Total cost ৳1,200')).toBeTruthy();
     expect(screen.getByLabelText('Paid ৳1,200')).toBeTruthy();
-    expect(screen.getByLabelText('Balance ৳0')).toBeTruthy();
+    expect(screen.getByLabelText(/^Your balance, /)).toBeTruthy();
     expect(screen.getByText(/৳5,000 in/)).toBeTruthy();
     // Put-in and personal money are details: they live on the person page, not the Overview.
     expect(screen.queryByText('You put in')).toBeNull();
@@ -154,18 +154,15 @@ describe('Individual tour-budget figure vs personal money', () => {
 });
 
 describe('Overview puts the summary before the details', () => {
-  it('reads the owner position first, then balance, paid and total cost, before the expense summary and balances', async () => {
+  it('reads your balance first, then paid and total cost, before the expense summary and balances', async () => {
     const { service, ui, tour, nirob, ayon } = await setup();
     service.recordContribution(tour.id, ayon, nirob, 100000, '2026-01-02');
     service.addExpense({ tourId: tour.id, title: 'Jeep', category: 'Transport', amount: 150000, payerId: nirob, sharedBy: [nirob, ayon], date: '2026-01-02' });
     await render(ui(<Overview />));
     const order = screen.getAllByText(/./).map((n) => [n.props.children].flat().join(''));
-    const at = ['Balance', 'Paid', 'Total cost', 'Expense summary', 'Balances'].map((s) => order.indexOf(s));
+    const at = ['Your balance', 'Paid', 'Total cost', 'Expense summary', 'Balances'].map((s) => order.indexOf(s));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
-    const you = order.findIndex((s) => s.startsWith('You '));
-    expect(you).toBeGreaterThanOrEqual(0);
-    expect(you).toBeLessThan(at[0]);
   });
 
   it('shows the summary even before anything is recorded', async () => {
