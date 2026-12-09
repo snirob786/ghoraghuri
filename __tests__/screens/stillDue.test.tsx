@@ -43,7 +43,9 @@ describe('what is still due is shown everywhere a total is', () => {
   it('Overview shows the amount still to pay and does not call the books broken', async () => {
     const { show } = await advanceTrip();
     await show(<Overview />);
-    expect(screen.getByText('Paid ৳1,000 · Still to pay ৳3,000')).toBeTruthy();
+    expect(screen.getByLabelText('Total cost ৳4,000')).toBeTruthy();
+    expect(screen.getByLabelText('Paid ৳1,000')).toBeTruthy();
+    expect(screen.getByLabelText('Balance ৳3,000')).toBeTruthy();
     expect(screen.queryByText(/do not add up/)).toBeNull();
   });
 

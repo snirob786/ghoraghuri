@@ -32,9 +32,9 @@ import { ripple, withPressed } from '../ui/press';
 import { Money } from '../ui/Money';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { ShareBar } from '../ui/ShareBar';
-import { BudgetSummary, OwnerPosition, SummaryPanel } from '../ui/Summary';
+import { CostSummary, OwnerPosition, SummaryPanel } from '../ui/Summary';
 
-/** Summary first (position, budget, what is left), then the next payments and anything wrong, then the details. Put-in and personal money live on the person page. */
+/** Summary first (position, balance, paid, total cost), then the next payments and anything wrong, then the details. Put-in and personal money live on the person page. */
 export default function Overview() {
   const router = useRouter();
   const service = useTourService();
@@ -131,7 +131,7 @@ export default function Overview() {
         onScroll={onScroll}
         scrollEventThrottle={32}
       >
-        {/* Where the owner stands is the answer they came for, so it leads; the budget figures follow. */}
+        {/* Where the owner stands is the answer they came for, so it leads; the cost figures follow. */}
         <SummaryPanel>
           {empty ? null : (
             <OwnerPosition
@@ -139,7 +139,7 @@ export default function Overview() {
               onOpen={owner ? () => router.push(`/tour/${id}/person?memberId=${owner.id}`) : undefined}
             />
           )}
-          <BudgetSummary budget={budget} settled={settled} due={due} />
+          <CostSummary spent={budget.spent} due={due} />
         </SummaryPanel>
         {journey ? (
           <JourneyCard
