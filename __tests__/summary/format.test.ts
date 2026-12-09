@@ -1,4 +1,4 @@
-import { formatTourText, ownerSentence, ownerSentenceText, perPersonFigure, tourBalance, visiblePots } from '../../src/summary/format';
+import { formatTourText, ownerSentence, ownerSentenceText, perPersonFigure, tourBalance, treasureLeft, visiblePots } from '../../src/summary/format';
 import { computeBalances, potStatus } from '../../src/money/balances';
 import { settlePayments } from '../../src/money/settle';
 import type { Expense, Member } from '../../src/money/types';
@@ -172,19 +172,36 @@ describe('ownerSentence', () => {
   });
 });
 
+describe('treasureLeft', () => {
+  const advancesOnly = () => summarise(bandarbanMembers, [], bandarbanTransfers);
+
+  it('is what the treasurer holds from the advances when nothing has been paid out', () => {
+    expect(treasureLeft(advancesOnly())).toBe(1396000);
+  });
+
+  it('is zero, not negative, once the treasurer has paid out more than the advances', () => {
+    expect(visiblePots(bandarban()).map((p) => p.pot)).toEqual([-912000]);
+    expect(treasureLeft(bandarban())).toBe(0);
+  });
+
+  it('is zero once settled, or without a treasurer', () => {
+    expect(treasureLeft({ ...advancesOnly(), settled: true })).toBe(0);
+    expect(treasureLeft(summarise(bandarbanMembers.map((m) => ({ ...m, isPotHolder: false })), []))).toBe(0);
+  });
+});
+
 describe('tourBalance', () => {
-  // Money in is the advances plus every expense a person has paid; the balance is that minus the total cost.
-  it('is the advances minus what is still due', () => {
-    expect(tourBalance(300000, 2405000, 1020000)).toBe(-720000);
+  // The treasure when it holds money, otherwise what is due, as a negative.
+  it('is the treasure when it holds money, whatever is due', () => {
+    expect(tourBalance(300000, 1020000)).toBe(300000);
   });
 
-  it('is what the advances still hold when nothing is due, even if the cost is higher', () => {
-    expect(tourBalance(1396000, 2308000, 0)).toBe(1396000);
+  it('is minus the due amount when the treasure is empty', () => {
+    expect(tourBalance(0, 1020000)).toBe(-1020000);
   });
 
-  it('is zero without advances or dues, and never counts more due than the cost', () => {
-    expect(tourBalance(0, 1000, 0)).toBe(0);
-    expect(tourBalance(0, 5000, 8000)).toBe(-5000);
+  it('is zero when nothing is held and nothing is due', () => {
+    expect(tourBalance(0, 0)).toBe(0);
   });
 });
 

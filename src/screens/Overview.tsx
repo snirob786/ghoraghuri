@@ -17,6 +17,7 @@ import {
   paymentLine,
   perPersonFigure,
   personalMoneyText,
+  treasureLeft,
   visiblePots,
   type TextMode,
 } from '../summary/format';
@@ -130,9 +131,9 @@ export default function Overview() {
         onScroll={onScroll}
         scrollEventThrottle={32}
       >
-        {/* The tour's cash book: the balance leads, then advance in, paid, due and total cost. The owner's own position lives in the Balances list. */}
+        {/* The tour's cash book: the balance leads (the treasure, or what is due when it is empty), then advance in, paid, due and total cost. The owner's own position lives in the Balances list. */}
         <SummaryPanel>
-          <CostSummary advance={budget.total} spent={budget.spent} due={due} />
+          <CostSummary advance={budget.total} treasure={treasureLeft(summary)} spent={budget.spent} due={due} />
         </SummaryPanel>
         {journey ? (
           <JourneyCard

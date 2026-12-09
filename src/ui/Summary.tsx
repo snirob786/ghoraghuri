@@ -54,25 +54,25 @@ export function Figures({ items }: { items: Figure[] }) {
 function tourBalanceFigure(balance: Paisa): Figure {
   const label = 'Tour balance';
   if (balance === 0) return { label, value: formatTaka(0), spoken: `${label}, even`, note: 'even', lead: true };
-  const short = balance < 0;
+  const due = balance < 0;
   const amount = formatTaka(Math.abs(balance));
-  const note = short ? 'still needed' : 'left over';
+  const note = due ? 'still due' : 'in treasure';
   return {
     label,
-    value: `${short ? '−' : '+'}${amount}`,
+    value: `${due ? '−' : '+'}${amount}`,
     spoken: `${label}, ${amount} ${note}`,
-    color: short ? colors.owesOnTeal : colors.getsOnTeal,
+    color: due ? colors.owesOnTeal : colors.getsOnTeal,
     note,
     lead: true,
   };
 }
 
 /**
- * The tour as a cash book. The balance leads: the advances people put in, with every paid expense counted as money in,
- * less the total cost. The road and the rows under it say how the cost splits into paid and due. The rickshaw rides
- * along the road as the cost gets paid.
+ * The tour as a cash book. The balance leads: the treasure (advances not yet paid out) in green while it holds money,
+ * otherwise what is due in red. The road and the rows under it say how the cost splits into paid and due. The
+ * rickshaw rides along the road as the cost gets paid.
  */
-export function CostSummary({ advance, spent, due }: { advance: Paisa; spent: Paisa; due: Paisa }) {
+export function CostSummary({ advance, treasure, spent, due }: { advance: Paisa; treasure: Paisa; spent: Paisa; due: Paisa }) {
   const paid = Math.max(0, spent - due);
   const rows = [
     { label: 'Advance in', value: formatTaka(advance) },
@@ -82,7 +82,7 @@ export function CostSummary({ advance, spent, due }: { advance: Paisa; spent: Pa
   ];
   return (
     <View accessibilityLabel="Tour cost" style={styles.cost}>
-      <Figures items={[tourBalanceFigure(tourBalance(advance, spent, due))]} />
+      <Figures items={[tourBalanceFigure(tourBalance(treasure, due))]} />
       {spent > 0 ? <RickshawRoad budget={{ total: spent, spent: paid, left: spent - paid }} rest={colors.dueOnTeal} /> : null}
       <View style={styles.rows}>
         {rows.map((r) => (
