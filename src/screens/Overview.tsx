@@ -17,7 +17,6 @@ import {
   paymentLine,
   perPersonFigure,
   personalMoneyText,
-  tourBalance,
   visiblePots,
   type TextMode,
 } from '../summary/format';
@@ -34,7 +33,7 @@ import { ScreenHeader } from '../ui/ScreenHeader';
 import { ShareBar } from '../ui/ShareBar';
 import { CostSummary, SummaryPanel } from '../ui/Summary';
 
-/** Summary first (tour balance, paid, total cost), then the next payments and anything wrong, then the details. Put-in and personal money live on the person page. */
+/** Summary first (tour balance, then the cash-book rows), then the next payments and anything wrong, then the details. Put-in and personal money live on the person page. */
 export default function Overview() {
   const router = useRouter();
   const service = useTourService();
@@ -108,7 +107,6 @@ export default function Overview() {
   // Without a payment preview the books need attention and Settle up is the one teal action.
   const settleFallback = !settled && nextPayments.length === 0 && (!addsUp || needsPayer.length > 0);
 
-  const balance = tourBalance(summary);
   const total = expenses.reduce((sum, e) => sum + e.amount, 0);
   const { each } = perPersonFigure(summary);
   const imbalance = Math.abs(Object.values(balances).reduce((sum, b) => sum + b, 0) + due);
@@ -132,9 +130,9 @@ export default function Overview() {
         onScroll={onScroll}
         scrollEventThrottle={32}
       >
-        {/* The tour's own money: does it cover what is due, then paid and total cost. The owner's own position lives in the Balances list. */}
+        {/* The tour's cash book: the balance leads, then advance in, paid, due and total cost. The owner's own position lives in the Balances list. */}
         <SummaryPanel>
-          <CostSummary spent={budget.spent} due={due} balance={balance.amount} treasury={balance.treasury} />
+          <CostSummary advance={budget.total} spent={budget.spent} due={due} />
         </SummaryPanel>
         {journey ? (
           <JourneyCard

@@ -332,9 +332,9 @@ describe('Overview', () => {
     await render(ui(<Overview />));
     expect(screen.queryByText(/No expenses/)).toBeNull();
     expect(screen.getByText('Total ৳0')).toBeTruthy();
-    // Sagar's row and the tour balance both read +৳500: the treasurer holds it and nothing is due.
+    // Sagar's row and the tour balance both read +৳500: the advance is in and nothing is due.
     expect(screen.getAllByText(/\+৳500/)).toHaveLength(2);
-    expect(screen.getByLabelText('Tour balance, ৳500 left after dues')).toBeTruthy();
+    expect(screen.getByLabelText('Tour balance, ৳500 left over')).toBeTruthy();
     expect(screen.getByText(/−৳500/)).toBeTruthy();
     expect(screen.getByText('Treasurer Sagar Da holds ৳500')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add to tour budget' })).toBeTruthy();
@@ -347,7 +347,7 @@ describe('Overview', () => {
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
     expect(screen.queryByText(/No expenses/)).toBeNull();
-    expect(screen.getByLabelText('Tour balance, ৳13,960 left after dues')).toBeTruthy();
+    expect(screen.getByLabelText('Tour balance, ৳13,960 left over')).toBeTruthy();
     expect(screen.getByText('Treasurer Sagar Da holds ৳13,960')).toBeTruthy();
   });
 
@@ -367,7 +367,7 @@ describe('Overview', () => {
     for (const p of service.tourSummary(tour.id).payments) service.recordPayment(tour.id, p.fromId, p.toId, p.amount, '2026-02-02');
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    expect(screen.getByLabelText('Tour balance, even')).toBeTruthy();
+    expect(screen.getByLabelText(/^Tour balance, /)).toBeTruthy();
     expect(screen.queryByText(/Treasurer/)).toBeNull();
   });
 
@@ -471,16 +471,17 @@ describe('CategoryBar', () => {
 });
 
 describe('tour balance', () => {
-  it('is a red minus figure with the words when the treasurer is short, and has no link to your own page', async () => {
+  it('counts every paid expense as money in, so a tour with nothing due keeps its advance, and has no link to your own page', async () => {
     const { service, ui } = await setup();
     const tour = seedBandarban(service);
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    const { amount } = tourBalance(service.tourSummary(tour.id));
-    expect(amount).toBeLessThan(0);
-    expect(screen.getByLabelText(`Tour balance, short ${formatTaka(-amount)}`)).toBeTruthy();
-    const figure = StyleSheet.flatten(screen.getAllByText(`−${formatTaka(-amount)}`)[0].props.style);
-    expect(figure.color).toBe(colors.owesOnTeal);
+    const s = service.tourSummary(tour.id);
+    const amount = tourBalance(s.budget.total, s.budget.spent, s.due);
+    expect(amount).toBeGreaterThan(0);
+    expect(screen.getByLabelText(`Tour balance, ${formatTaka(amount)} left over`)).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getAllByText(`+${formatTaka(amount)}`)[0].props.style).color).toBe(colors.getsOnTeal);
+    expect(screen.getByLabelText(`Advance in ${formatTaka(s.budget.total)}`)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'See how it adds up' })).toBeNull();
     expect(screen.queryByLabelText(/^You (owe|are owed) /)).toBeNull();
   });

@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { formatTaka } from '../money/taka';
 import type { Paisa } from '../money/types';
+import { tourBalance } from '../summary/format';
 import { colors, fontFamily, fontSize, radius, space, tabular } from '../theme/tokens';
 import { RickshawRoad } from './Rickshaw';
 
@@ -55,11 +56,11 @@ function tourBalanceFigure(balance: Paisa): Figure {
   if (balance === 0) return { label, value: formatTaka(0), spoken: `${label}, even`, note: 'even', lead: true };
   const short = balance < 0;
   const amount = formatTaka(Math.abs(balance));
-  const note = short ? 'short after dues' : 'left after dues';
+  const note = short ? 'still needed' : 'left over';
   return {
     label,
     value: `${short ? '−' : '+'}${amount}`,
-    spoken: short ? `${label}, short ${amount}` : `${label}, ${amount} left after dues`,
+    spoken: `${label}, ${amount} ${note}`,
     color: short ? colors.owesOnTeal : colors.getsOnTeal,
     note,
     lead: true,
@@ -67,36 +68,31 @@ function tourBalanceFigure(balance: Paisa): Figure {
 }
 
 /**
- * The tour's own money: whether the tour money covers what is still due, then what is paid and the total cost (plain),
- * and the road with what is due and what the treasury holds. The total adds every expense at its whole cost, paid or
- * not. The rickshaw rides along the road as the cost gets paid.
+ * The tour as a cash book. The balance leads: the advances people put in, with every paid expense counted as money in,
+ * less the total cost. The road and the rows under it say how the cost splits into paid and due. The rickshaw rides
+ * along the road as the cost gets paid.
  */
-export function CostSummary({ spent, due, balance, treasury }: { spent: Paisa; due: Paisa; balance: Paisa; treasury: Paisa | null }) {
+export function CostSummary({ advance, spent, due }: { advance: Paisa; spent: Paisa; due: Paisa }) {
   const paid = Math.max(0, spent - due);
-  const legend = [
-    ...(due > 0 ? [{ text: `Due ${formatTaka(due)}`, swatch: colors.dueOnTeal }] : []),
-    ...(treasury !== null ? [{ text: `In treasury ${treasury < 0 ? '−' : ''}${formatTaka(Math.abs(treasury))}` }] : []),
+  const rows = [
+    { label: 'Advance in', value: formatTaka(advance) },
+    { label: 'Paid', value: formatTaka(paid), swatch: colors.marigold },
+    { label: 'Due', value: formatTaka(due), swatch: colors.dueOnTeal },
+    { label: 'Total cost', value: formatTaka(spent) },
   ];
   return (
     <View accessibilityLabel="Tour cost" style={styles.cost}>
-      <Figures
-        items={[
-          tourBalanceFigure(balance),
-          { label: 'Paid', value: formatTaka(paid) },
-          { label: 'Total cost', value: formatTaka(spent) },
-        ]}
-      />
+      <Figures items={[tourBalanceFigure(tourBalance(advance, spent, due))]} />
       {spent > 0 ? <RickshawRoad budget={{ total: spent, spent: paid, left: spent - paid }} rest={colors.dueOnTeal} /> : null}
-      {legend.length ? (
-        <View style={styles.legend}>
-          {legend.map((l) => (
-            <View key={l.text} accessible accessibilityLabel={l.text} style={styles.legendItem}>
-              {l.swatch ? <View style={[styles.swatch, { backgroundColor: l.swatch }]} /> : null}
-              <Text style={styles.legendText}>{l.text}</Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
+      <View style={styles.rows}>
+        {rows.map((r) => (
+          <View key={r.label} accessible accessibilityLabel={`${r.label} ${r.value}`} style={styles.row}>
+            <View style={[styles.swatch, r.swatch ? { backgroundColor: r.swatch } : null]} />
+            <Text style={styles.rowLabel}>{r.label}</Text>
+            <Text style={styles.rowValue}>{r.value}</Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -122,8 +118,9 @@ const styles = StyleSheet.create({
   value: { fontFamily: fontFamily.extrabold, fontSize: 18, color: colors.surface, ...tabular },
   lead: { fontSize: fontSize.headline, letterSpacing: -0.4 },
   note: { fontFamily: fontFamily.semibold, fontSize: fontSize.small, color: colors.onTeal },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, rowGap: space.xs },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rows: { gap: space.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 24 },
   swatch: { width: 10, height: 10, borderRadius: 5 },
-  legendText: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.onTeal, ...tabular },
+  rowLabel: { flex: 1, fontFamily: fontFamily.semibold, fontSize: fontSize.callout, color: colors.onTeal },
+  rowValue: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body, color: colors.surface, ...tabular },
 });
