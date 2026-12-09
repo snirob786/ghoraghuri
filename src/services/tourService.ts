@@ -559,7 +559,9 @@ export function createTourService(repo: Repo) {
       if (!old) throw new ValidationError('Transfer not found.');
       if (old.kind !== 'contribution') throw new ValidationError('Only money added to the tour budget can be changed here.');
       requireAmount(amount);
-      return amount === old.amount && date === old.date ? old : repo.saveTransfer({ ...old, amount, date });
+      if (amount === old.amount && date === old.date) return old;
+      // A member's edit of money in goes back to waiting for a treasurer, like an expense edit; their own money stays approved.
+      return repo.saveTransfer({ ...old, amount, date, status: statusFor(old.tourId, old.fromId === old.toId) });
     },
 
     /** Deletes a contribution or an undone payment; the repo logs the old value. */
