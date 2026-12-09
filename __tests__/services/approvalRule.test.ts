@@ -41,6 +41,25 @@ describe('approval rule on write', () => {
     expect(service.updateExpense(e.id, expense(ayon.id, { title: 'Boat ride' })).status).toBe('waiting');
   });
 
+  it('editing an approved advance as a member sends it back to waiting; the owner and the treasurer keep it approved', async () => {
+    const { service, tour, ayon, sagar, as } = await trip({ cloud: true });
+    const c = service.recordContribution(tour.id, ayon.id, sagar.id, 1000, '2026-01-02');
+    expect(c.status).toBe('approved');
+    as('sagar');
+    expect(service.updateContribution(c.id, 2000, '2026-01-02').status).toBe('approved');
+    as('owner');
+    expect(service.updateContribution(c.id, 3000, '2026-01-02').status).toBe('approved');
+    as('ayon');
+    expect(service.updateContribution(c.id, 4000, '2026-01-02').status).toBe('waiting');
+  });
+
+  it('a member editing their own money in stays approved', async () => {
+    const { service, tour, sagar, as } = await trip({ cloud: true });
+    as('sagar');
+    const c = service.recordContribution(tour.id, sagar.id, sagar.id, 1000, '2026-01-02');
+    expect(service.updateContribution(c.id, 2000, '2026-01-02').status).toBe('approved');
+  });
+
   it('personal expenses and a member’s own budget money are always approved', async () => {
     const { service, tour, ayon, sagar, as, expense } = await trip({ cloud: true });
     as('ayon');
