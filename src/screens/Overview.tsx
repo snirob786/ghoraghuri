@@ -253,7 +253,10 @@ export default function Overview() {
               </View>
               {visiblePots(summary).map(({ member: m, pot }) =>
                 pot < 0 ? (
-                  <Text key={m.id} style={styles.short}>{`Treasurer ${m.name} paid ${formatTaka(-pot)} more than the tour money`}</Text>
+                  <View key={m.id} style={styles.shortBlock}>
+                    <Text style={styles.short}>{`Treasurer ${m.name} paid ${formatTaka(-pot)} more than the tour money`}</Text>
+                    <Text style={text.small}>If some of it came from their own pocket, open that expense and choose Own money.</Text>
+                  </View>
                 ) : (
                   <Text key={m.id} style={styles.holding}>{`Treasurer ${m.name} holds ${formatTaka(pot)}`}</Text>
                 ),
@@ -372,6 +375,7 @@ const styles = StyleSheet.create({
   bannerTitle: { fontFamily: fontFamily.extrabold, fontSize: fontSize.callout, color: colors.owes },
   bannerText: { fontFamily: fontFamily.medium, fontSize: fontSize.label, color: colors.owes },
   notice: { backgroundColor: colors.warnTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.forest },
+  shortBlock: { gap: space.xs },
   holding: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.muted },
   short: { backgroundColor: colors.owesTint, borderRadius: radius.button, paddingHorizontal: space.md, paddingVertical: space.sm, fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.owes },
   moneyHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },

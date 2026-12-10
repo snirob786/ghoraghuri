@@ -7,7 +7,7 @@ import { tourClock } from '../features/tourClock/tourClock';
 import { formatTaka } from '../money/taka';
 import type { Paisa, Tour } from '../money/types';
 import { useTourService } from '../providers/providers';
-import { ownerSentence, tourBalance, treasureLeft, visiblePots } from '../summary/format';
+import { ownerSentence, treasureLeft, visiblePots } from '../summary/format';
 import { colors, fontFamily, fontSize, inset, radius, space, text } from '../theme/tokens';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
@@ -28,16 +28,15 @@ interface TourRow {
   departure: { title: string; departsAt: string } | null;
 }
 
-/** The row's figure: the tour balance, as on the tour's own page. The treasure while it holds money, else what is still due. */
+/** The row's figure: the tour money in hand while there is some, else what is still due to sellers. */
 function TourFigure({ cost, settled }: { cost: TourRow['cost']; settled: boolean }) {
-  const balance = tourBalance(cost.treasure, cost.due);
-  if (balance < 0) {
-    const amount = formatTaka(-balance);
-    return <Text accessibilityLabel={`${amount} still due`} style={[styles.figure, styles.figureOver]}>{`Due ${amount}`}</Text>;
+  if (cost.treasure > 0) {
+    const amount = formatTaka(cost.treasure);
+    return <Text accessibilityLabel={`${amount} tour money in hand`} style={styles.figure}>{`${amount} in hand`}</Text>;
   }
-  if (balance > 0) {
-    const amount = formatTaka(balance);
-    return <Text accessibilityLabel={`${amount} in treasure`} style={styles.figure}>{`${amount} held`}</Text>;
+  if (cost.due > 0) {
+    const amount = formatTaka(cost.due);
+    return <Text accessibilityLabel={`${amount} still due`} style={[styles.figure, styles.figureOver]}>{`Due ${amount}`}</Text>;
   }
   if (cost.total > 0) return <Text accessibilityLabel="Paid in full" style={styles.figure}>Paid in full</Text>;
   return settled ? <Text style={styles.figure}>Settled</Text> : null;

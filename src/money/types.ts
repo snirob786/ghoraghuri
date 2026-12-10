@@ -8,8 +8,13 @@ export interface Tour { id: string; name: string; startDate: string; endDate: st
   /** When the journey really began and ended (ISO timestamps). */
   startedAt?: string | null; stoppedAt?: string | null }
 export interface Member { id: string; tourId: string; name: string; isPotHolder: boolean; isOwner: boolean; removed: boolean; personalFund: Paisa; note?: string; updatedAt: string }
-/** Money handed to the seller: an advance, a later balance, or the lot. */
-export interface ExpensePayment { payerId: string; amount: Paisa; date: string; kind: 'advance' | 'balance' | 'full' }
+/** Where a payment's money came from: the tour money a treasurer holds, or the payer's own pocket. */
+export type PaidFrom = 'tour' | 'own';
+/**
+ * Money handed to the seller: an advance, a later balance, or the lot. `from` is missing on payments saved before it
+ * existed: a treasurer's payment then counts as tour money and anyone else's as their own (see `paidFromOf`).
+ */
+export interface ExpensePayment { payerId: string; amount: Paisa; date: string; kind: 'advance' | 'balance' | 'full'; from?: PaidFrom }
 /** `payments` is absent on expenses saved before advances existed: they count as paid in full by `payerId`. */
 export interface Expense { id: string; tourId: string; title: string; category: string; amount: Paisa; payerId: string | null; shares: Record<string, Paisa>; personalOf: string | null; payments?: ExpensePayment[]; /** Transport only: when it leaves, local "YYYY-MM-DDTHH:MM". */ departsAt?: string | null; note?: string; date: string; status: EntryStatus; updatedAt: string }
 export type OwnerType = 'expense' | 'transfer' | 'member';

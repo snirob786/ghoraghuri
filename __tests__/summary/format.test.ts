@@ -191,17 +191,14 @@ describe('treasureLeft', () => {
 });
 
 describe('tourBalance', () => {
-  // The treasure when it holds money, otherwise what is due, as a negative.
-  it('is the treasure when it holds money, whatever is due', () => {
-    expect(tourBalance(300000, 1020000)).toBe(300000);
+  // The tour money in hand; what is due to sellers never changes it.
+  it('is the tour money in hand', () => {
+    expect(tourBalance(300000)).toBe(300000);
   });
 
-  it('is minus the due amount when the treasure is empty', () => {
-    expect(tourBalance(0, 1020000)).toBe(-1020000);
-  });
-
-  it('is zero when nothing is held and nothing is due', () => {
-    expect(tourBalance(0, 0)).toBe(0);
+  it('is zero, never negative, when more was paid from the tour money than came in', () => {
+    expect(tourBalance(-827000)).toBe(0);
+    expect(Object.is(tourBalance(0), 0)).toBe(true);
   });
 });
 

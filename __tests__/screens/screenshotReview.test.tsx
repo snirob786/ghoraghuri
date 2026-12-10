@@ -108,6 +108,7 @@ describe('Overview', () => {
     await show(<Overview />);
     expect(screen.queryByText(/is short/)).toBeNull();
     expect(screen.getByText('Treasurer Nirob paid ৳8,270 more than the tour money')).toBeTruthy();
+    expect(screen.getByText(/choose Own money/)).toBeTruthy();
   });
 });
 

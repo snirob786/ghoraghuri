@@ -12,7 +12,7 @@ async function packed() {
 const listOf = (app: Awaited<ReturnType<typeof setupApp>>, id: string) => app.service.packingList(id).map((i) => [i.name, i.packed]);
 
 describe('backup version 4 carries the packing list', () => {
-  it('is version 4', () => expect(BACKUP_VERSION).toBe(4));
+  it('is version 5', () => expect(BACKUP_VERSION).toBe(5));
 
   it('restores the live items with their ticks on another phone', async () => {
     const from = await packed();

@@ -96,7 +96,7 @@ describe('the tour heading leads with the tour balance, paid and total cost', ()
     const { show } = await tripWithHotels();
     await show(<Tours />);
     // ৳20,000 handed to Sagar Da, who paid ৳3,000 of it out.
-    expect(screen.getByLabelText('৳17,000 in treasure')).toBeTruthy();
+    expect(screen.getByLabelText('৳17,000 tour money in hand')).toBeTruthy();
     expect(screen.getByText('Paid ৳8,000 of ৳17,000')).toBeTruthy();
   });
 
@@ -149,31 +149,30 @@ describe('the tour heading leads with the tour balance, paid and total cost', ()
   });
 });
 
-describe('the tour balance shows the treasure, or what is due when the treasure is empty', () => {
+describe('the tour balance is the tour money in hand, never what is due', () => {
   // Cost ৳17,000 with ৳9,000 still due, so ৳8,000 is paid. The advance is the money people put in.
   const panel = (treasure: number, advance = 300000) =>
     render(<CostSummary advance={advance} treasure={treasure} spent={1700000} due={900000} />);
 
-  it('is a green plus figure with the words while the treasure holds money, even with dues outstanding', async () => {
+  it('is a green figure with the words while tour money is in hand, even with dues outstanding', async () => {
     await panel(300000);
-    expect(screen.getByLabelText('Tour balance, ৳3,000 in treasure')).toBeTruthy();
-    const figure = StyleSheet.flatten(screen.getByText('+৳3,000').props.style);
+    expect(screen.getByLabelText('Tour balance, ৳3,000, tour money in hand')).toBeTruthy();
+    const figure = StyleSheet.flatten(screen.getAllByText('৳3,000')[0].props.style);
     expect(figure.color).toBe(colors.getsOnTeal);
     expect(figure.fontSize).toBeGreaterThan(18);
-    expect(screen.getByText('in treasure')).toBeTruthy();
+    expect(screen.getByText('tour money in hand')).toBeTruthy();
   });
 
-  it('is a red minus figure with the words when the treasure is empty and something is due', async () => {
+  it('is ৳0, not minus what is due, when no tour money is in hand', async () => {
     await panel(0, 0);
-    expect(screen.getByLabelText('Tour balance, ৳9,000 still due')).toBeTruthy();
-    expect(StyleSheet.flatten(screen.getByText('−৳9,000').props.style).color).toBe(colors.owesOnTeal);
-    expect(screen.getByText('still due')).toBeTruthy();
+    expect(screen.getByLabelText('Tour balance, ৳0, no tour money in hand')).toBeTruthy();
+    expect(screen.queryByText(/^[+−]৳/)).toBeNull();
+    expect(screen.getByLabelText('Due ৳9,000')).toBeTruthy();
   });
 
-  it('is plain and even when nothing is held and nothing is due', async () => {
-    await render(<CostSummary advance={0} treasure={0} spent={0} due={0} />);
-    expect(screen.getByLabelText('Tour balance, even')).toBeTruthy();
-    expect(screen.queryByText(/^[+−]৳/)).toBeNull();
+  it('is ৳0 when more was paid from the tour money than came in', async () => {
+    await panel(-827000, 200000);
+    expect(screen.getByLabelText('Tour balance, ৳0, no tour money in hand')).toBeTruthy();
   });
 
   it('lists advance in, paid, due and total cost as plain rows', async () => {

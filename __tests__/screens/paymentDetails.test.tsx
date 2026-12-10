@@ -98,8 +98,9 @@ describe('payment details', () => {
     const { show } = await trip();
     await show(<Overview />);
     const figure = StyleSheet.flatten(screen.getByText('৳4,800').props.style).fontSize;
-    // The first signed amount on the screen is the tour balance, ahead of the rows below.
-    const owner = StyleSheet.flatten(screen.getAllByText(/^[+−]৳/)[0].props.style).fontSize;
-    expect(owner).toBeGreaterThan(figure);
+    // The tour balance leads, ahead of the rows below.
+    const balance = within(screen.getByLabelText(/^Tour balance, /));
+    const lead = StyleSheet.flatten(balance.getByText(/^৳/).props.style).fontSize;
+    expect(lead).toBeGreaterThan(figure);
   });
 });

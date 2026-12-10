@@ -1,4 +1,4 @@
-import { dueOf, paidBy, paymentsOf } from './payments';
+import { dueOf, paymentsOf } from './payments';
 import type { Expense, Member, Paisa, Transfer } from './types';
 
 export function computeBalances(
@@ -29,7 +29,11 @@ export function computeBalances(
   return { balances, due, addsUp: sum + due === 0 };
 }
 
-/** Cash held by a treasurer: received (including their own money added) - paid out for expenses - sent onward. Negative means short. */
+/**
+ * Cash held by a treasurer: received (including their own money added) - paid out of it for expenses - sent onward.
+ * A payment the treasurer made from their own pocket is not taken from it. Negative means more was paid from the tour
+ * money than it held.
+ */
 export function potStatus(holderId: string, expenses: Expense[], transfers: Transfer[]): Paisa {
   let cash = 0;
   for (const t of transfers) {
@@ -37,7 +41,8 @@ export function potStatus(holderId: string, expenses: Expense[], transfers: Tran
     if (t.fromId === holderId && t.toId !== holderId) cash -= t.amount;
   }
   for (const e of expenses) {
-    if (e.personalOf === null) cash -= paidBy(e, holderId);
+    if (e.personalOf !== null) continue;
+    for (const p of paymentsOf(e)) if (p.payerId === holderId && p.from !== 'own') cash -= p.amount;
   }
   return cash;
 }

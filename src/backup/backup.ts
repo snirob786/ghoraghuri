@@ -4,8 +4,11 @@ import { MAX_PACKING_NAME } from '../services/tourService';
 import { formatTaka } from '../money/taka';
 import type { Expense, ExpensePayment, Member, PackingItem, Tour, Transfer } from '../money/types';
 
-/** 2 added advance payments, 3 added notes, 4 added packing lists. This build reads 1 to 4; an older build refuses a newer one rather than drop data. */
-export const BACKUP_VERSION = 4;
+/**
+ * 2 added advance payments, 3 added notes, 4 added packing lists, 5 added where a payment's money came from. This build
+ * reads 1 to 5; an older build refuses a newer one rather than drop data.
+ */
+export const BACKUP_VERSION = 5;
 
 /** Thrown for any problem with backup text; the message is safe to show to the owner. */
 export class BackupError extends Error {
@@ -248,6 +251,8 @@ function parseBackup(json: string): Backup {
         return {
           payerId: id(p, 'payerId', 'expense', i), amount: int(p, 'amount', 'expense', i), date: str(p, 'date', 'expense', i),
           kind: oneOf(p, 'kind', ['advance', 'balance', 'full'] as const, 'expense', i),
+          // Missing before version 5: the default rule applies (a treasurer's payment is tour money).
+          ...(p.from === undefined || p.from === null ? {} : { from: oneOf(p, 'from', ['tour', 'own'] as const, 'expense', i) }),
         };
       });
     }
