@@ -4,6 +4,7 @@ import { formatTaka, plainTaka } from '../../money/taka';
 import type { Paisa } from '../../money/types';
 import { colors, fontFamily, fontSize, minTap, radius, space, tabular } from '../../theme/tokens';
 import { Button } from '../../ui/Button';
+import { Chip } from '../../ui/Chip';
 import { DateField } from '../../ui/DateField';
 import { Icon } from '../../ui/Icon';
 import { ripple, withPressed } from '../../ui/press';
@@ -19,12 +20,14 @@ type Props = {
   total: Paisa | null;
   /** Who a new payment starts with: the treasurer when there is one. */
   defaultPayerId: string;
+  /** Treasurers: only their payments can come from the tour money, so only theirs offer the choice. */
+  holderIds?: string[];
 };
 
 let nextKey = 0;
 export const newPaymentKey = () => `pay-${++nextKey}`;
 
-export function PaymentsSection({ people, rows, onChange, total, defaultPayerId }: Props) {
+export function PaymentsSection({ people, rows, onChange, total, defaultPayerId, holderIds = [] }: Props) {
   const status = paymentRowStatus(rows, total);
 
   function update(key: string, patch: Partial<PaymentRow>) {
@@ -72,6 +75,23 @@ export function PaymentsSection({ people, rows, onChange, total, defaultPayerId 
               style={styles.amountInput}
             />
           </View>
+          {holderIds.includes(r.payerId) ? (
+            <View style={styles.fromRow}>
+              <Text style={styles.fromLabel}>Paid from</Text>
+              <Chip
+                label="Tour money"
+                accessibilityLabel={`Payment ${i + 1} from tour money`}
+                selected={r.from !== 'own'}
+                onPress={() => update(r.key, { from: 'tour' })}
+              />
+              <Chip
+                label="Own money"
+                accessibilityLabel={`Payment ${i + 1} from own money`}
+                selected={r.from === 'own'}
+                onPress={() => update(r.key, { from: 'own' })}
+              />
+            </View>
+          ) : null}
           <DateField label={`Payment ${i + 1} date`} value={r.date} onChange={(v) => v && update(r.key, { date: v })} shortcuts={['today', 'yesterday']} />
         </View>
       ))}
@@ -118,5 +138,7 @@ const styles = StyleSheet.create({
     ...tabular,
   },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  fromRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
+  fromLabel: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest },
   statusText: { fontFamily: fontFamily.bold, fontSize: fontSize.label },
 });
