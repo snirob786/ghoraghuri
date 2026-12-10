@@ -169,3 +169,73 @@ describe('backup', () => {
     expect(restored.tourSummary(tour.id).expenses.find((e) => e.id === bus.id)!.payments![0].from).toBe('own');
   });
 });
+
+describe('payments made in parts', () => {
+  /** The Rangamati trip: Ayon gave Nirob ৳2,000. Nirob paid the bus, his train and two hotel advances himself. */
+  async function rangamati() {
+    const app = await setupApp();
+    const { service } = app;
+    const tour = service.startTour('Rangamati 2026', 'Nirob', '2026-12-10', '2026-12-13', true);
+    const nirob = service.tourSummary(tour.id).members[0].id;
+    const [sagar, dip, ayon, arif] = ['Sagar Da', 'Dip Da', 'Ayon Vai', 'Arif Vai'].map((n) => service.addMember(tour.id, n, false).id);
+    const all = [nirob, sagar, dip, ayon, arif];
+    service.recordContribution(tour.id, ayon, nirob, 200000, '2026-11-20');
+    const booked = (title: string, amount: number, paid: [string, number][], date: string) =>
+      service.addExpense({
+        tourId: tour.id, title, category: 'Stay', amount, sharedBy: all, date,
+        payments: paid.map(([payerId, a]) => ({ payerId, amount: a, date, kind: 'advance' as const })),
+      });
+    const add = (title: string, amount: number, payerId: string, sharedBy: string[], date: string) =>
+      service.addExpense({ tourId: tour.id, title, category: 'Transport', amount, payerId, sharedBy, date });
+    const hotel = booked('Parjatan Corporation Hotel', 450000, [[nirob, 200000]], '2026-11-24');
+    const resort = booked('Rangadip Resort', 1070000, [[nirob, 100000], [arif, 200000]], '2026-11-25');
+    const bus = add('Dhaka to Rangamati Ticket', 650000, nirob, all, '2026-11-28');
+    add('Return Train Ticket', 188000, dip, [sagar, dip, ayon, arif], '2026-12-03');
+    const train = add('Return Train Ticket', 47000, nirob, [nirob], '2026-12-03');
+    service.addExpense({ tourId: tour.id, title: 'Comilla Bus Stoppage Sweets', category: 'Food', amount: 30000, payerId: nirob, sharedBy: all, date: '2026-12-11' });
+    mockParams = { id: tour.id };
+    const show = (el: ReactElement) => render(withInsets(withSnackbar(app.ui(el))));
+    const markOwn = (id: string) => {
+      const e = service.tourSummary(tour.id).expenses.find((x) => x.id === id)!;
+      const payments = e.payments ?? [{ payerId: e.payerId!, amount: e.amount, date: e.date, kind: 'full' as const }];
+      service.updateExpense(id, {
+        tourId: tour.id, title: e.title, category: e.category, amount: e.amount, sharedBy: Object.keys(e.shares), date: e.date,
+        payments: payments.map((p) => (p.payerId === nirob ? { ...p, from: 'own' as const } : p)),
+      });
+    };
+    return { ...app, tour, nirob, ayon, hotel, resort, bus, train, show, markOwn };
+  }
+
+  it('offers Tour money or Own money on each treasurer payment, and saves own money', async () => {
+    const { service, tour, hotel, show } = await rangamati();
+    mockParams = { id: tour.id, expenseId: hotel.id };
+    await show(<ExpenseForm />);
+    expect(screen.getByRole('button', { name: 'Payment 1 from tour money' }).props.accessibilityState.selected).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Payment 1 from own money' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save expense' }));
+    const saved = service.tourSummary(tour.id).expenses.find((e) => e.id === hotel.id)!;
+    expect(saved.payments).toEqual([expect.objectContaining({ amount: 200000, from: 'own' })]);
+    expect(saved.payments![0].from).toBe('own');
+  });
+
+  it('does not offer the choice on a payment by someone who is not a treasurer', async () => {
+    const { tour, resort, show } = await rangamati();
+    mockParams = { id: tour.id, expenseId: resort.id };
+    await show(<ExpenseForm />);
+    expect(screen.getByRole('button', { name: 'Payment 1 from own money' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Payment 2 from own money' })).toBeNull();
+  });
+
+  it('once Nirob marks his own spending, the balance is Ayon\'s ৳2,000 less the ৳300 sweets, and grows with each advance', async () => {
+    const { service, tour, nirob, ayon, hotel, resort, bus, train, show, markOwn } = await rangamati();
+    const before = service.tourSummary(tour.id).balances;
+    for (const e of [hotel, resort, bus, train]) markOwn(e.id);
+    expect(service.tourSummary(tour.id).balances).toEqual(before);
+    const first = await show(<Overview />);
+    expect(screen.getByLabelText('Tour balance, ৳1,700, tour money in hand')).toBeTruthy();
+    first.unmount();
+    service.recordContribution(tour.id, ayon, nirob, 100000, '2026-12-11');
+    await show(<Overview />);
+    expect(screen.getByLabelText('Tour balance, ৳2,700, tour money in hand')).toBeTruthy();
+  });
+});

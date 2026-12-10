@@ -1,8 +1,8 @@
 import { parseTaka } from '../../money/taka';
-import type { ExpensePayment, Paisa } from '../../money/types';
+import type { ExpensePayment, PaidFrom, Paisa } from '../../money/types';
 
-/** One payment as typed on the expense form. */
-export type PaymentRow = { key: string; payerId: string; amountText: string; date: string };
+/** One payment as typed on the expense form. `from` matters only for a treasurer; unset is tour money. */
+export type PaymentRow = { key: string; payerId: string; amountText: string; date: string; from?: PaidFrom };
 
 /**
  * The payments the rows describe, or null while any row cannot be read (no payer, no amount above zero).
@@ -23,6 +23,7 @@ export function rowsToPayments(rows: PaymentRow[], total: Paisa | null): Expense
     amount: amounts[i],
     date: r.date,
     kind: r.date > first ? 'balance' : allAtOnce ? 'full' : 'advance',
+    ...(r.from === 'own' ? { from: 'own' as const } : {}),
   }));
 }
 
