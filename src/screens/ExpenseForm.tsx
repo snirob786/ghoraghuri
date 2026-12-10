@@ -67,7 +67,7 @@ export default function ExpenseForm() {
   // Paid in parts: an advance now and the rest later, or several payers. Off keeps the one-tap "paid in full by".
   const [parts, setParts] = useState(!!existing?.payments && !existing.personalOf && !ownInFull);
   const [rows, setRows] = useState<PaymentRow[]>(() =>
-    (existing?.payments ?? []).map((p) => ({ key: newPaymentKey(), payerId: p.payerId, amountText: plainAmount(p.amount), date: p.date })),
+    (existing?.payments ?? []).map((p) => ({ key: newPaymentKey(), payerId: p.payerId, amountText: plainAmount(p.amount), date: p.date, from: p.from })),
   );
   // Personal: paid from one person's own money, so it is not split and never touches the tour budget.
   const [personal, setPersonal] = useState(!!existing?.personalOf);
@@ -197,7 +197,7 @@ export default function ExpenseForm() {
       amount,
       payerId: paying || fromOwn ? undefined : payerId,
       payments: paying
-        ? (rowsToPayments(rows, amount) ?? [])
+        ? (rowsToPayments(rows.map((r) => (holders.some((h) => h.id === r.payerId) ? r : { ...r, from: undefined })), amount) ?? [])
         : fromOwn
           ? [{ payerId, amount, date, kind: 'full' as const, from: 'own' as const }]
           : undefined,
@@ -329,7 +329,14 @@ export default function ExpenseForm() {
 
         {paying ? (
           <View style={styles.field} onLayout={fields.at('payments')}>
-            <PaymentsSection people={people} rows={rows} onChange={setRows} total={amount} defaultPayerId={holders.length === 1 ? holders[0].id : ''} />
+            <PaymentsSection
+              people={people}
+              rows={rows}
+              onChange={setRows}
+              total={amount}
+              defaultPayerId={holders.length === 1 ? holders[0].id : ''}
+              holderIds={holders.map((h) => h.id)}
+            />
             <FieldMessage message={messageFor('payments')} />
           </View>
         ) : (
