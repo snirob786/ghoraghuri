@@ -73,9 +73,9 @@ describe('Tours list', () => {
     await render(ui(<Tours />));
     expect(screen.getByText('Bandarban')).toBeTruthy();
     expect(screen.getByText('You owe Sagar Da · 1 Jan 2026')).toBeTruthy();
-    // The row leads with the budget; where the owner stands is the smaller line under the name.
-    expect(screen.getByLabelText(/^Budget (left|over) ৳/)).toBeTruthy();
-    expect(screen.getByLabelText('Spent ৳23,080')).toBeTruthy();
+    // The heading is the tour's cash book; where the owner stands is the smaller line under the name.
+    expect(screen.getByLabelText('Total cost ৳23,080')).toBeTruthy();
+    expect(screen.queryByLabelText(/^Budget/)).toBeNull();
     expect(screen.getByText(/Across tours, you owe ৳1,056/)).toBeTruthy();
     await fireEvent.press(screen.getByText('Bandarban'));
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}`);
@@ -119,18 +119,22 @@ describe('Tours list', () => {
     expect(screen.queryByText('Treasurer is short')).toBeNull();
   });
 
-  it('shows spending over the budget in red, not the calm teal', async () => {
+  it('shows what is still due in red, not the calm teal', async () => {
     const { service, ui } = await setup();
     const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
     const pot = service.addMember(tour.id, 'Sagar Da', true);
     const owner = service.tourSummary(tour.id).members[0];
     service.recordContribution(tour.id, owner.id, pot.id, 100000, '2026-03-02');
-    service.addExpense({ tourId: tour.id, title: 'Boat', category: 'Transport', amount: 150000, payerId: pot.id, sharedBy: [owner.id, pot.id], date: '2026-03-02' });
+    service.addExpense({
+      tourId: tour.id, title: 'Boat', category: 'Transport', amount: 150000, sharedBy: [owner.id, pot.id], date: '2026-03-02',
+      payments: [{ payerId: pot.id, amount: 100000, date: '2026-03-02', kind: 'advance' }],
+    });
     await render(ui(<Tours />));
-    expect(StyleSheet.flatten(screen.getByText('Spent ৳1,500 of ৳1,000').props.style).color).toBe(colors.owes);
+    expect(StyleSheet.flatten(screen.getByText('Due ৳500').props.style).color).toBe(colors.owes);
+    expect(screen.getByText('Paid ৳1,000 of ৳1,500')).toBeTruthy();
   });
 
-  it('warns when the treasurer is short', async () => {
+  it('notes when the treasurer paid more than the tour money', async () => {
     const { service, ui } = await setup();
     const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
     const pot = service.addMember(tour.id, 'Sagar Da', true);
@@ -138,7 +142,7 @@ describe('Tours list', () => {
     service.recordContribution(tour.id, owner.id, pot.id, 1000, '2026-03-02');
     service.addExpense({ tourId: tour.id, title: 'Boat', category: 'Transport', amount: 5000, payerId: pot.id, sharedBy: [owner.id, pot.id], date: '2026-03-02' });
     await render(ui(<Tours />));
-    expect(screen.getByText('Treasurer is short')).toBeTruthy();
+    expect(screen.getByText('Treasurer paid ৳40 extra')).toBeTruthy();
   });
 });
 
@@ -149,14 +153,14 @@ describe('Tours list: owner sentence and pot warnings', () => {
     for (const p of service.tourSummary(tour.id).payments) service.recordPayment(tour.id, p.fromId, p.toId, p.amount, '2026-02-02');
     await render(ui(<Tours />));
     expect(screen.getByText('Bandarban')).toBeTruthy();
-    expect(screen.queryByText('Treasurer is short')).toBeNull();
+    expect(screen.queryByText(/^Treasurer paid/)).toBeNull();
   });
 
   it('still warns before settling', async () => {
     const { service, ui } = await setup();
     seedBandarban(service);
     await render(ui(<Tours />));
-    expect(screen.getByText('Treasurer is short')).toBeTruthy();
+    expect(screen.getByText('Treasurer paid ৳9,120 extra')).toBeTruthy();
   });
 
   it('names nobody when the owner owes two people', async () => {

@@ -82,42 +82,35 @@ describe('the tour heading leads with the tour balance, paid and total cost', ()
     expect(screen.getByLabelText('Paid ৳17,000')).toBeTruthy();
   });
 
-  it('the tour list heads with the budget across trips and keeps the owner line small', async () => {
+  it('the tour list heads with the same cash book as the tour: total cost, paid and due', async () => {
     const { show } = await tripWithHotels();
     await show(<Tours />);
-    expect(screen.getByLabelText('Budget ৳20,000')).toBeTruthy();
-    expect(screen.getByLabelText('Spent ৳17,000')).toBeTruthy();
-    expect(screen.getByLabelText('Left ৳3,000')).toBeTruthy();
+    expect(screen.getByLabelText('Total cost ৳17,000')).toBeTruthy();
+    expect(screen.getByLabelText('Paid ৳8,000')).toBeTruthy();
+    expect(screen.getByLabelText('Due ৳9,000')).toBeTruthy();
+    expect(screen.queryByLabelText(/^(Budget|Spent|Left|Over by) ৳/)).toBeNull();
     expect(screen.getByText(/Across tours, you (owe|are owed)/)).toBeTruthy();
   });
 
-  it('each tour row shows what is left of its budget instead of the owner balance', async () => {
+  it('each tour row shows the tour balance: the treasure while it holds money', async () => {
     const { show } = await tripWithHotels();
     await show(<Tours />);
-    expect(screen.getByLabelText('Budget left ৳3,000')).toBeTruthy();
-    expect(screen.getByText('Spent ৳17,000 of ৳20,000')).toBeTruthy();
+    // ৳20,000 handed to Sagar Da, who paid ৳3,000 of it out.
+    expect(screen.getByLabelText('৳17,000 in treasure')).toBeTruthy();
+    expect(screen.getByText('Paid ৳8,000 of ৳17,000')).toBeTruthy();
   });
 
-  it('across trips, budget, spent and left cover the same trips and the rest is said separately', async () => {
+  it('across trips, the heading adds up every trip, with or without tour money', async () => {
     const { service, show } = await tripWithHotels();
-    // A second trip with no budget at all, with ৳5,000 spent.
+    // A second trip with no tour money at all, with ৳5,000 spent and paid.
     const other = service.startTour('Sajek', 'Nirob', '2026-02-01');
     const owner = service.tourSummary(other.id).members[0].id;
     service.addExpense({ tourId: other.id, title: 'Jeep', category: 'Transport', amount: 500000, payerId: owner, sharedBy: [owner], date: '2026-02-02' });
     await show(<Tours />);
-    expect(screen.getByLabelText('Budget ৳20,000')).toBeTruthy();
-    expect(screen.getByLabelText('Spent ৳17,000')).toBeTruthy();
-    expect(screen.getByLabelText('Left ৳3,000')).toBeTruthy();
-    expect(screen.getByText('Another ৳5,000 spent on trips without a budget')).toBeTruthy();
-  });
-
-  it('a row that has used its whole budget says left ৳0, not unused', async () => {
-    const { service, show } = await tripWithHotels();
-    const [a] = service.tourSummary(mockParams.id).expenses;
-    service.updateExpense(a.id, { tourId: a.tourId, title: a.title, category: a.category, amount: a.amount + 300000, sharedBy: Object.keys(a.shares), date: a.date, payments: a.payments });
-    await show(<Tours />);
-    expect(screen.getByText('Left ৳0')).toBeTruthy();
-    expect(screen.queryByText(/Unused/)).toBeNull();
+    expect(screen.getByLabelText('Total cost ৳22,000')).toBeTruthy();
+    expect(screen.getByLabelText('Paid ৳13,000')).toBeTruthy();
+    expect(screen.getByLabelText('Due ৳9,000')).toBeTruthy();
+    expect(screen.getByLabelText('Paid in full')).toBeTruthy();
   });
 
   it('a row says what the owner owes even when no single person is owed it', async () => {

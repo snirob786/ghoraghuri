@@ -15,6 +15,8 @@ import { ripple, withPressed } from '../ui/press';
 import { ScreenHeader } from '../ui/ScreenHeader';
 
 const STARTERS = ['NID card', 'Phone charger', 'Power bank', 'Medicine', 'Toothbrush', 'Towel'];
+/** Items that already count as medicine, so the Medicine suggestion is not offered again. */
+const MEDICINE = /medic|tablet|\btabs?\b|capsule|paracetamol|\bnapa\b|inhaler|eye ?drops?|saline|\bors\b|first.?aid|ঔষধ|ওষুধ/i;
 
 /** The phone holder's own list for one tour: nothing here is shared or sent to the group. */
 export default function Packing() {
@@ -66,7 +68,7 @@ export default function Packing() {
   const packed = items.filter((i) => i.packed).length;
   const sources = service.packingSources(id);
   const listed = new Set(items.map((i) => i.name.toLowerCase()));
-  const suggestions = STARTERS.filter((s) => !listed.has(s.toLowerCase()));
+  const suggestions = STARTERS.filter((s) => !listed.has(s.toLowerCase()) && !(s === 'Medicine' && items.some((i) => MEDICINE.test(i.name))));
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>

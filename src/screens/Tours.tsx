@@ -7,11 +7,11 @@ import { tourClock } from '../features/tourClock/tourClock';
 import { formatTaka } from '../money/taka';
 import type { Paisa, Tour } from '../money/types';
 import { useTourService } from '../providers/providers';
-import { ownerSentence, visiblePots } from '../summary/format';
+import { ownerSentence, tourBalance, treasureLeft, visiblePots } from '../summary/format';
 import { colors, fontFamily, fontSize, inset, radius, space, text } from '../theme/tokens';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
-import { formatDate } from '../ui/formatDate';
+import { formatDateRange } from '../ui/formatDate';
 import { Figures, SummaryHeadline, SummaryPanel } from '../ui/Summary';
 import { ListRow } from '../ui/ListRow';
 import { Logo } from '../ui/Logo';
@@ -22,26 +22,24 @@ interface TourRow {
   settled: boolean;
   subtitle: string;
   money: string | null;
-  budget: { total: Paisa; spent: Paisa; left: Paisa };
+  /** The tour's cash book: total cost, the part still due to sellers, and the treasure the treasurers hold. */
+  cost: { total: Paisa; due: Paisa; treasure: Paisa };
   warnings: string[];
   departure: { title: string; departsAt: string } | null;
 }
 
-/** The row's figure: what is left of the budget (or over it), else what has been spent. Nothing before any money. */
-function TourFigure({ budget, settled }: { budget: TourRow['budget']; settled: boolean }) {
-  const { total, spent, left } = budget;
-  if (total > 0) {
-    const over = left < 0;
-    // Once settled, what is left has been handed back; at exactly zero it is just left.
-    const unused = settled && left > 0;
-    const word = over ? 'Over' : unused ? 'Unused' : 'Left';
-    return (
-      <Text accessibilityLabel={`Budget ${over ? 'over' : unused ? 'unused' : 'left'} ${formatTaka(Math.abs(left))}`} style={[styles.figure, over && styles.figureOver]}>
-        {`${word} ${formatTaka(Math.abs(left))}`}
-      </Text>
-    );
+/** The row's figure: the tour balance, as on the tour's own page. The treasure while it holds money, else what is still due. */
+function TourFigure({ cost, settled }: { cost: TourRow['cost']; settled: boolean }) {
+  const balance = tourBalance(cost.treasure, cost.due);
+  if (balance < 0) {
+    const amount = formatTaka(-balance);
+    return <Text accessibilityLabel={`${amount} still due`} style={[styles.figure, styles.figureOver]}>{`Due ${amount}`}</Text>;
   }
-  if (spent > 0) return <Text accessibilityLabel={`Spent ${formatTaka(spent)}`} style={styles.figure}>{`Spent ${formatTaka(spent)}`}</Text>;
+  if (balance > 0) {
+    const amount = formatTaka(balance);
+    return <Text accessibilityLabel={`${amount} in treasure`} style={styles.figure}>{`${amount} held`}</Text>;
+  }
+  if (cost.total > 0) return <Text accessibilityLabel="Paid in full" style={styles.figure}>Paid in full</Text>;
   return settled ? <Text style={styles.figure}>Settled</Text> : null;
 }
 
@@ -76,19 +74,23 @@ export default function Tours() {
           const people = s.members.filter((m) => !m.removed).length;
           const warnings: string[] = [];
           if (s.needsPayer.length > 0) warnings.push('Needs a payer');
-          if (visiblePots(s).some(({ pot }) => pot < 0)) warnings.push('Treasurer is short');
+          // A treasurer below zero paid from their own money; the balances already pay them back, so this is a note, not missing money.
+          const extra = visiblePots(s).reduce((sum, { pot }) => sum + Math.max(0, -pot), 0);
+          if (extra > 0) warnings.push(`Treasurer paid ${formatTaka(extra)} extra`);
           if (!s.addsUp) warnings.push('Balances do not add up');
+          const dates = formatDateRange(tour.startDate, tour.endDate);
           const subtitle =
             position.kind === 'owe' && position.to
-              ? `You owe ${position.to} · ${formatDate(tour.startDate)}`
+              ? `You owe ${position.to} · ${dates}`
               : position.kind === 'owe'
-                ? `You owe ${formatTaka(position.amount)} · ${formatDate(tour.startDate)}`
+                ? `You owe ${formatTaka(position.amount)} · ${dates}`
               : position.kind === 'owed'
-                ? `You are owed ${formatTaka(position.amount)} · ${formatDate(tour.startDate)}`
-              : `${people} ${people === 1 ? 'person' : 'people'} · ${formatDate(tour.startDate)}`;
-          const { total: budget, spent } = s.budget;
-          const money = budget > 0 ? `Spent ${formatTaka(spent)} of ${formatTaka(budget)}` : null;
-          return { tour, balance, settled: s.settled, subtitle, money, budget: s.budget, warnings, departure: service.firstDeparture(tour.id) };
+                ? `You are owed ${formatTaka(position.amount)} · ${dates}`
+              : `${people} ${people === 1 ? 'person' : 'people'} · ${dates}`;
+          const total = s.budget.spent;
+          const money = total > 0 && s.due > 0 ? `Paid ${formatTaka(total - s.due)} of ${formatTaka(total)}` : null;
+          const cost = { total, due: s.due, treasure: treasureLeft(s) };
+          return { tour, balance, settled: s.settled, subtitle, money, cost, warnings, departure: service.firstDeparture(tour.id) };
         }),
       );
       setLoaded(true);
@@ -97,14 +99,10 @@ export default function Tours() {
   useFocusEffect(load);
 
   const total = rows.reduce((sum, r) => sum + r.balance, 0);
-  // Across tours. Budget, spent and left cover the same trips (those with a budget) so they add up; spending on
-  // trips without a budget is said separately. With no budget anywhere, spent is everything.
-  const budgeted = rows.filter((r) => r.budget.total > 0);
+  // Across tours, the same cash book as each tour's page: what everything costs, what is paid, and what is still due to sellers.
   const money = {
-    budget: budgeted.reduce((sum, r) => sum + r.budget.total, 0),
-    spent: (budgeted.length > 0 ? budgeted : rows).reduce((sum, r) => sum + r.budget.spent, 0),
-    left: budgeted.reduce((sum, r) => sum + r.budget.left, 0),
-    unbudgeted: budgeted.length > 0 ? rows.filter((r) => r.budget.total === 0).reduce((sum, r) => sum + r.budget.spent, 0) : 0,
+    total: rows.reduce((sum, r) => sum + r.cost.total, 0),
+    due: rows.reduce((sum, r) => sum + r.cost.due, 0),
   };
   const sentence =
     total < 0
@@ -145,16 +143,15 @@ export default function Tours() {
         <>
           <ScrollView contentContainerStyle={{ paddingBottom: inset.listBottom + insets.bottom }}>
             <SummaryPanel>
-              {money.budget > 0 || money.spent > 0 ? (
+              {money.total > 0 ? (
                 <>
                   <Figures
                     items={[
-                      { label: 'Budget', value: money.budget > 0 ? formatTaka(money.budget) : 'Not set' },
-                      { label: 'Spent', value: formatTaka(money.spent) },
-                      ...(money.budget > 0 ? [{ label: money.left < 0 ? 'Over by' : 'Left', value: formatTaka(Math.abs(money.left)) }] : []),
+                      { label: 'Total cost', value: formatTaka(money.total) },
+                      { label: 'Paid', value: formatTaka(money.total - money.due) },
+                      { label: 'Due', value: formatTaka(money.due) },
                     ]}
                   />
-                  {money.unbudgeted > 0 ? <Text style={styles.across}>{`Another ${formatTaka(money.unbudgeted)} spent on trips without a budget`}</Text> : null}
                   <Text style={styles.across}>{sentence}</Text>
                 </>
               ) : (
@@ -162,16 +159,16 @@ export default function Tours() {
               )}
             </SummaryPanel>
             <Text accessibilityRole="header" style={styles.section}>Your tours</Text>
-            {rows.map(({ tour, settled, subtitle, money, budget, warnings, departure }) => (
+            {rows.map(({ tour, settled, subtitle, money, cost, warnings, departure }) => (
               <View key={tour.id} style={styles.card}>
                 <ListRow
                   title={tour.name}
                   subtitle={subtitle}
-                  right={<TourFigure budget={budget} settled={settled} />}
+                  right={<TourFigure cost={cost} settled={settled} />}
                   detail={
                     <>
                       <Countdown tour={tour} departure={departure} />
-                      {money ? <Text style={[styles.money, budget.left < 0 && styles.moneyOver]}>{money}</Text> : null}
+                      {money ? <Text style={styles.money}>{money}</Text> : null}
                       {warnings.map((w) => (
                         <Text key={w} style={styles.warning}>
                           {w}
@@ -211,7 +208,6 @@ const styles = StyleSheet.create({
   figure: { flexShrink: 1, textAlign: 'right', fontFamily: fontFamily.extrabold, fontSize: 15, color: colors.forest, fontVariant: ['tabular-nums'] },
   figureOver: { color: colors.owes },
   money: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.teal },
-  moneyOver: { color: colors.owes },
   backup: { marginTop: space.xl },
   fabButton: { minHeight: 56, borderRadius: radius.card, elevation: 3 },
   card: { backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.line },

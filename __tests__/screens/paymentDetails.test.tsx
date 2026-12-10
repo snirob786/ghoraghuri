@@ -86,12 +86,12 @@ describe('payment details', () => {
     expect(screen.getByText('paid ৳800 · share ৳1,200')).toBeTruthy();
   });
 
-  it('a tour row without a budget says spent once, not twice', async () => {
+  it('the tour list says the total cost once, in the heading', async () => {
     const { show } = await trip();
     await show(<Tours />);
-    // Hotel ৳4,000 + lunch ৳800. The row's figure says it; no second "Spent" line under the name.
-    expect(screen.getAllByText(/Spent ৳4,800/)).toHaveLength(1);
-    expect(screen.getAllByLabelText('Spent ৳4,800')).toHaveLength(2); // the heading figure and the row
+    // Hotel ৳4,000 + lunch ৳800. The heading has the total; the row says what is paid of it.
+    expect(screen.getAllByLabelText('Total cost ৳4,800')).toHaveLength(1);
+    expect(screen.queryByText(/Spent ৳/)).toBeNull();
   });
 
   it('the tour balance on Overview is larger than the other figures', async () => {

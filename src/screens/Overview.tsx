@@ -116,6 +116,16 @@ export default function Overview() {
     .sort((a, b) => Math.abs(balances[b.id] ?? 0) - Math.abs(balances[a.id] ?? 0));
   const shareOf = (memberId: string) => expenses.reduce((sum, e) => sum + (e.shares[memberId] ?? 0), 0);
   const paidBy = (memberId: string) => expenses.reduce((sum, e) => sum + paidByExpense(e, memberId), 0);
+  // Money handed between people (advances and settle-up payments) moves balances too, so the row shows it and adds up.
+  const gave = (memberId: string) => summary.transfers.reduce((sum, t) => sum + (t.fromId === memberId && t.toId !== memberId ? t.amount : 0), 0);
+  const got = (memberId: string) => summary.transfers.reduce((sum, t) => sum + (t.toId === memberId && t.fromId !== memberId ? t.amount : 0), 0);
+  const moneyLine = (memberId: string) =>
+    [
+      `paid ${formatTaka(paidBy(memberId))}`,
+      gave(memberId) > 0 && `gave ${formatTaka(gave(memberId))}`,
+      got(memberId) > 0 && `got ${formatTaka(got(memberId))}`,
+      `share ${formatTaka(shareOf(memberId))}`,
+    ].filter(Boolean).join(' · ');
 
   return (
     <View style={styles.screen}>
@@ -243,7 +253,7 @@ export default function Overview() {
               </View>
               {visiblePots(summary).map(({ member: m, pot }) =>
                 pot < 0 ? (
-                  <Text key={m.id} style={styles.short}>{`Treasurer ${m.name} is short ${formatTaka(-pot)}`}</Text>
+                  <Text key={m.id} style={styles.short}>{`Treasurer ${m.name} paid ${formatTaka(-pot)} more than the tour money`}</Text>
                 ) : (
                   <Text key={m.id} style={styles.holding}>{`Treasurer ${m.name} holds ${formatTaka(pot)}`}</Text>
                 ),
@@ -281,9 +291,7 @@ export default function Overview() {
                     accessibilityValue={{
                       text: [
                         balanceWords(balances[m.id] ?? 0, settled),
-                        `paid ${formatTaka(paidBy(m.id))}`,
-                        `share ${formatTaka(shareOf(m.id))}`,
-                        (contributed[m.id] ?? 0) > 0 && `put in ${formatTaka(contributed[m.id])}`,
+                        moneyLine(m.id).replace(/ · /g, ', '),
                         own,
                       ].filter(Boolean).join(', '),
                     }}
@@ -294,7 +302,7 @@ export default function Overview() {
                     <Avatar id={m.id} name={m.name} />
                     <View style={styles.grow}>
                       <Text style={text.body}>{m.isOwner ? 'You' : m.name}</Text>
-                      <Text style={text.small}>{`paid ${formatTaka(paidBy(m.id))} · share ${formatTaka(shareOf(m.id))}`}</Text>
+                      <Text style={text.small}>{moneyLine(m.id)}</Text>
                     </View>
                     <Money value={balances[m.id] ?? 0} signed settled={settled} />
                     <Icon icon={ChevronRight} color={colors.muted} />

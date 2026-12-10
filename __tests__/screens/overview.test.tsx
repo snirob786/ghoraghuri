@@ -219,14 +219,14 @@ describe('Overview', () => {
     const { service, ui } = await setup();
     mockParams = { id: seedBandarban(service).id };
     await render(ui(<Overview />));
-    expect(screen.getByText('Treasurer Sagar Da is short ৳9,120')).toBeTruthy();
+    expect(screen.getByText('Treasurer Sagar Da paid ৳9,120 more than the tour money')).toBeTruthy();
   });
 
   it('shows a pot shortfall in the banner style, not small red text', async () => {
     const { service, ui } = await setup();
     mockParams = { id: seedBandarban(service).id };
     await render(ui(<Overview />));
-    const style = StyleSheet.flatten(screen.getByText(/Treasurer Sagar Da is short/).props.style);
+    const style = StyleSheet.flatten(screen.getByText(/Treasurer Sagar Da paid ৳9,120 more/).props.style);
     expect(style.backgroundColor).toBe(colors.owesTint);
     expect(style.fontSize).toBeGreaterThanOrEqual(13);
   });
@@ -309,7 +309,7 @@ describe('Overview', () => {
         .expenses.filter((e) => e.payerId === service.tourSummary(mockParams.id).members.find((m) => m.name === name)!.id)
         .reduce((s, e) => s + e.amount, 0);
     expect(paid('Sagar Da')).toBeGreaterThan(0);
-    expect(screen.getByText(new RegExp(`^paid ${formatTaka(paid('Sagar Da'))} · share ৳`))).toBeTruthy();
+    expect(screen.getByText(new RegExp(`^paid ${formatTaka(paid('Sagar Da'))} · got ৳[0-9,]+ · share ৳`))).toBeTruthy();
     expect(screen.getAllByText(/^paid ৳/)).toHaveLength(5);
   });
 
