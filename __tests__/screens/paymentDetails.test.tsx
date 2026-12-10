@@ -86,20 +86,21 @@ describe('payment details', () => {
     expect(screen.getByText('paid ৳800 · share ৳1,200')).toBeTruthy();
   });
 
-  it('a tour row without a budget says spent once, not twice', async () => {
+  it('the tour list says the total cost once, in the heading', async () => {
     const { show } = await trip();
     await show(<Tours />);
-    // Hotel ৳4,000 + lunch ৳800. The row's figure says it; no second "Spent" line under the name.
-    expect(screen.getAllByText(/Spent ৳4,800/)).toHaveLength(1);
-    expect(screen.getAllByLabelText('Spent ৳4,800')).toHaveLength(2); // the heading figure and the row
+    // Hotel ৳4,000 + lunch ৳800. The heading has the total; the row says what is paid of it.
+    expect(screen.getAllByLabelText('Total cost ৳4,800')).toHaveLength(1);
+    expect(screen.queryByText(/Spent ৳/)).toBeNull();
   });
 
   it('the tour balance on Overview is larger than the other figures', async () => {
     const { show } = await trip();
     await show(<Overview />);
     const figure = StyleSheet.flatten(screen.getByText('৳4,800').props.style).fontSize;
-    // The first signed amount on the screen is the tour balance, ahead of the rows below.
-    const owner = StyleSheet.flatten(screen.getAllByText(/^[+−]৳/)[0].props.style).fontSize;
-    expect(owner).toBeGreaterThan(figure);
+    // The tour balance leads, ahead of the rows below.
+    const balance = within(screen.getByLabelText(/^Tour balance, /));
+    const lead = StyleSheet.flatten(balance.getByText(/^৳/).props.style).fontSize;
+    expect(lead).toBeGreaterThan(figure);
   });
 });

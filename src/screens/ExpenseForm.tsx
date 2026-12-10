@@ -12,11 +12,12 @@ import { SplitSection } from '../features/expenses/SplitSection';
 import { DEFAULT_CATEGORIES } from '../money/categories';
 import { checkCustomSplit, equalSplit } from '../money/split';
 import { asciiDigits, formatTaka, parseTaka, plainTaka as plainAmount } from '../money/taka';
-import type { Paisa } from '../money/types';
+import type { PaidFrom, Paisa } from '../money/types';
 import { useTourService } from '../providers/providers';
 import { useSnackbar } from '../providers/snackbar';
 import { colors, fontFamily, fontSize, minTap, radius, space, text } from '../theme/tokens';
 import { Button } from '../ui/Button';
+import { Chip } from '../ui/Chip';
 import { DateField } from '../ui/DateField';
 import { FieldMessage } from '../ui/FieldMessage';
 import { NoteField } from '../ui/NoteField';
@@ -56,8 +57,15 @@ export default function ExpenseForm() {
   // A new expense starts with the pot holder as payer when there is exactly one.
   const holders = summary.members.filter((m) => !m.removed && m.isPotHolder);
   const [payerId, setPayerId] = useState(existing ? (existing.payerId ?? '') : holders.length === 1 ? holders[0].id : '');
+  // A one-payer expense a treasurer paid from their own pocket is stored as one full payment marked "own".
+  const ownInFull = (() => {
+    const p = existing?.payments;
+    return !!p && p.length === 1 && p[0].kind === 'full' && p[0].amount === existing!.amount && p[0].from === 'own';
+  })();
+  // Where a treasurer's one-tap payment came from: the tour money they hold, or their own pocket.
+  const [paidFrom, setPaidFrom] = useState<PaidFrom>(ownInFull ? 'own' : 'tour');
   // Paid in parts: an advance now and the rest later, or several payers. Off keeps the one-tap "paid in full by".
-  const [parts, setParts] = useState(!!existing?.payments && !existing.personalOf);
+  const [parts, setParts] = useState(!!existing?.payments && !existing.personalOf && !ownInFull);
   const [rows, setRows] = useState<PaymentRow[]>(() =>
     (existing?.payments ?? []).map((p) => ({ key: newPaymentKey(), payerId: p.payerId, amountText: plainAmount(p.amount), date: p.date })),
   );
@@ -93,7 +101,7 @@ export default function ExpenseForm() {
   const [amountLeft, setAmountLeft] = useState(false);
   const [shown, setShown] = useState<Field | null>(null);
 
-  const snapshot = JSON.stringify([amountText, title, category, payerId, date, sharedIds, custom, customText, personal, parts, rows, note, photos, departDay, departTime]);
+  const snapshot = JSON.stringify([amountText, title, category, payerId, paidFrom, date, sharedIds, custom, customText, personal, parts, rows, note, photos, departDay, departTime]);
   const [initialSnapshot] = useState(snapshot);
   const guard = useLeaveGuard(snapshot !== initialSnapshot);
   const fields = useFieldScroll<Field>();
@@ -135,6 +143,9 @@ export default function ExpenseForm() {
     problems.push({ field: 'departure', message: 'Choose the departure time.' });
   }
   const paying = parts && !personal;
+  // Only a treasurer holds tour money, so only their payment can come from it; anyone else pays from their own pocket.
+  const payerHolds = holders.some((h) => h.id === payerId);
+  const fromOwn = !paying && !personal && payerHolds && paidFrom === 'own';
   if (!paying && payerId === '') problems.push({ field: 'payer', message: personal ? 'Choose whose personal money it is.' : 'Choose who paid.' });
   if (paying) {
     const status = paymentRowStatus(rows, amount);
@@ -184,8 +195,12 @@ export default function ExpenseForm() {
       title,
       category,
       amount,
-      payerId: paying ? undefined : payerId,
-      payments: paying ? (rowsToPayments(rows, amount) ?? []) : undefined,
+      payerId: paying || fromOwn ? undefined : payerId,
+      payments: paying
+        ? (rowsToPayments(rows, amount) ?? [])
+        : fromOwn
+          ? [{ payerId, amount, date, kind: 'full' as const, from: 'own' as const }]
+          : undefined,
       sharedBy: personal ? [] : sharers.map((p) => p.id),
       customShares: !personal && custom ? customShares : undefined,
       personal,
@@ -322,6 +337,20 @@ export default function ExpenseForm() {
             <Text style={styles.label}>{personal ? 'Whose personal money?' : 'Who paid?'}</Text>
             <PayerPicker people={people} payerId={payerId} onPick={setPayerId} />
             <FieldMessage message={messageFor('payer')} />
+            {!personal && payerHolds ? (
+              <View style={styles.fromBlock}>
+                <Text style={styles.label}>Paid from</Text>
+                <View style={styles.fromRow}>
+                  <Chip label="Tour money" accessibilityLabel="Paid from tour money" selected={paidFrom === 'tour'} onPress={() => setPaidFrom('tour')} />
+                  <Chip label="Own money" accessibilityLabel="Paid from own money" selected={paidFrom === 'own'} onPress={() => setPaidFrom('own')} />
+                </View>
+                <Text style={text.small}>
+                  {paidFrom === 'tour'
+                    ? 'Taken from the advances, so the tour balance goes down.'
+                    : 'Paid from their own pocket. The tour balance stays the same and Settle up pays them back.'}
+                </Text>
+              </View>
+            ) : null}
           </View>
         )}
 
@@ -371,6 +400,8 @@ export default function ExpenseForm() {
 }
 
 const styles = StyleSheet.create({
+  fromBlock: { gap: space.sm, marginTop: space.md },
+  fromRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   screen: { flex: 1, backgroundColor: colors.sand },
   content: { padding: space.lg, paddingBottom: space.xl, gap: space.sm },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

@@ -60,8 +60,11 @@ export function treasureLeft(summary: Pick<TourSummary, 'members' | 'pots' | 'se
   return Math.max(0, visiblePots(summary).reduce((sum, p) => sum + p.pot, 0));
 }
 
-/** The big figure: the treasure while it holds money, otherwise what is due as a negative. Due never eats into the treasure. */
-export const tourBalance = (treasure: Paisa, due: Paisa): Paisa => (treasure > 0 ? treasure : 0 - due); // 0 - due, so no due gives 0 and not -0
+/**
+ * The big figure: the tour money in hand. Advances in, less what was paid from them; never below zero. What is still due
+ * to sellers is its own row and never changes this figure.
+ */
+export const tourBalance = (treasure: Paisa): Paisa => Math.max(0, treasure);
 
 /** A person's own money in words; null when they have none and spent none. */
 export function personalMoneyText(p: TourSummary['personal'][string] | undefined): string | null {

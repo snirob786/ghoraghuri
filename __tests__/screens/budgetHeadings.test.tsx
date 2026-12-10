@@ -82,42 +82,35 @@ describe('the tour heading leads with the tour balance, paid and total cost', ()
     expect(screen.getByLabelText('Paid ৳17,000')).toBeTruthy();
   });
 
-  it('the tour list heads with the budget across trips and keeps the owner line small', async () => {
+  it('the tour list heads with the same cash book as the tour: total cost, paid and due', async () => {
     const { show } = await tripWithHotels();
     await show(<Tours />);
-    expect(screen.getByLabelText('Budget ৳20,000')).toBeTruthy();
-    expect(screen.getByLabelText('Spent ৳17,000')).toBeTruthy();
-    expect(screen.getByLabelText('Left ৳3,000')).toBeTruthy();
+    expect(screen.getByLabelText('Total cost ৳17,000')).toBeTruthy();
+    expect(screen.getByLabelText('Paid ৳8,000')).toBeTruthy();
+    expect(screen.getByLabelText('Due ৳9,000')).toBeTruthy();
+    expect(screen.queryByLabelText(/^(Budget|Spent|Left|Over by) ৳/)).toBeNull();
     expect(screen.getByText(/Across tours, you (owe|are owed)/)).toBeTruthy();
   });
 
-  it('each tour row shows what is left of its budget instead of the owner balance', async () => {
+  it('each tour row shows the tour balance: the treasure while it holds money', async () => {
     const { show } = await tripWithHotels();
     await show(<Tours />);
-    expect(screen.getByLabelText('Budget left ৳3,000')).toBeTruthy();
-    expect(screen.getByText('Spent ৳17,000 of ৳20,000')).toBeTruthy();
+    // ৳20,000 handed to Sagar Da, who paid ৳3,000 of it out.
+    expect(screen.getByLabelText('৳17,000 tour money in hand')).toBeTruthy();
+    expect(screen.getByText('Paid ৳8,000 of ৳17,000')).toBeTruthy();
   });
 
-  it('across trips, budget, spent and left cover the same trips and the rest is said separately', async () => {
+  it('across trips, the heading adds up every trip, with or without tour money', async () => {
     const { service, show } = await tripWithHotels();
-    // A second trip with no budget at all, with ৳5,000 spent.
+    // A second trip with no tour money at all, with ৳5,000 spent and paid.
     const other = service.startTour('Sajek', 'Nirob', '2026-02-01');
     const owner = service.tourSummary(other.id).members[0].id;
     service.addExpense({ tourId: other.id, title: 'Jeep', category: 'Transport', amount: 500000, payerId: owner, sharedBy: [owner], date: '2026-02-02' });
     await show(<Tours />);
-    expect(screen.getByLabelText('Budget ৳20,000')).toBeTruthy();
-    expect(screen.getByLabelText('Spent ৳17,000')).toBeTruthy();
-    expect(screen.getByLabelText('Left ৳3,000')).toBeTruthy();
-    expect(screen.getByText('Another ৳5,000 spent on trips without a budget')).toBeTruthy();
-  });
-
-  it('a row that has used its whole budget says left ৳0, not unused', async () => {
-    const { service, show } = await tripWithHotels();
-    const [a] = service.tourSummary(mockParams.id).expenses;
-    service.updateExpense(a.id, { tourId: a.tourId, title: a.title, category: a.category, amount: a.amount + 300000, sharedBy: Object.keys(a.shares), date: a.date, payments: a.payments });
-    await show(<Tours />);
-    expect(screen.getByText('Left ৳0')).toBeTruthy();
-    expect(screen.queryByText(/Unused/)).toBeNull();
+    expect(screen.getByLabelText('Total cost ৳22,000')).toBeTruthy();
+    expect(screen.getByLabelText('Paid ৳13,000')).toBeTruthy();
+    expect(screen.getByLabelText('Due ৳9,000')).toBeTruthy();
+    expect(screen.getByLabelText('Paid in full')).toBeTruthy();
   });
 
   it('a row says what the owner owes even when no single person is owed it', async () => {
@@ -156,31 +149,30 @@ describe('the tour heading leads with the tour balance, paid and total cost', ()
   });
 });
 
-describe('the tour balance shows the treasure, or what is due when the treasure is empty', () => {
+describe('the tour balance is the tour money in hand, never what is due', () => {
   // Cost ৳17,000 with ৳9,000 still due, so ৳8,000 is paid. The advance is the money people put in.
   const panel = (treasure: number, advance = 300000) =>
     render(<CostSummary advance={advance} treasure={treasure} spent={1700000} due={900000} />);
 
-  it('is a green plus figure with the words while the treasure holds money, even with dues outstanding', async () => {
+  it('is a green figure with the words while tour money is in hand, even with dues outstanding', async () => {
     await panel(300000);
-    expect(screen.getByLabelText('Tour balance, ৳3,000 in treasure')).toBeTruthy();
-    const figure = StyleSheet.flatten(screen.getByText('+৳3,000').props.style);
+    expect(screen.getByLabelText('Tour balance, ৳3,000, tour money in hand')).toBeTruthy();
+    const figure = StyleSheet.flatten(screen.getAllByText('৳3,000')[0].props.style);
     expect(figure.color).toBe(colors.getsOnTeal);
     expect(figure.fontSize).toBeGreaterThan(18);
-    expect(screen.getByText('in treasure')).toBeTruthy();
+    expect(screen.getByText('tour money in hand')).toBeTruthy();
   });
 
-  it('is a red minus figure with the words when the treasure is empty and something is due', async () => {
+  it('is ৳0, not minus what is due, when no tour money is in hand', async () => {
     await panel(0, 0);
-    expect(screen.getByLabelText('Tour balance, ৳9,000 still due')).toBeTruthy();
-    expect(StyleSheet.flatten(screen.getByText('−৳9,000').props.style).color).toBe(colors.owesOnTeal);
-    expect(screen.getByText('still due')).toBeTruthy();
+    expect(screen.getByLabelText('Tour balance, ৳0, no tour money in hand')).toBeTruthy();
+    expect(screen.queryByText(/^[+−]৳/)).toBeNull();
+    expect(screen.getByLabelText('Due ৳9,000')).toBeTruthy();
   });
 
-  it('is plain and even when nothing is held and nothing is due', async () => {
-    await render(<CostSummary advance={0} treasure={0} spent={0} due={0} />);
-    expect(screen.getByLabelText('Tour balance, even')).toBeTruthy();
-    expect(screen.queryByText(/^[+−]৳/)).toBeNull();
+  it('is ৳0 when more was paid from the tour money than came in', async () => {
+    await panel(-827000, 200000);
+    expect(screen.getByLabelText('Tour balance, ৳0, no tour money in hand')).toBeTruthy();
   });
 
   it('lists advance in, paid, due and total cost as plain rows', async () => {

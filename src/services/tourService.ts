@@ -144,6 +144,9 @@ export function createTourService(repo: Repo) {
       if (!paying.every((q) => q.kind === 'advance' || q.kind === 'balance' || q.kind === 'full')) {
         throw new ValidationError('Each payment must be an advance, a balance or paid in full.');
       }
+      if (!paying.every((q) => q.from === undefined || q.from === 'tour' || q.from === 'own')) {
+        throw new ValidationError('Each payment comes from the tour money or the payer\'s own money.');
+      }
       if (!paying.every((q) => usable(q.payerId))) throw new ValidationError('The payer is not a member of this tour.');
     } else if (!usable(input.payerId!)) throw new ValidationError('The payer is not a member of this tour.');
     if (new Set(input.sharedBy).size !== input.sharedBy.length) throw new ValidationError('Duplicate people in the split.');

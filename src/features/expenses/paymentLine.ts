@@ -13,5 +13,9 @@ export function paymentLine(e: Expense, names: Map<string, string>, { due: withD
   const first = names.get(payers[0]) ?? 'Someone';
   const who = payers.length > 1 ? `${first} +${payers.length - 1}` : first;
   const due = dueOf(e);
-  return due > 0 ? `${who} paid ${formatTaka(paidTotal(e))} of ${formatTaka(e.amount)}${withDue ? ` · ${formatTaka(due)} due` : ''}` : payers.length > 1 ? `${who} paid in full` : `${who} paid`;
+  // Said only when every payment came from the payer's own pocket, so a treasurer's own spending stands out from tour money.
+  const own = payments.every((p) => p.from === 'own') ? ' from own money' : '';
+  return due > 0
+    ? `${who} paid ${formatTaka(paidTotal(e))} of ${formatTaka(e.amount)}${own}${withDue ? ` · ${formatTaka(due)} due` : ''}`
+    : payers.length > 1 ? `${who} paid in full${own}` : `${who} paid${own}`;
 }
