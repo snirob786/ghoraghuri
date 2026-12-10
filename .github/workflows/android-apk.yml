@@ -1,0 +1,72 @@
+# Builds the Android release APK on GitHub, so it can be made without a computer.
+# The APK is signed with android/app/debug.keystore, like local builds, so it installs over the existing app
+# and keeps its data. Do not share it with other people (see README: "Not ready to share or publish yet").
+name: Android APK
+
+on:
+  push:
+    branches: [develop, chore/android-apk-build]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Type check and tests
+        run: |
+          npx tsc --noEmit
+          npx jest --silent
+
+      - name: Build release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+
+      - name: Name the APK
+        id: apk
+        run: |
+          short="${GITHUB_SHA::7}"
+          name="ghoraghuri-${short}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "tag=apk-${short}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.name }}
+          path: ${{ steps.apk.outputs.name }}
+
+      # A pre-release gives a direct download link that opens on the phone.
+      - name: Publish as a pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.apk.outputs.tag }}" "${{ steps.apk.outputs.name }}" \
+            --prerelease --target "$GITHUB_SHA" \
+            --title "Ghoraghuri APK ${GITHUB_SHA::7} (${GITHUB_REF_NAME})" \
+            --notes "Built from ${GITHUB_REF_NAME} at ${GITHUB_SHA}. arm64 phones. Signed with the debug key: installs over the existing app and keeps its data. Do not share."
