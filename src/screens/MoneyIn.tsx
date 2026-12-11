@@ -96,7 +96,7 @@ export default function MoneyIn() {
     try {
       const saved = service.recordContribution(id, fromId, toId, amount, date, note);
       const photosKept = service.trySetPhotos(id, 'transfer', saved.id, photos);
-      snackbar.show(`Added to tour budget · ${formatTaka(amount)}${photosKept ? '' : '. The photos could not be saved: open Details to add them again.'}`);
+      snackbar.show(`Added to treasure · ${formatTaka(amount)}${photosKept ? '' : '. The photos could not be saved: open Details to add them again.'}`);
       guard.leave(() => router.back());
     } catch (e) {
       busy.current = false;
@@ -124,7 +124,7 @@ export default function MoneyIn() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScreenHeader title="Add to tour budget" subtitle="Kept by the treasurer, who can add their own money too." onBack={guard.back} />
+      <ScreenHeader title="Add to treasure" subtitle="Cash handed to the treasurer, who pays from it during the tour." onBack={guard.back} />
       <ScrollView ref={fields.scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
 
         <View style={styles.amountRow} onLayout={fields.at('amount')}>

@@ -62,7 +62,7 @@ describe('tour routes', () => {
 
   it('opens Record money in and back returns', async () => {
     await start('Overview');
-    await fireEvent.press(screen.getByRole('button', { name: /Add to tour budget/ }));
+    await fireEvent.press(screen.getByRole('button', { name: /Add to treasure/ }));
     await settle();
     expect(where()).toBe('MoneyIn');
     expect(screen.getByRole('button', { name: 'Save to budget' })).toBeTruthy();
@@ -126,7 +126,7 @@ describe('tour routes', () => {
 
   it('system back on an untouched money in form leaves at once', async () => {
     await start('Overview');
-    await fireEvent.press(screen.getByRole('button', { name: /Add to tour budget/ }));
+    await fireEvent.press(screen.getByRole('button', { name: /Add to treasure/ }));
     await settle();
     await back();
     expect(where()).toBe('Overview');

@@ -131,12 +131,12 @@ describe('TalkBack keeps every line of a row', () => {
 
   it('on the balance list', async () => {
     await open('Overview', withMoney);
-    expect(spoken()).toBe('owes ৳1,116, paid ৳0, gave ৳3,500, share ৳4,616, Personal money: ৳2,000 left of ৳2,000');
+    expect(spoken()).toBe('owes ৳1,116, advance ৳0, into treasure ৳3,500, share ৳4,616, Personal money: ৳2,000 left of ৳2,000');
   });
 
   it('on People', async () => {
     await open('People', withMoney);
-    expect(spoken()).toBe('owes ৳1,116, Put into tour budget: ৳3,500, Personal money: ৳2,000 left of ৳2,000');
+    expect(spoken()).toBe('owes ৳1,116, Into treasure: ৳3,500, Personal money: ৳2,000 left of ৳2,000');
   });
 });
 

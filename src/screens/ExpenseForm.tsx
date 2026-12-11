@@ -57,15 +57,17 @@ export default function ExpenseForm() {
   // A new expense starts with the pot holder as payer when there is exactly one.
   const holders = summary.members.filter((m) => !m.removed && m.isPotHolder);
   const [payerId, setPayerId] = useState(existing ? (existing.payerId ?? '') : holders.length === 1 ? holders[0].id : '');
-  // A one-payer expense a treasurer paid from their own pocket is stored as one full payment marked "own".
-  const ownInFull = (() => {
+  // Where a treasurer's payment comes from when nobody chose: the treasure from the day the tour started, an advance before.
+  const sourceFor = (day: string): PaidFrom => (summary.treasureSince !== null && day >= summary.treasureSince ? 'tour' : 'own');
+  // A one-payer expense whose source differs from that default is stored as one full payment that carries the choice.
+  const choiceInFull = (() => {
     const p = existing?.payments;
-    return !!p && p.length === 1 && p[0].kind === 'full' && p[0].amount === existing!.amount && p[0].from === 'own';
+    return !!p && p.length === 1 && p[0].kind === 'full' && p[0].amount === existing!.amount && p[0].from !== undefined ? p[0].from : null;
   })();
-  // Where a treasurer's one-tap payment came from: the tour money they hold, or their own pocket.
-  const [paidFrom, setPaidFrom] = useState<PaidFrom>(ownInFull ? 'own' : 'tour');
+  // The treasurer's choice for a one-tap payment; null follows the default for the expense's date.
+  const [paidFrom, setPaidFrom] = useState<PaidFrom | null>(choiceInFull);
   // Paid in parts: an advance now and the rest later, or several payers. Off keeps the one-tap "paid in full by".
-  const [parts, setParts] = useState(!!existing?.payments && !existing.personalOf && !ownInFull);
+  const [parts, setParts] = useState(!!existing?.payments && !existing.personalOf && choiceInFull === null);
   const [rows, setRows] = useState<PaymentRow[]>(() =>
     (existing?.payments ?? []).map((p) => ({ key: newPaymentKey(), payerId: p.payerId, amountText: plainAmount(p.amount), date: p.date, from: p.from })),
   );
@@ -145,7 +147,9 @@ export default function ExpenseForm() {
   const paying = parts && !personal;
   // Only a treasurer holds tour money, so only their payment can come from it; anyone else pays from their own pocket.
   const payerHolds = holders.some((h) => h.id === payerId);
-  const fromOwn = !paying && !personal && payerHolds && paidFrom === 'own';
+  const source = paidFrom ?? sourceFor(date);
+  // Stored only when it differs from the default, so a plain payment keeps following the tour's start.
+  const sourceToStore = !paying && !personal && payerHolds && source !== sourceFor(date) ? source : null;
   if (!paying && payerId === '') problems.push({ field: 'payer', message: personal ? 'Choose whose personal money it is.' : 'Choose who paid.' });
   if (paying) {
     const status = paymentRowStatus(rows, amount);
@@ -195,11 +199,15 @@ export default function ExpenseForm() {
       title,
       category,
       amount,
-      payerId: paying || fromOwn ? undefined : payerId,
+      payerId: paying || sourceToStore ? undefined : payerId,
       payments: paying
-        ? (rowsToPayments(rows.map((r) => (holders.some((h) => h.id === r.payerId) ? r : { ...r, from: undefined })), amount) ?? [])
-        : fromOwn
-          ? [{ payerId, amount, date, kind: 'full' as const, from: 'own' as const }]
+        ? (rowsToPayments(
+            // Only a treasurer's payment carries a source, and only when it differs from the default for its date.
+            rows.map((r) => (holders.some((h) => h.id === r.payerId) && r.from && r.from !== sourceFor(r.date) ? r : { ...r, from: undefined })),
+            amount,
+          ) ?? [])
+        : sourceToStore
+          ? [{ payerId, amount, date, kind: 'full' as const, from: sourceToStore }]
           : undefined,
       sharedBy: personal ? [] : sharers.map((p) => p.id),
       customShares: !personal && custom ? customShares : undefined,
@@ -336,6 +344,7 @@ export default function ExpenseForm() {
               total={amount}
               defaultPayerId={holders.length === 1 ? holders[0].id : ''}
               holderIds={holders.map((h) => h.id)}
+              sourceFor={sourceFor}
             />
             <FieldMessage message={messageFor('payments')} />
           </View>
@@ -348,13 +357,13 @@ export default function ExpenseForm() {
               <View style={styles.fromBlock}>
                 <Text style={styles.label}>Paid from</Text>
                 <View style={styles.fromRow}>
-                  <Chip label="Tour money" accessibilityLabel="Paid from tour money" selected={paidFrom === 'tour'} onPress={() => setPaidFrom('tour')} />
-                  <Chip label="Own money" accessibilityLabel="Paid from own money" selected={paidFrom === 'own'} onPress={() => setPaidFrom('own')} />
+                  <Chip label="Treasure" accessibilityLabel="Paid from treasure" selected={source === 'tour'} onPress={() => setPaidFrom('tour')} />
+                  <Chip label="Advance" accessibilityLabel="Paid as advance" selected={source === 'own'} onPress={() => setPaidFrom('own')} />
                 </View>
                 <Text style={text.small}>
-                  {paidFrom === 'tour'
-                    ? 'Taken from the advances, so the tour balance goes down.'
-                    : 'Paid from their own pocket. The tour balance stays the same and Settle up pays them back.'}
+                  {source === 'tour'
+                    ? 'Paid from the cash in the treasure, so the treasure goes down.'
+                    : 'Paid by them as their own tour cost, like a booking. The treasure stays the same and it counts toward their share.'}
                 </Text>
               </View>
             ) : null}

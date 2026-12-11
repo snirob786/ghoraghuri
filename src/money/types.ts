@@ -11,8 +11,8 @@ export interface Member { id: string; tourId: string; name: string; isPotHolder:
 /** Where a payment's money came from: the tour money a treasurer holds, or the payer's own pocket. */
 export type PaidFrom = 'tour' | 'own';
 /**
- * Money handed to the seller: an advance, a later balance, or the lot. `from` is missing on payments saved before it
- * existed: a treasurer's payment then counts as tour money and anyone else's as their own (see `paidFromOf`).
+ * Money handed to the seller: an advance, a later balance, or the lot. `from` says whether a treasurer paid it from the
+ * treasure ('tour') or as their own advance ('own'). When it is missing the tour's start decides (see `paidFromOf`).
  */
 export interface ExpensePayment { payerId: string; amount: Paisa; date: string; kind: 'advance' | 'balance' | 'full'; from?: PaidFrom }
 /** `payments` is absent on expenses saved before advances existed: they count as paid in full by `payerId`. */

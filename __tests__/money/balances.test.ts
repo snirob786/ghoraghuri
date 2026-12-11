@@ -29,8 +29,13 @@ describe('Bandarban fixture', () => {
     expect(addsUp).toBe(true);
   });
 
-  it('shows the pot holder 9,120 taka short', () => {
-    expect(potStatus(ids.sagar, bandarbanExpenses, bandarbanTransfers)).toBe(-912000);
+  it('shows the pot holder 9,120 taka short once the tour has started (he paid as they went)', () => {
+    expect(potStatus(ids.sagar, bandarbanExpenses, bandarbanTransfers, '2026-01-01')).toBe(-912000);
+  });
+
+  it('before the tour starts, what the treasurer pays is his own advance and leaves the treasure alone', () => {
+    expect(potStatus(ids.sagar, bandarbanExpenses, bandarbanTransfers, null)).toBe(1396000);
+    expect(potStatus(ids.sagar, bandarbanExpenses, bandarbanTransfers, '2026-01-03')).toBe(1396000);
   });
 });
 

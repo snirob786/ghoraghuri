@@ -23,7 +23,7 @@ export function rowsToPayments(rows: PaymentRow[], total: Paisa | null): Expense
     amount: amounts[i],
     date: r.date,
     kind: r.date > first ? 'balance' : allAtOnce ? 'full' : 'advance',
-    ...(r.from === 'own' ? { from: 'own' as const } : {}),
+    ...(r.from ? { from: r.from } : {}),
   }));
 }
 

@@ -72,7 +72,7 @@ describe('advance payments', () => {
 
   it('the treasurer cash falls only by what the treasurer actually paid', () => {
     const e = expense({ amount: 1000000, payments: [pay('t1', 300000), pay('me', 100000)], shares: {} });
-    expect(potStatus('t1', [e], [])).toBe(-300000);
+    expect(potStatus('t1', [e], [], '2026-01-01')).toBe(-300000);
   });
 
   it('a person breakdown counts what they paid across payments and still equals the balance', () => {

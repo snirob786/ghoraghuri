@@ -13,6 +13,8 @@ describe('edit tour', () => {
   it('changes the name and dates and leaves every balance alone', async () => {
     const { service } = await setupApp();
     const tour = seedBandarban(service);
+    // A started tour keeps its start; mark it not started to move the dates.
+    service.markNotStarted(tour.id);
     const before = service.tourSummary(tour.id).balances;
     service.updateTour(tour.id, { name: '  Sajek  ', startDate: '2026-03-01', endDate: '2026-03-04' });
     expect(service.getTour(tour.id)).toMatchObject({ name: 'Sajek', startDate: '2026-03-01', endDate: '2026-03-04' });

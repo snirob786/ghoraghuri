@@ -42,6 +42,8 @@ async function rangamati() {
   add('Return Train Ticket', 'Transport', 188000, dip, [sagar, dip, ayon, arif], '2026-12-03');
   add('Return Train Ticket', 'Transport', 47000, nirob, [nirob], '2026-12-03');
   add('Comilla Bus Stoppage Sweets', 'Food', 30000, nirob, all, '2026-12-11');
+  // The journey started on the night of 10 Dec: the bookings before it were advances, the sweets came from the treasure.
+  service.restoreJourney(tour.id, new Date(2026, 11, 10, 23, 25).toISOString(), null);
   mockParams = { id: tour.id };
   const show = (el: ReactElement) => render(withInsets(withSnackbar(app.ui(el))));
   return { ...app, tour, ids: { nirob, sagar, dip, ayon, arif }, show };
@@ -55,7 +57,11 @@ describe('the numbers in the screenshots', () => {
     expect(s.due).toBe(1020000);
     expect(s.balances[ids.nirob]).toBe(340000);
     expect(s.balances[ids.ayon]).toBe(-287000);
-    expect(s.pots[ids.nirob]).toBe(-827000);
+    // Ayon's ৳2,000 in, the ৳300 sweets out.
+    expect(s.pots[ids.nirob]).toBe(170000);
+    expect(s.treasureSpent).toBe(30000);
+    // Nirob: bus ৳6,500 + hotel advances ৳2,000 + ৳1,000 + his train ৳470. Arif's resort advance, Dip's tickets.
+    expect(s.advances).toEqual({ [ids.nirob]: 997000, [ids.arif]: 200000, [ids.dip]: 188000 });
   });
 });
 
@@ -70,10 +76,10 @@ describe('the tour list follows the cash book, not an advance used as a budget',
     expect(screen.getByText('Across tours, you are owed ৳3,400')).toBeTruthy();
   });
 
-  it('each row shows what is still due and how much of the cost is paid', async () => {
+  it('each row shows the cash in hand and how much of the cost is paid', async () => {
     const { show } = await rangamati();
     await show(<Tours />);
-    expect(screen.getByLabelText('৳10,200 still due')).toBeTruthy();
+    expect(screen.getByLabelText('৳1,700 in treasure')).toBeTruthy();
     expect(screen.getByText('Paid ৳14,150 of ৳24,350')).toBeTruthy();
     expect(screen.queryByText(/^Over ৳/)).toBeNull();
     expect(screen.queryByText(/Spent ৳24,350 of ৳2,000/)).toBeNull();
@@ -85,30 +91,42 @@ describe('the tour list follows the cash book, not an advance used as a budget',
     expect(screen.getByText(/You are owed ৳3,400 · 10 – 13 Dec 2026|You are owed ৳3,400 · 10 Dec – 13 Dec 2026/)).toBeTruthy();
   });
 
-  it('says the treasurer paid extra, not that money is missing', async () => {
+  it('has no treasurer warning while the treasure holds money', async () => {
     const { show } = await rangamati();
     await show(<Tours />);
-    expect(screen.queryByText('Treasurer is short')).toBeNull();
-    expect(screen.getByText('Treasurer paid ৳8,270 extra')).toBeTruthy();
+    expect(screen.queryByText(/^Treasurer (is short|paid)/)).toBeNull();
   });
 });
 
 describe('Overview', () => {
-  it('each balance row adds up on screen, advances included', async () => {
+  it('leads with the treasure: Ayon\'s ৳2,000 in, the ৳300 sweets out', async () => {
     const { show } = await rangamati();
     await show(<Overview />);
-    // Ayon: 0 paid + 2,000 given - 4,870 share = -2,870. Nirob: 10,270 paid - 2,000 received - 4,870 share = +3,400.
-    expect(screen.getByText('paid ৳0 · gave ৳2,000 · share ৳4,870')).toBeTruthy();
-    expect(screen.getByText('paid ৳10,270 · got ৳2,000 · share ৳4,870')).toBeTruthy();
-    expect(screen.getByText('paid ৳0 · share ৳4,870')).toBeTruthy();
+    expect(screen.getByLabelText('Treasure, ৳1,700, cash in hand')).toBeTruthy();
+    expect(screen.getByLabelText('Into treasure ৳2,000')).toBeTruthy();
+    expect(screen.getByLabelText('Spent from treasure ৳300')).toBeTruthy();
+    expect(screen.getByLabelText('Paid ৳14,150')).toBeTruthy();
+    expect(screen.getByLabelText('Paid as advances ৳13,850')).toBeTruthy();
+    expect(screen.getByLabelText('Due ৳10,200')).toBeTruthy();
+    expect(screen.getByText('Treasurer Nirob holds ৳1,700')).toBeTruthy();
   });
 
-  it('says the treasurer covered the gap from their own money', async () => {
+  it('each balance row adds up on screen: advance + into treasure - share, and the treasurer holds the cash', async () => {
     const { show } = await rangamati();
     await show(<Overview />);
-    expect(screen.queryByText(/is short/)).toBeNull();
-    expect(screen.getByText('Treasurer Nirob paid ৳8,270 more than the tour money')).toBeTruthy();
-    expect(screen.getByText(/choose Own money/)).toBeTruthy();
+    // Ayon: 0 + 2,000 - 4,870 = -2,870. Nirob: 9,970 - 4,870 - 1,700 held = +3,400. Dip: 1,880 - 4,870 = -2,990.
+    expect(screen.getByText('advance ৳0 · into treasure ৳2,000 · share ৳4,870')).toBeTruthy();
+    expect(screen.getByText('advance ৳9,970 · share ৳4,870 · holds ৳1,700')).toBeTruthy();
+    expect(screen.getByText('advance ৳1,880 · share ৳4,870')).toBeTruthy();
+    expect(screen.getByText('advance ৳0 · share ৳4,870')).toBeTruthy();
+  });
+
+  it('lists what is still due, booking by booking', async () => {
+    const { show } = await rangamati();
+    await show(<Overview />);
+    expect(screen.getByRole('header', { name: 'Still due' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Rangadip Resort, ৳7,700 due of ৳10,700' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Parjatan Corporation Hotel, ৳2,500 due of ৳4,500' })).toBeTruthy();
   });
 });
 
