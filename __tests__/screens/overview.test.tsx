@@ -206,13 +206,13 @@ describe('Overview', () => {
     const { service, ui } = await setup();
     mockParams = { id: seedBandarban(service).id };
     await render(ui(<Overview />));
-    expect(screen.getByText('+ Expense')).toBeTruthy();
+    expect(screen.getByText('+ Add')).toBeTruthy();
     const scroll = screen.getByTestId('overview-scroll');
     await act(async () => {
       fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { y: 300, x: 0 }, contentSize: { height: 2000, width: 400 }, layoutMeasurement: { height: 800, width: 400 } } });
     });
-    expect(screen.queryByText('+ Expense')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Add expense' })).toBeTruthy();
+    expect(screen.queryByText('+ Add')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add menu' })).toBeTruthy();
     const header = StyleSheet.flatten(screen.getByTestId('screen-header').props.style);
     expect(header.elevation).toBeGreaterThan(0);
   });
@@ -317,12 +317,13 @@ describe('Overview', () => {
     expect(screen.getAllByText(/^advance ৳/)).toHaveLength(5);
   });
 
-  it('has a + Expense button that opens the expense form', async () => {
+  it('has a + button whose Shared expense opens the expense form', async () => {
     const { service, ui } = await setup();
     const tour = seedBandarban(service);
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    await fireEvent.press(screen.getByRole('button', { name: 'Add expense' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add menu' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Shared expense' }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/expense-form`);
   });
 
