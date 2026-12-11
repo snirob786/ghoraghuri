@@ -1,0 +1,154 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+import ExpenseForm from '../../src/screens/ExpenseForm';
+import MoneyIn from '../../src/screens/MoneyIn';
+import Person from '../../src/screens/Person';
+import { setupApp } from '../helpers/appDb';
+import { withInsets } from '../helpers/safeArea';
+import { withSnackbar } from '../helpers/snackbar';
+
+let mockParams: Record<string, string> = {};
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+jest.mock('../../src/navigation/router', () => ({
+  useRouter: () => mockRouter,
+  useLocalSearchParams: () => mockParams,
+  useFocusEffect: (cb: () => void) => require('react').useEffect(cb, []),
+  usePreventRemove: () => () => {},
+}));
+jest.mock('@react-native-clipboard/clipboard', () => ({ __esModule: true, default: { setString: jest.fn() } }));
+jest.mock('../../src/platform/photos', () => ({
+  pickPhotos: jest.fn(),
+  photoUri: (f: string) => `file:///docs/photos/${f}`,
+  photoExists: jest.fn(() => Promise.resolve(true)),
+}));
+
+/** Rangamati in short: Nirob booked the ৳6,500 bus before the tour; Ayon handed him ৳2,000; ৳300 sweets from the treasure. */
+async function trip() {
+  const app = await setupApp();
+  const { service } = app;
+  const tour = service.startTour('Rangamati', 'Nirob', '2026-12-10', '2026-12-13', true);
+  const nirob = service.tourSummary(tour.id).members[0].id;
+  const ayon = service.addMember(tour.id, 'Ayon Vai', false).id;
+  service.addExpense({ tourId: tour.id, title: 'Bus', category: 'Transport', amount: 650000, payerId: nirob, sharedBy: [nirob, ayon], date: '2026-11-28' });
+  service.restoreJourney(tour.id, new Date(2026, 11, 10, 23, 25).toISOString(), null);
+  service.recordContribution(tour.id, ayon, nirob, 200000, '2026-12-10');
+  service.addExpense({ tourId: tour.id, title: 'Sweets', category: 'Food', amount: 30000, payerId: nirob, sharedBy: [nirob, ayon], date: '2026-12-11' });
+  const show = (el: ReactElement) => render(withInsets(withSnackbar(app.ui(el))));
+  return { ...app, tour, nirob, ayon, show };
+}
+
+beforeEach(() => mockRouter.push.mockClear());
+
+describe('a person page', () => {
+  it('leads with their advance, what they put into the treasure and their share', async () => {
+    const { tour, ayon, nirob, show } = await trip();
+    mockParams = { id: tour.id, memberId: ayon };
+    const first = await show(<Person />);
+    expect(screen.getByLabelText('Advance ৳0')).toBeTruthy();
+    expect(screen.getByLabelText('Into treasure ৳2,000')).toBeTruthy();
+    expect(screen.getByLabelText('Share ৳3,400')).toBeTruthy();
+    first.unmount();
+    mockParams = { id: tour.id, memberId: nirob };
+    await show(<Person />);
+    expect(screen.getByLabelText('Advance ৳6,500')).toBeTruthy();
+  });
+
+  it('for the treasurer, the balance adds up from advances, treasure spending and money received', async () => {
+    const { tour, nirob, show } = await trip();
+    mockParams = { id: tour.id, memberId: nirob };
+    await show(<Person />);
+    // 6,500 advance + 300 from the treasure - 2,000 received into it - 3,400 share = +1,400.
+    expect(screen.getByText('Paid as advances')).toBeTruthy();
+    expect(screen.getByText('+৳6,500')).toBeTruthy();
+    expect(screen.getByText('Paid from the treasure')).toBeTruthy();
+    expect(screen.getByText('+৳300')).toBeTruthy();
+    expect(screen.getByText('Received into the treasure')).toBeTruthy();
+    expect(screen.getByText('−৳2,000')).toBeTruthy();
+    expect(screen.getByText('−৳3,400')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'As treasurer' })).toBeTruthy();
+  });
+
+  it('has a Settle section with a way to Settle up', async () => {
+    const { tour, ayon, show } = await trip();
+    mockParams = { id: tour.id, memberId: ayon };
+    await show(<Person />);
+    expect(screen.getByRole('header', { name: 'Settle' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Settle up' }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/settle`);
+  });
+});
+
+describe('the + button on a person page', () => {
+  const openMenu = async () => fireEvent.press(screen.getByRole('button', { name: 'Add for Ayon Vai' }));
+
+  it('offers the treasure, a shared expense, a personal expense and personal money, each saying where the money goes', async () => {
+    const { tour, ayon, show } = await trip();
+    mockParams = { id: tour.id, memberId: ayon };
+    await show(<Person />);
+    await openMenu();
+    for (const name of ['Add to treasure', 'Shared expense', 'Personal expense', 'Personal money']) {
+      expect(screen.getByRole('button', { name })).toBeTruthy();
+    }
+    expect(screen.getByText(/Goes into the treasure and counts toward their share/)).toBeTruthy();
+    expect(screen.getByText(/Not split, never from the treasure/)).toBeTruthy();
+  });
+
+  it('Add to treasure opens the money form with them as the giver', async () => {
+    const { tour, ayon, show } = await trip();
+    mockParams = { id: tour.id, memberId: ayon };
+    await show(<Person />);
+    await openMenu();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add to treasure' }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/money-in?fromId=${ayon}`);
+  });
+
+  it('the expense choices open the form with them as the payer, personal when asked', async () => {
+    const { tour, ayon, show } = await trip();
+    mockParams = { id: tour.id, memberId: ayon };
+    await show(<Person />);
+    await openMenu();
+    await fireEvent.press(screen.getByRole('button', { name: 'Shared expense' }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/expense-form?payerId=${ayon}`);
+    await openMenu();
+    await fireEvent.press(screen.getByRole('button', { name: 'Personal expense' }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/expense-form?payerId=${ayon}&personal=1`);
+  });
+
+  it('Personal money is set right on the page', async () => {
+    const { service, tour, ayon, show } = await trip();
+    mockParams = { id: tour.id, memberId: ayon };
+    await show(<Person />);
+    await openMenu();
+    await fireEvent.press(screen.getByRole('button', { name: 'Personal money' }));
+    await fireEvent.changeText(screen.getByLabelText('Personal money of Ayon Vai'), '1600');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(service.tourSummary(tour.id).members.find((m) => m.id === ayon)!.personalFund).toBe(160000);
+    expect(screen.getByText('Personal money: ৳1,600 left of ৳1,600')).toBeTruthy();
+  });
+
+  it('is not offered for someone removed from the tour', async () => {
+    const { service, tour, show } = await trip();
+    const temp = service.addMember(tour.id, 'Temp', false).id;
+    service.removeMember(tour.id, temp);
+    mockParams = { id: tour.id, memberId: temp };
+    await show(<Person />);
+    expect(screen.queryByRole('button', { name: 'Add for Temp' })).toBeNull();
+  });
+});
+
+describe('forms opened from a person', () => {
+  it('the expense form starts with them as the payer, and as personal when asked', async () => {
+    const { tour, ayon, show } = await trip();
+    mockParams = { id: tour.id, payerId: ayon, personal: '1' };
+    await show(<ExpenseForm />);
+    expect(screen.getByLabelText('Personal expense').props.value).toBe(true);
+    expect(screen.getByRole('button', { name: 'Paid by Ayon Vai' }).props.accessibilityState.selected).toBe(true);
+  });
+
+  it('the money form starts with them as the giver', async () => {
+    const { tour, ayon, show } = await trip();
+    mockParams = { id: tour.id, fromId: ayon };
+    await show(<MoneyIn />);
+    expect(screen.getByRole('button', { name: 'Given by Ayon Vai' }).props.accessibilityState.selected).toBe(true);
+  });
+});

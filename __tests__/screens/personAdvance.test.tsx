@@ -41,13 +41,13 @@ describe('the advance list on a person page', () => {
   it('removes an advance after asking, and the put-in figure and list follow', async () => {
     const { show, service, tour } = await trip();
     await show();
-    expect(screen.getByLabelText('Put in ৳3,000')).toBeTruthy();
+    expect(screen.getByLabelText('Into treasure ৳3,000')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: REMOVE }));
     expect(screen.getByText('Remove this from the budget?')).toBeTruthy();
     expect(service.tourSummary(tour.id).budget.total).toBe(300000);
     await fireEvent.press(screen.getByRole('button', { name: 'Yes, delete' }));
     expect(service.tourSummary(tour.id).budget.total).toBe(0);
-    expect(screen.getByLabelText('Put in ৳0')).toBeTruthy();
+    expect(screen.getByLabelText('Into treasure ৳0')).toBeTruthy();
     expect(screen.queryByText('Money given and received')).toBeNull();
   });
 
