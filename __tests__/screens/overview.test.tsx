@@ -54,6 +54,8 @@ function seedBandarban(svc: ReturnType<typeof createTourService>) {
       customShares: Object.fromEntries(Object.entries(e.shares).map(([k, v]) => [idMap[k], v])), date: e.date,
     });
   }
+  // Bandarban was paid as they went: the journey ran from the first day, so Sagar Da's payments come from the treasure.
+  svc.restoreJourney(tour.id, new Date(2026, 0, 1, 8, 0).toISOString(), new Date(2026, 0, 3, 20, 0).toISOString());
   return tour;
 }
 
@@ -65,7 +67,7 @@ describe('Overview', () => {
     const tour = seedBandarban(service);
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    expect(screen.getByLabelText(/^Tour balance, /)).toBeTruthy();
+    expect(screen.getByLabelText(/^Treasure, /)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Settle up' }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/settle`);
   });
@@ -75,7 +77,7 @@ describe('Overview', () => {
     const tour = seedBandarban(service);
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    await fireEvent.press(screen.getByRole('button', { name: 'Add to tour budget' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add to treasure' }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/money-in`);
   });
 
@@ -148,7 +150,7 @@ describe('Overview', () => {
     expect(screen.queryByText('Not set')).toBeNull();
     expect(screen.getByLabelText('Total cost ৳10')).toBeTruthy();
     expect(screen.getByLabelText('Paid ৳10')).toBeTruthy();
-    expect(screen.getByLabelText('Tour balance, ৳0, no tour money in hand')).toBeTruthy();
+    expect(screen.getByLabelText('Treasure, ৳0, no cash in hand')).toBeTruthy();
   });
 
   it('keeps put-in and personal money off the Overview; they live on the person page', async () => {
@@ -169,7 +171,7 @@ describe('Overview', () => {
     await render(ui(<Overview />));
     expect(screen.getByLabelText('Total cost ৳23,080')).toBeTruthy();
     expect(screen.getByLabelText(/^Paid ৳/)).toBeTruthy();
-    expect(screen.getByLabelText(/^Tour balance, /)).toBeTruthy();
+    expect(screen.getByLabelText(/^Treasure, /)).toBeTruthy();
     expect(screen.queryByText('Budget')).toBeNull();
   });
 
@@ -192,10 +194,10 @@ describe('Overview', () => {
     const { service, ui } = await setup();
     mockParams = { id: seedBandarban(service).id };
     await render(ui(<Overview />));
-    expect(screen.getByRole('header', { name: 'Tour money' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Treasure' })).toBeTruthy();
     expect(screen.getByText(/^From \d+ (person|people)/)).toBeTruthy();
-    const button = screen.getByRole('button', { name: 'Add to tour budget' });
-    expect(screen.getByText('Add to tour budget')).toBeTruthy();
+    const button = screen.getByRole('button', { name: 'Add to treasure' });
+    expect(screen.getByText('Add to treasure')).toBeTruthy();
     await fireEvent.press(button);
     expect(mockRouter.push).toHaveBeenCalledWith(expect.stringMatching(/\/money-in$/));
   });
@@ -219,7 +221,7 @@ describe('Overview', () => {
     const { service, ui } = await setup();
     mockParams = { id: seedBandarban(service).id };
     await render(ui(<Overview />));
-    expect(screen.getByText('Treasurer Sagar Da paid ৳9,120 more than the tour money')).toBeTruthy();
+    expect(screen.getByText('Treasurer Sagar Da paid ৳9,120 more than the treasure held')).toBeTruthy();
   });
 
   it('shows a pot shortfall in the banner style, not small red text', async () => {
@@ -273,7 +275,7 @@ describe('Overview', () => {
     // The first expense opens the form itself, not the Expenses tab.
     await fireEvent.press(screen.getByRole('button', { name: 'Add first expense' }));
     expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/expense-form`);
-    await fireEvent.press(screen.getByRole('button', { name: 'Add to tour budget' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add to treasure' }));
     expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/money-in`);
   });
 
@@ -308,9 +310,11 @@ describe('Overview', () => {
         .tourSummary(mockParams.id)
         .expenses.filter((e) => e.payerId === service.tourSummary(mockParams.id).members.find((m) => m.name === name)!.id)
         .reduce((s, e) => s + e.amount, 0);
+    // Sagar Da paid everything from the treasure during the tour, so none of it is his advance; the treasure is short.
     expect(paid('Sagar Da')).toBeGreaterThan(0);
-    expect(screen.getByText(new RegExp(`^paid ${formatTaka(paid('Sagar Da'))} · got ৳[0-9,]+ · share ৳`))).toBeTruthy();
-    expect(screen.getAllByText(/^paid ৳/)).toHaveLength(5);
+    expect(screen.getByText(/^advance ৳0 · share ৳[0-9,]+ · treasure short ৳9,120$/)).toBeTruthy();
+    expect(screen.getAllByText(/^advance ৳0 · into treasure ৳[0-9,]+ · share ৳/)).toHaveLength(4);
+    expect(screen.getAllByText(/^advance ৳/)).toHaveLength(5);
   });
 
   it('has a + Expense button that opens the expense form', async () => {
@@ -334,10 +338,10 @@ describe('Overview', () => {
     expect(screen.getByText('Total ৳0')).toBeTruthy();
     // Sagar's row reads +৳500 and the tour balance ৳500: the advance is in and nothing is due.
     expect(screen.getAllByText(/\+৳500/)).toHaveLength(1);
-    expect(screen.getByLabelText('Tour balance, ৳500, tour money in hand')).toBeTruthy();
+    expect(screen.getByLabelText('Treasure, ৳500, cash in hand')).toBeTruthy();
     expect(screen.getByText(/−৳500/)).toBeTruthy();
     expect(screen.getByText('Treasurer Sagar Da holds ৳500')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add to tour budget' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add to treasure' })).toBeTruthy();
   });
 
   it('keeps showing balances when every expense is deleted but money in remains', async () => {
@@ -347,7 +351,7 @@ describe('Overview', () => {
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
     expect(screen.queryByText(/No expenses/)).toBeNull();
-    expect(screen.getByLabelText('Tour balance, ৳13,960, tour money in hand')).toBeTruthy();
+    expect(screen.getByLabelText('Treasure, ৳13,960, cash in hand')).toBeTruthy();
     expect(screen.getByText('Treasurer Sagar Da holds ৳13,960')).toBeTruthy();
   });
 
@@ -367,7 +371,7 @@ describe('Overview', () => {
     for (const p of service.tourSummary(tour.id).payments) service.recordPayment(tour.id, p.fromId, p.toId, p.amount, '2026-02-02');
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    expect(screen.getByLabelText(/^Tour balance, /)).toBeTruthy();
+    expect(screen.getByLabelText(/^Treasure, /)).toBeTruthy();
     expect(screen.queryByText(/Treasurer/)).toBeNull();
   });
 
@@ -479,8 +483,8 @@ describe('tour balance', () => {
     const s = service.tourSummary(tour.id);
     expect(s.due).toBe(0);
     expect(treasureLeft(s)).toBe(0);
-    expect(screen.getByLabelText(`Tour balance, minus ${formatTaka(-tourMoney(s))}, paid beyond the advances`)).toBeTruthy();
-    expect(screen.getByLabelText(`Advance in ${formatTaka(s.budget.total)}`)).toBeTruthy();
+    expect(screen.getByLabelText(`Treasure, minus ${formatTaka(-tourMoney(s))}, short: more paid from it than came in`)).toBeTruthy();
+    expect(screen.getByLabelText(`Into treasure ${formatTaka(s.budget.total)}`)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'See how it adds up' })).toBeNull();
     expect(screen.queryByLabelText(/^You (owe|are owed) /)).toBeNull();
   });
@@ -493,13 +497,13 @@ describe('tour balance', () => {
     service.addExpense({ tourId: tour.id, title: 'Hotel', category: 'Stay', amount: 400000, sharedBy: [nirob], date: '2026-03-02', payments: [] });
     mockParams = { id: tour.id };
     const view = await render(ui(<Overview />));
-    expect(screen.getByLabelText('Tour balance, ৳0, no tour money in hand')).toBeTruthy();
+    expect(screen.getByLabelText('Treasure, ৳0, no cash in hand')).toBeTruthy();
     expect(screen.getByLabelText('Due ৳4,000')).toBeTruthy();
     expect(screen.queryByText('−৳4,000')).toBeNull();
     service.recordContribution(tour.id, nirob, nirob, 300000, '2026-03-03');
     view.unmount();
     await render(ui(<Overview />));
-    expect(screen.getByLabelText('Tour balance, ৳3,000, tour money in hand')).toBeTruthy();
+    expect(screen.getByLabelText('Treasure, ৳3,000, cash in hand')).toBeTruthy();
     expect(screen.getByLabelText('Due ৳4,000')).toBeTruthy();
   });
 });

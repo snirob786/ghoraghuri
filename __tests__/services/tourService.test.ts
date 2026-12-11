@@ -37,6 +37,8 @@ async function seedBandarban() {
     });
     expenseIds.push(x.id);
   }
+  // Bandarban was paid as they went: the journey ran from the first day, so Sagar Da's payments come from the treasure.
+  svc.restoreJourney(tour.id, new Date(2026, 0, 1, 8, 0).toISOString(), new Date(2026, 0, 3, 20, 0).toISOString());
   return { ...ctx, tour, idMap, expenseIds };
 }
 

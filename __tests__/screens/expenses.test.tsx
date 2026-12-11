@@ -59,6 +59,8 @@ function seedBandarban(svc: Svc) {
       customShares: Object.fromEntries(Object.entries(e.shares).map(([k, v]) => [idMap[k], v])), date: e.date,
     });
   }
+  // Bandarban was paid as they went: the journey ran from the first day, so Sagar Da's payments come from the treasure.
+  svc.restoreJourney(tour.id, new Date(2026, 0, 1, 8, 0).toISOString(), new Date(2026, 0, 3, 20, 0).toISOString());
   return tour;
 }
 
@@ -442,7 +444,8 @@ describe('Expenses list', () => {
   it('shows rows with payer, split count and amount', async () => {
     await openList();
     expect(screen.getByText('Resort')).toBeTruthy();
-    expect(screen.getAllByText('Sagar Da paid · shared by 5').length).toBeGreaterThan(0);
+    // Sagar Da is the treasurer and paid during the tour, so each row says it came from the treasure.
+    expect(screen.getAllByText('Sagar Da paid from treasure · shared by 5').length).toBeGreaterThan(0);
     expect(screen.queryByText(/split \d/)).toBeNull();
     expect(screen.getByText('৳7,000')).toBeTruthy();
     expect(screen.queryByText('edited')).toBeNull();

@@ -47,6 +47,8 @@ function seedBandarban(svc: ReturnType<typeof createTourService>) {
       customShares: Object.fromEntries(Object.entries(e.shares).map(([k, v]) => [idMap[k], v])), date: e.date,
     });
   }
+  // Bandarban was paid as they went: the journey ran from the first day, so Sagar Da's payments come from the treasure.
+  svc.restoreJourney(tour.id, new Date(2026, 0, 1, 8, 0).toISOString(), new Date(2026, 0, 3, 20, 0).toISOString());
   return tour;
 }
 
@@ -124,7 +126,7 @@ describe('Tours list', () => {
     const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
     const pot = service.addMember(tour.id, 'Sagar Da', true);
     const owner = service.tourSummary(tour.id).members[0];
-    service.recordContribution(tour.id, owner.id, pot.id, 100000, '2026-03-02');
+    // Nothing in the treasure, so the row shows what is still due.
     service.addExpense({
       tourId: tour.id, title: 'Boat', category: 'Transport', amount: 150000, sharedBy: [owner.id, pot.id], date: '2026-03-02',
       payments: [{ payerId: pot.id, amount: 100000, date: '2026-03-02', kind: 'advance' }],
@@ -134,12 +136,14 @@ describe('Tours list', () => {
     expect(screen.getByText('Paid ৳1,000 of ৳1,500')).toBeTruthy();
   });
 
-  it('notes when the treasurer paid more than the tour money', async () => {
+  it('notes when the treasurer paid more than the treasure held', async () => {
     const { service, ui } = await setup();
     const tour = service.startTour('Trip', 'Nirob', '2026-03-01');
     const pot = service.addMember(tour.id, 'Sagar Da', true);
     const owner = service.tourSummary(tour.id).members[0];
     service.recordContribution(tour.id, owner.id, pot.id, 1000, '2026-03-02');
+    // Paid during the tour, so it comes out of the treasure.
+    service.restoreJourney(tour.id, new Date(2026, 2, 1, 9, 0).toISOString(), null);
     service.addExpense({ tourId: tour.id, title: 'Boat', category: 'Transport', amount: 5000, payerId: pot.id, sharedBy: [owner.id, pot.id], date: '2026-03-02' });
     await render(ui(<Tours />));
     expect(screen.getByText('Treasurer paid ৳40 extra')).toBeTruthy();

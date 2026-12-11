@@ -61,6 +61,8 @@ function seedBandarban(svc: Svc) {
       customShares: Object.fromEntries(Object.entries(e.shares).map(([k, v]) => [idMap[k], v])), date: e.date,
     });
   }
+  // Bandarban was paid as they went: the journey ran from the first day, so Sagar Da's payments come from the treasure.
+  svc.restoreJourney(tour.id, new Date(2026, 0, 1, 8, 0).toISOString(), new Date(2026, 0, 3, 20, 0).toISOString());
   return tour;
 }
 
@@ -262,8 +264,8 @@ describe('Forms sit inside the safe area', () => {
     await render(withInsets(ui(<MoneyIn />)));
     expect(StyleSheet.flatten(screen.getByTestId('form-footer').props.style).paddingBottom).toBe(testInsets.bottom + space.lg);
     expect(StyleSheet.flatten(screen.getByTestId('screen-header').props.style).paddingTop).toBe(testInsets.top + space.md);
-    expect(screen.getByRole('header', { name: 'Add to tour budget' })).toBeTruthy();
-    expect(screen.getByText('Kept by the treasurer, who can add their own money too.')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Add to treasure' })).toBeTruthy();
+    expect(screen.getByText('Cash handed to the treasurer, who pays from it during the tour.')).toBeTruthy();
   });
 
   it('keeps the 40px amount readable at large text sizes', async () => {
@@ -280,7 +282,7 @@ describe('Forms sit inside the safe area', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Given by Nirob' }));
     await fireEvent.changeText(screen.getByLabelText('Amount'), '3,560');
     await fireEvent.press(saveButton());
-    expect(screen.getByText('Added to tour budget · ৳3,560')).toBeTruthy();
+    expect(screen.getByText('Added to treasure · ৳3,560')).toBeTruthy();
     expect(screen.getByTestId('snackbar').props.accessibilityLiveRegion).toBe('polite');
   });
 });

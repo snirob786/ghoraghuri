@@ -14,9 +14,10 @@ function budgetOf(expenses: Expense[], transfers: typeof bandarbanTransfers) {
 function summarise(members: Member[], expenses: Expense[], transfers = bandarbanTransfers): TourSummary {
   const { balances, due, addsUp } = computeBalances(members, expenses, transfers);
   const pots: Record<string, number> = {};
-  for (const m of members) if (m.isPotHolder) pots[m.id] = potStatus(m.id, expenses, transfers);
+  // Bandarban was paid as they went, from the first day of the tour.
+  for (const m of members) if (m.isPotHolder) pots[m.id] = potStatus(m.id, expenses, transfers, '2026-01-01');
   return {
-    members, expenses, transfers, balances, due, addsUp, pots, personalExpenses: [], personal: {}, contributed: {}, waiting: { expenses: [], transfers: [] }, budget: budgetOf(expenses, transfers),
+    members, expenses, transfers, balances, due, addsUp, pots, personalExpenses: [], personal: {}, contributed: {}, treasureSince: '2026-01-01', advances: {}, treasureSpent: 0, waiting: { expenses: [], transfers: [] }, budget: budgetOf(expenses, transfers),
     needsPayer: expenses.filter((e) => e.payerId === null),
     payments: addsUp ? settlePayments(balances) : [],
     settled: false, reopened: false,
@@ -192,7 +193,7 @@ describe('treasureLeft', () => {
 
 describe('tourBalance', () => {
   // The tour money in hand; what is due to sellers never changes it.
-  it('is the tour money in hand', () => {
+  it('is the in treasure', () => {
     expect(tourBalance(300000)).toBe(300000);
   });
 

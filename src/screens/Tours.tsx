@@ -32,7 +32,7 @@ interface TourRow {
 function TourFigure({ cost, settled }: { cost: TourRow['cost']; settled: boolean }) {
   if (cost.treasure > 0) {
     const amount = formatTaka(cost.treasure);
-    return <Text accessibilityLabel={`${amount} tour money in hand`} style={styles.figure}>{`${amount} in hand`}</Text>;
+    return <Text accessibilityLabel={`${amount} in treasure`} style={styles.figure}>{`${amount} in hand`}</Text>;
   }
   if (cost.due > 0) {
     const amount = formatTaka(cost.due);

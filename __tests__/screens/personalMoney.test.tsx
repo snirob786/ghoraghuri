@@ -120,7 +120,7 @@ describe('Overview and list', () => {
     expect(screen.getByLabelText('Tour cost')).toBeTruthy();
     expect(screen.getByLabelText('Total cost ৳1,200')).toBeTruthy();
     expect(screen.getByLabelText('Paid ৳1,200')).toBeTruthy();
-    expect(screen.getByLabelText(/^Tour balance, /)).toBeTruthy();
+    expect(screen.getByLabelText(/^Treasure, /)).toBeTruthy();
     expect(screen.getByText(/৳5,000 in/)).toBeTruthy();
     // Put-in and personal money are details: they live on the person page, not the Overview.
     expect(screen.queryByText('You put in')).toBeNull();
@@ -147,20 +147,20 @@ describe('Individual tour-budget figure vs personal money', () => {
     expect(s.personal[ayon].fund).toBe(70000); // untouched by budget contributions
 
     await render(ui(<People />));
-    expect(screen.getByText('Put into tour budget: ৳2,500')).toBeTruthy();
-    expect(screen.getByText('Put into tour budget: ৳1,000')).toBeTruthy();
+    expect(screen.getByText('Into treasure: ৳2,500')).toBeTruthy();
+    expect(screen.getByText('Into treasure: ৳1,000')).toBeTruthy();
     expect(screen.getByText('Personal money: ৳700 left of ৳700')).toBeTruthy();
   });
 });
 
 describe('Overview puts the summary before the details', () => {
-  it('reads the tour balance first, then paid and total cost, before the expense summary and balances', async () => {
+  it('reads the treasure first, then paid and total cost, before the expense summary and balances', async () => {
     const { service, ui, tour, nirob, ayon } = await setup();
     service.recordContribution(tour.id, ayon, nirob, 100000, '2026-01-02');
     service.addExpense({ tourId: tour.id, title: 'Jeep', category: 'Transport', amount: 150000, payerId: nirob, sharedBy: [nirob, ayon], date: '2026-01-02' });
     await render(ui(<Overview />));
     const order = screen.getAllByText(/./).map((n) => [n.props.children].flat().join(''));
-    const at = ['Tour balance', 'Paid', 'Total cost', 'Expense summary', 'Balances'].map((s) => order.indexOf(s));
+    const at = ['Treasure', 'Into treasure', 'Paid', 'Total cost', 'Expense summary', 'Balances'].map((s) => order.indexOf(s));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });
@@ -177,6 +177,6 @@ it("People shows a person's money before the buttons that act on them", async ()
   const { service, ui, tour, nirob } = await setup();
   service.recordContribution(tour.id, nirob, nirob, 100000, '2026-01-02');
   await render(ui(<People />));
-  const order = screen.getAllByText(/^(Put into tour budget|Edit$)/).map((n) => String(n.props.children));
-  expect(order[0]).toMatch(/^Put into tour budget/);
+  const order = screen.getAllByText(/^(Into treasure|Edit$)/).map((n) => String(n.props.children));
+  expect(order[0]).toMatch(/^Into treasure/);
 });

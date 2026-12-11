@@ -49,7 +49,7 @@ describe('the tour heading leads with the tour balance, paid and total cost', ()
   it('Overview shows the tour balance, what is paid and the total cost, with every expense in the total', async () => {
     const { show } = await tripWithHotels();
     await show(<Overview />);
-    expect(screen.getByLabelText(/^Tour balance, /)).toBeTruthy();
+    expect(screen.getByLabelText(/^Treasure, /)).toBeTruthy();
     expect(screen.getByLabelText('Paid ৳8,000')).toBeTruthy();
     expect(screen.getByLabelText('Total cost ৳17,000')).toBeTruthy();
   });
@@ -95,8 +95,8 @@ describe('the tour heading leads with the tour balance, paid and total cost', ()
   it('each tour row shows the tour balance: the treasure while it holds money', async () => {
     const { show } = await tripWithHotels();
     await show(<Tours />);
-    // ৳20,000 handed to Sagar Da, who paid ৳3,000 of it out.
-    expect(screen.getByLabelText('৳17,000 tour money in hand')).toBeTruthy();
+    // ৳20,000 handed to Sagar Da. His ৳3,000 of bookings were paid before the tour started, so they are his advances.
+    expect(screen.getByLabelText('৳20,000 in treasure')).toBeTruthy();
     expect(screen.getByText('Paid ৳8,000 of ৳17,000')).toBeTruthy();
   });
 
@@ -127,58 +127,59 @@ describe('the tour heading leads with the tour balance, paid and total cost', ()
     expect(screen.getByText('You owe ৳1,000 · 1 Jan 2026')).toBeTruthy();
   });
 
-  it('Overview says the tour balance once', async () => {
+  it('Overview says the treasure once', async () => {
     const { show } = await tripWithHotels();
     await show(<Overview />);
-    expect(screen.getAllByLabelText(/^Tour balance/)).toHaveLength(1);
+    expect(screen.getAllByLabelText(/^Treasure, /)).toHaveLength(1);
   });
 
   it('the paid figure never goes below zero', async () => {
-    await render(<CostSummary advance={0} treasure={0} spent={50000} due={80000} />);
+    await render(<CostSummary treasureIn={0} treasureSpent={0} advances={0} treasure={0} spent={50000} due={80000} />);
     expect(screen.getByLabelText('Paid ৳0')).toBeTruthy();
   });
 
   it('shows no road before anything costs money', async () => {
-    await render(<CostSummary advance={0} treasure={0} spent={0} due={0} />);
+    await render(<CostSummary treasureIn={0} treasureSpent={0} advances={0} treasure={0} spent={0} due={0} />);
     expect(screen.queryByTestId('rickshaw-road', { includeHiddenElements: true })).toBeNull();
   });
 
   it('puts the rickshaw on the road once there is a cost', async () => {
-    await render(<CostSummary advance={0} treasure={0} spent={1700000} due={900000} />);
+    await render(<CostSummary treasureIn={0} treasureSpent={0} advances={800000} treasure={0} spent={1700000} due={900000} />);
     expect(screen.getByTestId('rickshaw-road', { includeHiddenElements: true })).toBeTruthy();
   });
 });
 
 describe('the tour balance is the tour money in hand, never what is due', () => {
   // Cost ৳17,000 with ৳9,000 still due, so ৳8,000 is paid. The advance is the money people put in.
+  // ৳8,000 paid: ৳1,000 from the treasure and ৳7,000 as advances.
   const panel = (treasure: number, advance = 300000) =>
-    render(<CostSummary advance={advance} treasure={treasure} spent={1700000} due={900000} />);
+    render(<CostSummary treasureIn={advance} treasureSpent={100000} advances={700000} treasure={treasure} spent={1700000} due={900000} />);
 
   it('is a green figure with the words while tour money is in hand, even with dues outstanding', async () => {
     await panel(300000);
-    expect(screen.getByLabelText('Tour balance, ৳3,000, tour money in hand')).toBeTruthy();
+    expect(screen.getByLabelText('Treasure, ৳3,000, cash in hand')).toBeTruthy();
     const figure = StyleSheet.flatten(screen.getAllByText('৳3,000')[0].props.style);
     expect(figure.color).toBe(colors.getsOnTeal);
     expect(figure.fontSize).toBeGreaterThan(18);
-    expect(screen.getByText('tour money in hand')).toBeTruthy();
+    expect(screen.getByText('cash in hand')).toBeTruthy();
   });
 
   it('is ৳0, not minus what is due, when no tour money is in hand', async () => {
     await panel(0, 0);
-    expect(screen.getByLabelText('Tour balance, ৳0, no tour money in hand')).toBeTruthy();
+    expect(screen.getByLabelText('Treasure, ৳0, no cash in hand')).toBeTruthy();
     expect(screen.queryByText(/^[+−]৳/)).toBeNull();
     expect(screen.getByLabelText('Due ৳9,000')).toBeTruthy();
   });
 
   it('is a red minus when more was paid from the tour money than the advances recorded', async () => {
     await panel(-827000, 200000);
-    expect(screen.getByLabelText('Tour balance, minus ৳8,270, paid beyond the advances')).toBeTruthy();
+    expect(screen.getByLabelText('Treasure, minus ৳8,270, short: more paid from it than came in')).toBeTruthy();
     expect(StyleSheet.flatten(screen.getByText('−৳8,270').props.style).color).toBe(colors.owesOnTeal);
   });
 
-  it('lists advance in, paid, due and total cost as plain rows', async () => {
+  it('lists the treasure rows, then paid, advances, due and total cost as plain rows', async () => {
     await panel(300000);
-    for (const label of ['Advance in ৳3,000', 'Paid ৳8,000', 'Due ৳9,000', 'Total cost ৳17,000']) {
+    for (const label of ['Into treasure ৳3,000', 'Spent from treasure ৳1,000', 'Paid ৳8,000', 'Paid as advances ৳7,000', 'Due ৳9,000', 'Total cost ৳17,000']) {
       expect(screen.getByLabelText(label)).toBeTruthy();
     }
     for (const value of ['৳3,000', '৳8,000', '৳9,000', '৳17,000']) {
@@ -188,7 +189,7 @@ describe('the tour balance is the tour money in hand, never what is due', () => 
 
   it('keeps the rows in cash-book order', async () => {
     await panel(300000);
-    const order = screen.getAllByText(/^(Advance in|Paid|Due|Total cost)$/).map((n) => String(n.props.children));
-    expect(order).toEqual(['Advance in', 'Paid', 'Due', 'Total cost']);
+    const order = screen.getAllByText(/^(Into treasure|Spent from treasure|Paid|Paid as advances|Due|Total cost)$/).map((n) => String(n.props.children));
+    expect(order).toEqual(['Into treasure', 'Spent from treasure', 'Paid', 'Paid as advances', 'Due', 'Total cost']);
   });
 });
