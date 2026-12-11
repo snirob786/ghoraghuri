@@ -169,6 +169,30 @@ export default function Settle() {
         <Text accessibilityRole="alert" style={styles.warning}>{`Balances do not add up by ${formatTaka(imbalance)}`}</Text>
       )}
 
+      <View style={styles.paid}>
+        <Text accessibilityRole="header" style={styles.section}>Everyone</Text>
+        {members.filter((m) => !m.removed || (balances[m.id] ?? 0) !== 0).map((m) => {
+          const b = balances[m.id] ?? 0;
+          const status = summary.settled
+            ? 'Settled'
+            : b === 0
+              ? (paid.some((t) => t.fromId === m.id || t.toId === m.id) ? 'Settled' : 'Even')
+              : b < 0
+                ? `Pays ${formatTaka(-b)}`
+                : `Gets ${formatTaka(b)}`;
+          return (
+            <ListRow
+              key={m.id}
+              title={m.isOwner ? `${m.name} (you)` : m.name}
+              subtitle={status}
+              accessibilityLabel={`${m.name}, ${status}, details`}
+              right={<Money value={b} signed settled={summary.settled} />}
+              onPress={() => router.push(`/tour/${id}/person?memberId=${m.id}`)}
+            />
+          );
+        })}
+      </View>
+
       {paid.length > 0 ? (
         <View style={styles.paid}>
           <Text style={styles.section}>Paid</Text>

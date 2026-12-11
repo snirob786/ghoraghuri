@@ -508,9 +508,10 @@ describe('Expenses list', () => {
     expect(order).toEqual(['Today', 'Yesterday', '2 Jan 2026']);
   });
 
-  it('opens the form from the + Expense button and from a row', async () => {
+  it('opens the form from the + button and from a row', async () => {
     const { tour } = await openList();
-    await fireEvent.press(screen.getByRole('button', { name: 'Add expense' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add menu' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Shared expense' }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/expense-form`);
     await fireEvent.press(screen.getByText('Resort'));
     expect(mockRouter.push).toHaveBeenLastCalledWith(
