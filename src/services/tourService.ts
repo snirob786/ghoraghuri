@@ -1,6 +1,6 @@
 import type { ActivityEntry, Repo } from '../db/repo';
 import { now, isRealDate } from '../features/expenses/dates';
-import { computeBalances, expensesNeedingPayer, potStatus } from '../money/balances';
+import { computeBalances, expensesNeedingPayer, paidFromOf, potStatus } from '../money/balances';
 import { checkPayments, paymentsOf } from '../money/payments';
 import { settlePayments } from '../money/settle';
 import type { Payment } from '../money/settle';
@@ -40,6 +40,13 @@ export class MemberHasBalanceError extends Error {
   }
 }
 
+/** The phone's local day (YYYY-MM-DD) of a stored moment, so a tour started at 11 pm counts from that evening's date. */
+function localDay(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 export interface ExpenseInput {
   tourId: string;
   title: string;
@@ -71,8 +78,17 @@ export interface TourSummary {
   pots: Record<string, Paisa>;
   /** The tour budget: money added to it, what shared expenses have used, and what is left. */
   budget: { total: Paisa; spent: Paisa; left: Paisa };
-  /** What each person has put into the tour budget (their own figure, apart from personal money). */
+  /** What each person has put into the treasure (their own figure, apart from personal money). */
   contributed: Record<string, Paisa>;
+  /**
+   * The local day the tour started, or null before it starts. A treasurer's payment from that day on comes from the
+   * treasure unless marked as an advance; one before it is their own advance.
+   */
+  treasureSince: string | null;
+  /** What each person paid sellers themselves (bookings, or anything not from the treasure): their advances. */
+  advances: Record<string, Paisa>;
+  /** What the treasurers paid sellers out of the treasure. */
+  treasureSpent: Paisa;
   /** Personal expenses (not in `expenses`, balances or totals). */
   personalExpenses: Expense[];
   /** Each person's own money for this tour: what they set aside, spent on personal expenses, and left. */
@@ -145,7 +161,7 @@ export function createTourService(repo: Repo) {
         throw new ValidationError('Each payment must be an advance, a balance or paid in full.');
       }
       if (!paying.every((q) => q.from === undefined || q.from === 'tour' || q.from === 'own')) {
-        throw new ValidationError('Each payment comes from the tour money or the payer\'s own money.');
+        throw new ValidationError('Each payment is from the treasure or the payer\'s own advance.');
       }
       if (!paying.every((q) => usable(q.payerId))) throw new ValidationError('The payer is not a member of this tour.');
     } else if (!usable(input.payerId!)) throw new ValidationError('The payer is not a member of this tour.');
@@ -579,8 +595,19 @@ export function createTourService(repo: Repo) {
       const expenses = everyExpense.filter((e) => e.personalOf === null);
       const personalExpenses = everyExpense.filter((e) => e.personalOf !== null);
       const { balances, due, addsUp } = computeBalances(members, expenses, transfers);
+      const tour = repo.getTour(tourId);
+      const treasureSince = tour?.startedAt ? localDay(tour.startedAt) : null;
       const pots: Record<string, Paisa> = {};
-      for (const m of members) if (m.isPotHolder) pots[m.id] = potStatus(m.id, expenses, transfers);
+      for (const m of members) if (m.isPotHolder) pots[m.id] = potStatus(m.id, expenses, transfers, treasureSince);
+      const holds = new Set(members.filter((m) => m.isPotHolder).map((m) => m.id));
+      const advances: Record<string, Paisa> = {};
+      let treasureSpent = 0;
+      for (const e of expenses) {
+        for (const p of paymentsOf(e)) {
+          if (paidFromOf(p, holds.has(p.payerId), treasureSince) === 'tour') treasureSpent += p.amount;
+          else advances[p.payerId] = (advances[p.payerId] ?? 0) + p.amount;
+        }
+      }
       const removedIds = new Set(members.filter((m) => m.removed).map((m) => m.id));
       const needsPayer = [
         ...expensesNeedingPayer(expenses),
@@ -599,6 +626,7 @@ export function createTourService(repo: Repo) {
       const hasPayment = transfers.some((t) => t.kind === 'payment');
       return {
         members, expenses, transfers, balances, due, addsUp, pots, needsPayer, personalExpenses, personal, contributed, waiting,
+        treasureSince, advances, treasureSpent,
         budget: { total, spent, left: total - spent },
         // Settling waits until the sellers are paid: while something is still due, who owes whom is not final.
         payments: addsUp && due === 0 ? settlePayments(balances) : [],

@@ -198,7 +198,7 @@ export default function People() {
                   m.isOwner && 'Owner',
                   m.isPotHolder && 'Treasurer',
                   balanceWords(summary.balances[m.id] ?? 0, summary.settled),
-                  (summary.contributed[m.id] ?? 0) > 0 && `Put into tour budget: ${formatTaka(summary.contributed[m.id])}`,
+                  (summary.contributed[m.id] ?? 0) > 0 && `Into treasure: ${formatTaka(summary.contributed[m.id])}`,
                   personalMoneyText(summary.personal[m.id]),
                 ].filter(Boolean).join(', '),
               }}
@@ -226,7 +226,7 @@ export default function People() {
               <Icon icon={ChevronRight} color={colors.muted} />
             </Pressable>
             {(summary.contributed[m.id] ?? 0) > 0 && editId !== m.id ? (
-              <Text style={[text.small, styles.personalLine]}>{`Put into tour budget: ${formatTaka(summary.contributed[m.id])}`}</Text>
+              <Text style={[text.small, styles.personalLine]}>{`Into treasure: ${formatTaka(summary.contributed[m.id])}`}</Text>
             ) : null}
             {editId !== m.id && personalMoneyText(summary.personal[m.id]) ? (
               <Text style={[text.small, styles.personalLine]}>{personalMoneyText(summary.personal[m.id])}</Text>

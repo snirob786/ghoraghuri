@@ -53,7 +53,7 @@ export default function Settle() {
     return (
       <View style={styles.screen}>
         {header}
-        <EmptyState title="Nothing to settle yet" body="Add an expense or add to the tour budget first, then come back to even everyone out.">
+        <EmptyState title="Nothing to settle yet" body="Add an expense or add to the treasure first, then come back to even everyone out.">
           <Button title="Add expense" onPress={() => router.push(`/tour/${id}/expense-form`)} />
         </EmptyState>
       </View>

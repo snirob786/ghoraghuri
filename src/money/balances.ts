@@ -1,5 +1,5 @@
 import { dueOf, paymentsOf } from './payments';
-import type { Expense, Member, Paisa, Transfer } from './types';
+import type { Expense, ExpensePayment, Member, PaidFrom, Paisa, Transfer } from './types';
 
 export function computeBalances(
   members: Member[],
@@ -30,11 +30,23 @@ export function computeBalances(
 }
 
 /**
- * Cash held by a treasurer: received (including their own money added) - paid out of it for expenses - sent onward.
- * A payment the treasurer made from their own pocket is not taken from it. Negative means more was paid from the tour
- * money than it held.
+ * Where a payment's money came from. Only a treasurer holds the treasure, so anyone else always paid as their own
+ * advance. A treasurer's choice on the payment wins; without one, a payment on or after the day the tour started is
+ * from the treasure and one before it (a booking) is the treasurer's own advance. `treasureSince` is that local day,
+ * or null while the tour has not started.
  */
-export function potStatus(holderId: string, expenses: Expense[], transfers: Transfer[]): Paisa {
+export function paidFromOf(p: ExpensePayment, payerHolds: boolean, treasureSince: string | null): PaidFrom {
+  if (!payerHolds) return 'own';
+  if (p.from) return p.from;
+  return treasureSince !== null && p.date >= treasureSince ? 'tour' : 'own';
+}
+
+/**
+ * Cash held by a treasurer: received (including their own money added) - paid out of it for expenses - sent onward.
+ * A payment the treasurer made as their own advance is not taken from it. Negative means more was paid from the
+ * treasure than it held.
+ */
+export function potStatus(holderId: string, expenses: Expense[], transfers: Transfer[], treasureSince: string | null = null): Paisa {
   let cash = 0;
   for (const t of transfers) {
     if (t.toId === holderId) cash += t.amount;
@@ -42,7 +54,7 @@ export function potStatus(holderId: string, expenses: Expense[], transfers: Tran
   }
   for (const e of expenses) {
     if (e.personalOf !== null) continue;
-    for (const p of paymentsOf(e)) if (p.payerId === holderId && p.from !== 'own') cash -= p.amount;
+    for (const p of paymentsOf(e)) if (p.payerId === holderId && paidFromOf(p, true, treasureSince) === 'tour') cash -= p.amount;
   }
   return cash;
 }

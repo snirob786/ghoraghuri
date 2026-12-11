@@ -4,7 +4,7 @@ import { Check, ChevronRight, Plus, Wallet } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { JourneyCard } from '../features/tourClock/JourneyCard';
 import { categoryTotals } from '../money/categories';
-import { paidBy as paidByExpense } from '../money/payments';
+import { dueOf } from '../money/payments';
 import { formatTaka } from '../money/taka';
 import type { Tour } from '../money/types';
 import { useTourService } from '../providers/providers';
@@ -86,7 +86,7 @@ export default function Overview() {
 
   if (!summary) return <View style={styles.screen} />;
 
-  const { members, expenses, balances, due, addsUp, needsPayer, reopened, budget, settled, payments, contributed, personal } = summary;
+  const { members, expenses, balances, due, addsUp, needsPayer, reopened, budget, settled, payments, contributed, personal, advances, treasureSpent, pots } = summary;
   const active = members.filter((m) => !m.removed);
   const owner = members.find((m) => m.isOwner);
   const subtitle = [dates, `${active.length} ${active.length === 1 ? 'person' : 'people'}`].filter(Boolean).join(' · ');
@@ -115,17 +115,31 @@ export default function Overview() {
     .filter((m) => !m.removed || (balances[m.id] ?? 0) !== 0)
     .sort((a, b) => Math.abs(balances[b.id] ?? 0) - Math.abs(balances[a.id] ?? 0));
   const shareOf = (memberId: string) => expenses.reduce((sum, e) => sum + (e.shares[memberId] ?? 0), 0);
-  const paidBy = (memberId: string) => expenses.reduce((sum, e) => sum + paidByExpense(e, memberId), 0);
-  // Money handed between people (advances and settle-up payments) moves balances too, so the row shows it and adds up.
-  const gave = (memberId: string) => summary.transfers.reduce((sum, t) => sum + (t.fromId === memberId && t.toId !== memberId ? t.amount : 0), 0);
-  const got = (memberId: string) => summary.transfers.reduce((sum, t) => sum + (t.toId === memberId && t.fromId !== memberId ? t.amount : 0), 0);
-  const moneyLine = (memberId: string) =>
-    [
-      `paid ${formatTaka(paidBy(memberId))}`,
-      gave(memberId) > 0 && `gave ${formatTaka(gave(memberId))}`,
-      got(memberId) > 0 && `got ${formatTaka(got(memberId))}`,
+  // Settle-up payments between people (not money into the treasure) move balances too.
+  const paidBack = (memberId: string) =>
+    summary.transfers.reduce((sum, t) => sum + (t.kind === 'payment' && t.fromId === memberId && t.toId !== memberId ? t.amount : 0), 0);
+  const gotBack = (memberId: string) =>
+    summary.transfers.reduce((sum, t) => sum + (t.kind === 'payment' && t.toId === memberId && t.fromId !== memberId ? t.amount : 0), 0);
+  /**
+   * Each row adds up on screen. Anyone: advance + into treasure (+ paid back - got back) - share = balance. A treasurer
+   * also holds the treasure: the cash they keep for everyone counts against them, so their line ends "holds ৳X".
+   * (For a treasurer, settle-up payments move through the treasure and so sit inside "holds".)
+   */
+  const moneyLine = (memberId: string) => {
+    const holds = pots[memberId];
+    const isHolder = holds !== undefined;
+    return [
+      `advance ${formatTaka(advances[memberId] ?? 0)}`,
+      (contributed[memberId] ?? 0) > 0 && `into treasure ${formatTaka(contributed[memberId])}`,
+      !isHolder && paidBack(memberId) > 0 && `paid back ${formatTaka(paidBack(memberId))}`,
+      !isHolder && gotBack(memberId) > 0 && `got back ${formatTaka(gotBack(memberId))}`,
       `share ${formatTaka(shareOf(memberId))}`,
+      isHolder && holds !== 0 && (holds > 0 ? `holds ${formatTaka(holds)}` : `treasure short ${formatTaka(-holds)}`),
     ].filter(Boolean).join(' · ');
+  };
+  // Bookings with money still owed to the seller, biggest first.
+  const dues = expenses.map((e) => ({ e, left: dueOf(e) })).filter((d) => d.left > 0).sort((a, b) => b.left - a.left);
+  const advancesTotal = Object.values(advances).reduce((sum, v) => sum + v, 0);
 
   return (
     <View style={styles.screen}>
@@ -143,7 +157,14 @@ export default function Overview() {
       >
         {/* The tour's cash book: the balance leads (the treasure, or what is due when it is empty), then advance in, paid, due and total cost. The owner's own position lives in the Balances list. */}
         <SummaryPanel>
-          <CostSummary advance={budget.total} treasure={tourMoney(summary)} spent={budget.spent} due={due} />
+          <CostSummary
+            treasure={tourMoney(summary)}
+            treasureIn={budget.total}
+            treasureSpent={treasureSpent}
+            advances={advancesTotal}
+            spent={budget.spent}
+            due={due}
+          />
         </SummaryPanel>
         {journey ? (
           <JourneyCard
@@ -193,7 +214,7 @@ export default function Overview() {
                 style={styles.action}
                 onPress={added === 0 ? openExpenseForm : openPeople}
               />
-              <Button title="Add budget" accessibilityLabel="Add to tour budget" variant="outline" style={styles.action} onPress={openMoneyIn} />
+              <Button title="Add to treasure" variant="outline" style={styles.action} onPress={openMoneyIn} />
             </View>
           </View>
         ) : (
@@ -243,26 +264,51 @@ export default function Overview() {
                   <Icon icon={Wallet} size={20} color={colors.teal} />
                 </View>
                 <View style={styles.grow}>
-                  <Text accessibilityRole="header" style={styles.cardTitle}>Tour money</Text>
+                  <Text accessibilityRole="header" style={styles.cardTitle}>Treasure</Text>
                   <Text style={text.small}>
                     {givers > 0
-                      ? `From ${givers} ${givers === 1 ? 'person' : 'people'} · ${formatTaka(budget.total)} in`
-                      : 'Friends hand cash to the treasurer, who pays as you go.'}
+                      ? `From ${givers} ${givers === 1 ? 'person' : 'people'} · ${formatTaka(budget.total)} in · ${formatTaka(treasureSpent)} spent`
+                      : 'Friends hand cash to the treasurer, who pays from it during the tour.'}
                   </Text>
                 </View>
               </View>
               {visiblePots(summary).map(({ member: m, pot }) =>
                 pot < 0 ? (
                   <View key={m.id} style={styles.shortBlock}>
-                    <Text style={styles.short}>{`Treasurer ${m.name} paid ${formatTaka(-pot)} more than the tour money`}</Text>
-                    <Text style={text.small}>Record every advance with Add to tour budget. If some of it came from their own pocket, choose Own money on that expense.</Text>
+                    <Text style={styles.short}>{`Treasurer ${m.name} paid ${formatTaka(-pot)} more than the treasure held`}</Text>
+                    <Text style={text.small}>Record every amount friends hand over with Add to treasure. If a payment came from their own pocket, choose Advance on that expense.</Text>
                   </View>
                 ) : (
                   <Text key={m.id} style={styles.holding}>{`Treasurer ${m.name} holds ${formatTaka(pot)}`}</Text>
                 ),
               )}
-              <Button title="Add to tour budget" variant={settleFallback ? 'outline' : 'teal'} onPress={openMoneyIn} />
+              <Button title="Add to treasure" variant={settleFallback ? 'outline' : 'teal'} onPress={openMoneyIn} />
             </View>
+
+            {dues.length > 0 ? (
+              <View style={styles.card}>
+                <View style={styles.cardHead}>
+                  <Text accessibilityRole="header" style={styles.cardTitle}>Still due</Text>
+                  <Text style={styles.dueTotal}>{formatTaka(due)}</Text>
+                </View>
+                {dues.map(({ e, left }) => (
+                  <Pressable
+                    key={e.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${e.title}, ${formatTaka(left)} due of ${formatTaka(e.amount)}`}
+                    onPress={() => router.push(`/tour/${id}/expense-form?expenseId=${e.id}`)}
+                    android_ripple={ripple}
+                    style={withPressed(styles.dueRow)}
+                  >
+                    <Text style={[text.body, styles.grow]} numberOfLines={2}>{e.title}</Text>
+                    <View style={styles.dueAmounts}>
+                      <Text style={styles.dueLeft}>{formatTaka(left)}</Text>
+                      <Text style={text.small}>{`of ${formatTaka(e.amount)}`}</Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
 
             <View style={styles.card}>
               <Pressable
@@ -353,6 +399,10 @@ export default function Overview() {
 }
 
 const styles = StyleSheet.create({
+  dueTotal: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body, color: colors.owes },
+  dueRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48, paddingVertical: space.xs },
+  dueAmounts: { alignItems: 'flex-end' },
+  dueLeft: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body, color: colors.owes },
   screen: { flex: 1, backgroundColor: colors.sand },
   roomForButton: { paddingBottom: inset.listBottom },
   packing: { marginHorizontal: space.lg, marginTop: space.lg, borderWidth: 1, borderColor: colors.line, borderRadius: radius.card, overflow: 'hidden' },

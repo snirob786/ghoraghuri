@@ -9,6 +9,7 @@ import { DateField } from '../../ui/DateField';
 import { Icon } from '../../ui/Icon';
 import { ripple, withPressed } from '../../ui/press';
 import { todayIso } from './dates';
+import type { PaidFrom } from '../../money/types';
 import { paymentRowStatus, type PaymentRow } from './paymentRows';
 import { PayerPicker, type PersonOption } from './pickers';
 
@@ -22,12 +23,14 @@ type Props = {
   defaultPayerId: string;
   /** Treasurers: only their payments can come from the tour money, so only theirs offer the choice. */
   holderIds?: string[];
+  /** Where a treasurer's payment on a given day comes from when nobody chose. */
+  sourceFor?: (day: string) => PaidFrom;
 };
 
 let nextKey = 0;
 export const newPaymentKey = () => `pay-${++nextKey}`;
 
-export function PaymentsSection({ people, rows, onChange, total, defaultPayerId, holderIds = [] }: Props) {
+export function PaymentsSection({ people, rows, onChange, total, defaultPayerId, holderIds = [], sourceFor = () => 'tour' }: Props) {
   const status = paymentRowStatus(rows, total);
 
   function update(key: string, patch: Partial<PaymentRow>) {
@@ -79,15 +82,15 @@ export function PaymentsSection({ people, rows, onChange, total, defaultPayerId,
             <View style={styles.fromRow}>
               <Text style={styles.fromLabel}>Paid from</Text>
               <Chip
-                label="Tour money"
-                accessibilityLabel={`Payment ${i + 1} from tour money`}
-                selected={r.from !== 'own'}
+                label="Treasure"
+                accessibilityLabel={`Payment ${i + 1} from treasure`}
+                selected={(r.from ?? sourceFor(r.date)) === 'tour'}
                 onPress={() => update(r.key, { from: 'tour' })}
               />
               <Chip
-                label="Own money"
-                accessibilityLabel={`Payment ${i + 1} from own money`}
-                selected={r.from === 'own'}
+                label="Advance"
+                accessibilityLabel={`Payment ${i + 1} as advance`}
+                selected={(r.from ?? sourceFor(r.date)) === 'own'}
                 onPress={() => update(r.key, { from: 'own' })}
               />
             </View>

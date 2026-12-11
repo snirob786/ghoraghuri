@@ -3,10 +3,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DEFAULT_CATEGORIES } from '../money/categories';
 import { formatTaka } from '../money/taka';
-import type { Expense } from '../money/types';
+import type { Expense, ExpensePayment } from '../money/types';
 import { useTourService } from '../providers/providers';
 import { dayLabel } from '../features/expenses/dates';
 import { paymentLine } from '../features/expenses/paymentLine';
+import { paidFromOf } from '../money/balances';
 import { dueOf } from '../money/payments';
 import type { TourSummary } from '../services/tourService';
 import { colors, fontFamily, fontSize, inset, radius, space } from '../theme/tokens';
@@ -96,6 +97,9 @@ export default function Expenses() {
   const visibleCats = expanded ? categories : categories.slice(0, MAX_CHIPS - 1);
   const hiddenCount = categories.length - visibleCats.length;
   const names = new Map(summary.members.map((m) => [m.id, m.name]));
+  // Only a treasurer's payment has a source worth saying; anyone else simply paid.
+  const holders = new Set(summary.members.filter((m) => m.isPotHolder).map((m) => m.id));
+  const sourceOf = (p: ExpensePayment) => (holders.has(p.payerId) ? paidFromOf(p, true, summary.treasureSince) : null);
   const personalTotal = summary.personalExpenses.reduce((sum, e) => sum + e.amount, 0);
   const shown = active ? all.filter((e) => e.category === active) : all;
 
@@ -133,7 +137,7 @@ export default function Expenses() {
                   subtitle={
                     e.personalOf
                       ? `Personal · ${names.get(e.personalOf) ?? 'Someone'}`
-                      : `${paymentLine(e, names, { due: false })} · shared by ${Object.keys(e.shares).length}`
+                      : `${paymentLine(e, names, { due: false, sourceOf })} · shared by ${Object.keys(e.shares).length}`
                   }
                   detail={extraLine(e.note, photoCount.get(e.id) ?? 0)}
                   onPress={() => goToForm(e.id)}

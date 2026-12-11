@@ -155,7 +155,7 @@ export default function Person() {
         ) : null}
 
         {personalLine ? (
-          <Section title="Personal, outside the tour budget">
+          <Section title="Personal, outside the treasure">
             <View style={styles.line}>
               <Text style={styles.lineLabel}>{personalLine}</Text>
             </View>
