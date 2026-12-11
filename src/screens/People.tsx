@@ -107,9 +107,10 @@ export default function People() {
     const fund = /^[৳,\s0.]*$/.test(asciiDigits(editFund)) ? 0 : parseTaka(editFund);
     if (fund === null) return setEditError('Enter personal money as an amount, like 2000 or 99.50.');
     try {
+      // The treasurer switch can be refused (the treasure depends on them), so it goes first and a refusal saves nothing.
+      service.setPotHolder(id, member.id, editPot);
       service.renameMember(id, member.id, editName);
       service.setPersonalFund(id, member.id, fund);
-      service.setPotHolder(id, member.id, editPot);
       service.setMemberNote(id, member.id, editNote);
       const photosKept = service.trySetPhotos(id, 'member', member.id, editPhotos);
       loadAvatars();
