@@ -58,9 +58,22 @@ export function describeActivity(entry: ActivityEntry, members: Member[]): strin
       const tag = cur.personalOf ? ' (personal)' : '';
       if (entry.action === 'create') return `${owner} added ${title} ${taka(newV)}${tag}`;
       if (entry.action === 'delete') return `${owner} deleted ${title} ${taka(oldV)}${tag}`;
-      return oldV && newV && oldV.amount !== newV.amount
-        ? `${owner} changed ${title} ${taka(oldV)} → ${taka(newV)}`
-        : `${owner} edited ${title}`;
+      if (oldV && newV && oldV.amount !== newV.amount) return `${owner} changed ${title} ${taka(oldV)} → ${taka(newV)}`;
+      type Pay = { amount?: unknown; kind?: unknown; from?: unknown };
+      const pays = (v: Record<string, unknown> | null): Pay[] => (Array.isArray(v?.payments) ? (v!.payments as Pay[]) : []);
+      const before = pays(oldV);
+      const after = pays(newV);
+      // A refund added, or a payment switched between the treasure and an advance, says so in words.
+      const refunds = (list: Pay[]) => list.filter((p) => p.kind === 'refund').reduce((s, p) => s + Math.abs(Number(p.amount ?? 0)), 0);
+      if (refunds(after) > refunds(before)) return `${owner} added a refund of ${formatTaka(refunds(after) - refunds(before))} to ${title}`;
+      const sources = (list: Pay[]) => list.map((p) => (p.from === 'tour' || p.from === 'own' ? p.from : '')).join(',');
+      if (sources(before) !== sources(after)) {
+        const now = after.map((p) => p.from).filter((f) => f === 'tour' || f === 'own');
+        if (now.length > 0 && now.every((f) => f === 'tour')) return `${owner} marked ${title} as paid from the treasure`;
+        if (now.length > 0 && now.every((f) => f === 'own')) return `${owner} marked ${title} as paid as an advance`;
+        return `${owner} changed where ${title} was paid from`;
+      }
+      return `${owner} edited ${title}`;
     }
 
     case 'transfer': {
@@ -68,13 +81,13 @@ export function describeActivity(entry: ActivityEntry, members: Member[]): strin
       const isPayment = cur.kind === 'payment';
       const noun = isPayment ? 'a payment' : 'a contribution';
       if (entry.action === 'create' && !isPayment && cur.fromId === cur.toId) {
-        return `${owner} added ${taka(newV)} of ${person(cur.fromId)}'s own money to the tour budget`;
+        return `${owner} added ${taka(newV)} of ${person(cur.fromId)}'s own money to the treasure`;
       }
       if (entry.action === 'delete' && !isPayment && cur.fromId === cur.toId) {
-        return `${owner} removed ${taka(oldV)} of ${person(cur.fromId)}'s own money from the tour budget`;
+        return `${owner} removed ${taka(oldV)} of ${person(cur.fromId)}'s own money from the treasure`;
       }
       if (entry.action === 'create') {
-        return isPayment ? `${owner} recorded a payment of ${taka(newV)} ${route}` : `${owner} recorded ${taka(newV)} ${route}`;
+        return isPayment ? `${owner} recorded a payment of ${taka(newV)} ${route}` : `${owner} added ${taka(newV)} to the treasure ${route}`;
       }
       if (entry.action === 'delete') return `${owner} deleted ${noun} of ${taka(oldV)} ${route}`;
       return oldV && newV && oldV.amount !== newV.amount

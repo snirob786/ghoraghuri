@@ -25,7 +25,7 @@ import { PhotoStrip } from '../ui/PhotoField';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Figures, SummaryHeadline, SummaryPanel } from '../ui/Summary';
 
-const KIND: Record<ExpensePayment['kind'], string> = { advance: 'Advance', balance: 'Balance', full: 'Paid in full' };
+const KIND: Record<ExpensePayment['kind'], string> = { advance: 'Advance', balance: 'Balance', full: 'Paid in full', refund: 'Refund' };
 
 const newestFirst = <T extends { date: string }>(rows: T[]): T[] => [...rows].reverse().sort((a, b) => b.date.localeCompare(a.date));
 

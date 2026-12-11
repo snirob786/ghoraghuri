@@ -4,6 +4,7 @@ import { Check, ChevronRight, HandCoins, Receipt, ShoppingBag, UserPlus, Wallet 
 import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { JourneyCard } from '../features/tourClock/JourneyCard';
 import { categoryTotals } from '../money/categories';
+import { paidFromOf } from '../money/balances';
 import { dueOf, paymentsOf } from '../money/payments';
 import { formatTaka } from '../money/taka';
 import type { Tour } from '../money/types';
@@ -147,7 +148,9 @@ export default function Overview() {
   // Treasurer payments that are from the treasure only because the tour started (nobody chose): they flip if it un-starts.
   const holderIds = new Set(members.filter((m) => m.isPotHolder).map((m) => m.id));
   const flipsToAdvance = summary.treasureSince === null ? 0 : expenses.reduce(
-    (sum, e) => sum + paymentsOf(e).filter((p) => holderIds.has(p.payerId) && !p.from && p.date >= summary.treasureSince!).reduce((a, p) => a + p.amount, 0),
+    (sum, e) => sum + paymentsOf(e)
+      .filter((p) => holderIds.has(p.payerId) && paidFromOf(p, true, summary.treasureSince, summary.enteredBeforeStart.includes(e.id)) === 'tour' && !p.from)
+      .reduce((a, p) => a + p.amount, 0),
     0,
   );
 

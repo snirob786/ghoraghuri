@@ -20,7 +20,7 @@ async function restore(json: string) {
 }
 
 describe('backup carries notes', () => {
-  it('is version 5', () => expect(BACKUP_VERSION).toBe(5));
+  it('is version 6', () => expect(BACKUP_VERSION).toBe(6));
 
   it('restores expense and person notes', async () => {
     const { json } = await exported();
@@ -46,9 +46,9 @@ describe('backup carries notes', () => {
     await expect(restore(JSON.stringify(doc))).rejects.toBeInstanceOf(BackupError);
   });
 
-  it('refuses a version 6 backup and says it reads 1 to 5', async () => {
+  it('refuses a version 7 backup and says it reads 1 to 6', async () => {
     const doc = JSON.parse((await exported()).json);
-    doc.version = 6;
-    await expect(restore(JSON.stringify(doc))).rejects.toThrow(/versions 1 to 5/);
+    doc.version = 7;
+    await expect(restore(JSON.stringify(doc))).rejects.toThrow(/versions 1 to 6/);
   });
 });

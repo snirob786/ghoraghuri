@@ -1,10 +1,10 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from '../navigation/router';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { useCallback, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { dayLabel, todayIso } from '../features/expenses/dates';
 import type { Payment } from '../money/settle';
-import { formatTaka, plainTaka } from '../money/taka';
+import { formatTaka, parseTaka, plainTaka } from '../money/taka';
 import { openBkash } from '../platform/bkash';
 import { useTourService } from '../providers/providers';
 import { useSnackbar } from '../providers/snackbar';
@@ -31,6 +31,10 @@ export default function Settle() {
   const [tourName, setTourName] = useState('');
   const [error, setError] = useState('');
   const [confirmUndoId, setConfirmUndoId] = useState<string | null>(null);
+  // A payment of part of what is planned: which row is open, and what was typed.
+  const [partKey, setPartKey] = useState<string | null>(null);
+  const [partText, setPartText] = useState('');
+  const [partError, setPartError] = useState('');
   const undoing = useRef(false);
 
   useFocusEffect(
@@ -74,6 +78,31 @@ export default function Settle() {
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not record the payment.');
+    }
+  }
+
+  /** Records part of a planned payment; what is left stays on the plan. */
+  function markPartPaid(payment: Payment) {
+    const planned = Math.abs(payment.amount);
+    const amount = parseTaka(partText);
+    if (amount === null || amount <= 0) return setPartError('Enter how much was paid, like 500.');
+    if (amount > planned) return setPartError(`That is more than the ${formatTaka(planned)} planned. Use Mark paid for the whole amount.`);
+    if (amount === planned) {
+      setPartKey(null);
+      return markPaid(payment);
+    }
+    try {
+      const paidNow = service.recordPayment(id, payment.fromId, payment.toId, amount, todayIso());
+      setPartKey(null);
+      setPartError('');
+      setError('');
+      setSummary(service.tourSummary(id));
+      snackbar.show(`${name(payment.fromId)} paid ${name(payment.toId)} ${formatTaka(amount)} of ${formatTaka(planned)}`, {
+        label: 'Undo',
+        onPress: () => undoPayment(paidNow.id),
+      });
+    } catch (e) {
+      setPartError(e instanceof Error ? e.message : 'Could not record the payment.');
     }
   }
 
@@ -157,6 +186,45 @@ export default function Settle() {
                   onPress={() => markPaid(p)}
                 />
               </View>
+              {partKey === keyOf(p) ? (
+                <View style={styles.part}>
+                  <TextInput
+                    value={partText}
+                    onChangeText={(v) => {
+                      setPartText(v);
+                      setPartError('');
+                    }}
+                    accessibilityLabel={`Amount paid, ${name(p.fromId)} to ${name(p.toId)}`}
+                    keyboardType="decimal-pad"
+                    autoFocus
+                    placeholder="0"
+                    placeholderTextColor={colors.grey}
+                    style={styles.partInput}
+                  />
+                  {partError ? <Text accessibilityRole="alert" style={styles.warning}>{partError}</Text> : null}
+                  <View style={styles.actions}>
+                    <Button title="Cancel" variant="outline" style={styles.action} onPress={() => setPartKey(null)} />
+                    <Button
+                      title="Save part"
+                      variant="teal"
+                      accessibilityLabel={`Save part paid, ${name(p.fromId)} to ${name(p.toId)}`}
+                      style={styles.action}
+                      onPress={() => markPartPaid(p)}
+                    />
+                  </View>
+                </View>
+              ) : (
+                <Button
+                  title="Paid part of it"
+                  variant="quiet"
+                  accessibilityLabel={`Paid part of it, ${name(p.fromId)} to ${name(p.toId)}`}
+                  onPress={() => {
+                    setPartKey(keyOf(p));
+                    setPartText('');
+                    setPartError('');
+                  }}
+                />
+              )}
             </View>
           ))}
           {due > 0 ? (
@@ -248,6 +316,11 @@ const styles = StyleSheet.create({
   who: { flex: 1, fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.forest },
   payAmount: { fontSize: fontSize.large },
   actions: { flexDirection: 'row', gap: space.sm },
+  part: { gap: space.sm },
+  partInput: {
+    minHeight: minTap, paddingHorizontal: space.md, borderWidth: 1, borderColor: colors.line, borderRadius: radius.button,
+    backgroundColor: colors.sand, fontFamily: fontFamily.extrabold, fontSize: fontSize.body, color: colors.forest,
+  },
   action: { flex: 1 },
   check: { textAlign: 'center' },
   notice: { backgroundColor: colors.warnTint, borderRadius: radius.button, padding: space.md, fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.forest },

@@ -14,7 +14,11 @@ export type PaidFrom = 'tour' | 'own';
  * Money handed to the seller: an advance, a later balance, or the lot. `from` says whether a treasurer paid it from the
  * treasure ('tour') or as their own advance ('own'). When it is missing the tour's start decides (see `paidFromOf`).
  */
-export interface ExpensePayment { payerId: string; amount: Paisa; date: string; kind: 'advance' | 'balance' | 'full'; from?: PaidFrom }
+/**
+ * A refund is money the seller gave back (a cancelled or cheaper booking): its amount is below zero and `payerId` is
+ * who got it. A treasurer's refund during the tour goes back into the treasure.
+ */
+export interface ExpensePayment { payerId: string; amount: Paisa; date: string; kind: 'advance' | 'balance' | 'full' | 'refund'; from?: PaidFrom }
 /** `payments` is absent on expenses saved before advances existed: they count as paid in full by `payerId`. */
 export interface Expense { id: string; tourId: string; title: string; category: string; amount: Paisa; payerId: string | null; shares: Record<string, Paisa>; personalOf: string | null; payments?: ExpensePayment[]; /** Transport only: when it leaves, local "YYYY-MM-DDTHH:MM". */ departsAt?: string | null; note?: string; date: string; status: EntryStatus; updatedAt: string }
 export type OwnerType = 'expense' | 'transfer' | 'member';
