@@ -45,13 +45,13 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a -PversionCode=$((100 + GITHUB_RUN_NUMBER)) -PversionName=1.0.${GITHUB_RUN_NUMBER} --no-daemon
 
       - name: Name the APK
         id: apk
         run: |
           short="${GITHUB_SHA::7}"
-          name="ghoraghuri-${short}.apk"
+          name="ghoraghuri-1.0.${GITHUB_RUN_NUMBER}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$name"
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "tag=apk-${short}" >> "$GITHUB_OUTPUT"
@@ -68,5 +68,5 @@ jobs:
         run: |
           gh release create "${{ steps.apk.outputs.tag }}" "${{ steps.apk.outputs.name }}" \
             --prerelease --target "$GITHUB_SHA" \
-            --title "Ghoraghuri APK ${GITHUB_SHA::7} (${GITHUB_REF_NAME})" \
+            --title "Ghoraghuri 1.0.${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7}, ${GITHUB_REF_NAME})" \
             --notes "Built from ${GITHUB_REF_NAME} at ${GITHUB_SHA}. arm64 phones. Signed with the debug key: installs over the existing app and keeps its data. Do not share."
