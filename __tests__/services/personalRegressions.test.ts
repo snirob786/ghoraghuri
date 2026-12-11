@@ -53,5 +53,5 @@ it('the log says who became treasurer, and reads naturally when own budget money
   expect(last()).toBe('Nirob made Ayon a treasurer');
   const t = service.recordContribution(tour.id, a, a, 100000, '2026-01-02');
   service.deleteTransfer(t.id);
-  expect(last()).toBe("Nirob removed ৳1,000 of Nirob's own money from the tour budget");
+  expect(last()).toBe("Nirob removed ৳1,000 of Nirob's own money from the treasure");
 });

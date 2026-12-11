@@ -35,10 +35,12 @@ export function computeBalances(
  * from the treasure and one before it (a booking) is the treasurer's own advance. `treasureSince` is that local day,
  * or null while the tour has not started.
  */
-export function paidFromOf(p: ExpensePayment, payerHolds: boolean, treasureSince: string | null): PaidFrom {
+export function paidFromOf(p: ExpensePayment, payerHolds: boolean, treasureSince: string | null, enteredBeforeStart = false): PaidFrom {
   if (!payerHolds) return 'own';
   if (p.from) return p.from;
-  return treasureSince !== null && p.date >= treasureSince ? 'tour' : 'own';
+  if (treasureSince === null || p.date < treasureSince) return 'own';
+  // On the day the tour started, a payment entered before the start (a booking that morning) is still an advance.
+  return p.date === treasureSince && enteredBeforeStart ? 'own' : 'tour';
 }
 
 /**
@@ -46,7 +48,13 @@ export function paidFromOf(p: ExpensePayment, payerHolds: boolean, treasureSince
  * A payment the treasurer made as their own advance is not taken from it. Negative means more was paid from the
  * treasure than it held.
  */
-export function potStatus(holderId: string, expenses: Expense[], transfers: Transfer[], treasureSince: string | null = null): Paisa {
+export function potStatus(
+  holderId: string,
+  expenses: Expense[],
+  transfers: Transfer[],
+  treasureSince: string | null = null,
+  enteredBeforeStart: ReadonlySet<string> = new Set(),
+): Paisa {
   let cash = 0;
   for (const t of transfers) {
     if (t.toId === holderId) cash += t.amount;
@@ -54,7 +62,9 @@ export function potStatus(holderId: string, expenses: Expense[], transfers: Tran
   }
   for (const e of expenses) {
     if (e.personalOf !== null) continue;
-    for (const p of paymentsOf(e)) if (p.payerId === holderId && paidFromOf(p, true, treasureSince) === 'tour') cash -= p.amount;
+    for (const p of paymentsOf(e)) {
+      if (p.payerId === holderId && paidFromOf(p, true, treasureSince, enteredBeforeStart.has(e.id)) === 'tour') cash -= p.amount;
+    }
   }
   return cash;
 }

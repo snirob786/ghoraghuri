@@ -63,7 +63,10 @@ export default function ExpenseForm() {
     existing ? (existing.payerId ?? '') : payerParam && summary.members.some((m) => m.id === payerParam && !m.removed) ? payerParam : holders.length === 1 ? holders[0].id : '',
   );
   // Where a treasurer's payment comes from when nobody chose: the treasure from the day the tour started, an advance before.
-  const sourceFor = (day: string): PaidFrom => (summary.treasureSince !== null && day >= summary.treasureSince ? 'tour' : 'own');
+  // On the start day, an expense entered before the tour started stays an advance (a booking that morning).
+  const enteredEarly = !!existing && summary.enteredBeforeStart.includes(existing.id);
+  const sourceFor = (day: string): PaidFrom =>
+    summary.treasureSince === null || day < summary.treasureSince ? 'own' : day === summary.treasureSince && enteredEarly ? 'own' : 'tour';
   // A one-payer expense whose source differs from that default is stored as one full payment that carries the choice.
   const choiceInFull = (() => {
     const p = existing?.payments;
@@ -74,7 +77,10 @@ export default function ExpenseForm() {
   // Paid in parts: an advance now and the rest later, or several payers. Off keeps the one-tap "paid in full by".
   const [parts, setParts] = useState(!!existing?.payments && !existing.personalOf && choiceInFull === null);
   const [rows, setRows] = useState<PaymentRow[]>(() =>
-    (existing?.payments ?? []).map((p) => ({ key: newPaymentKey(), payerId: p.payerId, amountText: plainAmount(p.amount), date: p.date, from: p.from })),
+    (existing?.payments ?? []).map((p) => ({
+      key: newPaymentKey(), payerId: p.payerId, amountText: plainAmount(Math.abs(p.amount)), date: p.date, from: p.from,
+      ...(p.kind === 'refund' ? { refund: true } : {}),
+    })),
   );
   // Personal: paid from one person's own money, so it is not split and never touches the tour budget.
   const [personal, setPersonal] = useState(existing ? !!existing.personalOf : personalParam === '1');

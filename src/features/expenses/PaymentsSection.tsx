@@ -44,6 +44,13 @@ export function PaymentsSection({ people, rows, onChange, total, defaultPayerId,
     onChange([...rows, { key: newPaymentKey(), payerId, amountText: left, date: todayIso() }]);
   }
 
+  // Money the seller gave back: a cancelled night, a cheaper room. It goes to whoever got it (into the treasure when a
+  // treasurer got it during the tour).
+  function addRefund() {
+    const payerId = defaultPayerId || (rows.length > 0 ? rows[rows.length - 1].payerId : '');
+    onChange([...rows, { key: newPaymentKey(), payerId, amountText: '', date: todayIso(), refund: true }]);
+  }
+
   return (
     <View style={styles.block}>
       <Text style={styles.heading}>Paid so far</Text>
@@ -52,7 +59,9 @@ export function PaymentsSection({ people, rows, onChange, total, defaultPayerId,
       {rows.map((r, i) => (
         <View key={r.key} style={styles.card}>
           <View style={styles.cardHead}>
-            <Text style={styles.cardTitle}>{i === 0 ? 'Advance or first payment' : `Payment ${i + 1}`}</Text>
+            <Text style={[styles.cardTitle, r.refund && styles.refundTitle]}>
+              {r.refund ? `Refund (payment ${i + 1}): money back from the seller` : i === 0 ? 'Advance or first payment' : `Payment ${i + 1}`}
+            </Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Remove payment ${i + 1}`}
@@ -63,7 +72,7 @@ export function PaymentsSection({ people, rows, onChange, total, defaultPayerId,
               <Icon icon={X} size={20} />
             </Pressable>
           </View>
-          <PayerPicker people={people} payerId={r.payerId} onPick={(id) => update(r.key, { payerId: id })} labelPrefix={`Payment ${i + 1} paid by`} />
+          <PayerPicker people={people} payerId={r.payerId} onPick={(id) => update(r.key, { payerId: id })} labelPrefix={r.refund ? `Payment ${i + 1} refunded to` : `Payment ${i + 1} paid by`} />
           <View style={styles.amountRow}>
             <Text style={styles.currency}>৳</Text>
             <TextInput
@@ -80,7 +89,7 @@ export function PaymentsSection({ people, rows, onChange, total, defaultPayerId,
           </View>
           {holderIds.includes(r.payerId) ? (
             <View style={styles.fromRow}>
-              <Text style={styles.fromLabel}>Paid from</Text>
+              <Text style={styles.fromLabel}>{r.refund ? 'Back into' : 'Paid from'}</Text>
               <Chip
                 label="Treasure"
                 accessibilityLabel={`Payment ${i + 1} from treasure`}
@@ -100,16 +109,19 @@ export function PaymentsSection({ people, rows, onChange, total, defaultPayerId,
       ))}
 
       <Button title={rows.length === 0 ? 'Add a payment' : 'Add another payment'} variant="outline" onPress={add} />
+      {rows.some((r) => !r.refund) ? <Button title="Add a refund" variant="quiet" onPress={addRefund} /> : null}
 
       {status.kind !== 'unreadable' ? (
         <View style={styles.status} accessibilityLiveRegion="polite">
           {status.kind === 'paid' ? <Icon icon={Check} size={16} color={colors.gets} /> : null}
-          <Text style={[styles.statusText, { color: status.kind === 'over' ? colors.owes : status.kind === 'paid' ? colors.gets : colors.forest }]}>
+          <Text style={[styles.statusText, { color: status.kind === 'over' || status.kind === 'refundTooBig' ? colors.owes : status.kind === 'paid' ? colors.gets : colors.forest }]}>
             {status.kind === 'paid'
               ? 'Fully paid'
               : status.kind === 'over'
                 ? `${formatTaka(status.over)} more than the cost`
-                : `Still due to the seller: ${formatTaka(status.due)}`}
+                : status.kind === 'refundTooBig'
+                  ? `Refunds are ${formatTaka(status.by)} more than was paid`
+                  : `Still due to the seller: ${formatTaka(status.due)}`}
           </Text>
         </View>
       ) : null}
@@ -144,4 +156,5 @@ const styles = StyleSheet.create({
   fromRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   fromLabel: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest },
   statusText: { fontFamily: fontFamily.bold, fontSize: fontSize.label },
+  refundTitle: { color: colors.teal },
 });
