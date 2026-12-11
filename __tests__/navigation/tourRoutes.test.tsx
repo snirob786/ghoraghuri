@@ -35,8 +35,9 @@ const back = async () => {
 describe('tour routes', () => {
   it('opens the expense form (not the Overview) and back returns to Expenses', async () => {
     await start();
-    expect(screen.getByRole('button', { name: 'Add expense' })).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Add expense' }));
+    expect(screen.getByRole('button', { name: 'Add menu' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add menu' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Shared expense' }));
     await settle();
     expect(where()).toBe('ExpenseForm');
     expect(screen.getByRole('button', { name: 'Save expense' })).toBeTruthy();
@@ -91,7 +92,8 @@ describe('tour routes', () => {
     const { app, tour } = await start();
     const before = app.service.tourSummary(tour.id).expenses.length;
     const fillAndSave = async (title: string) => {
-      await fireEvent.press(screen.getByRole('button', { name: 'Add expense' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Add menu' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Shared expense' }));
       await settle();
       expect(screen.getByLabelText('Amount').props.value).toBe('');
       expect(screen.getByLabelText('What for').props.value).toBe('');
@@ -113,7 +115,8 @@ describe('tour routes', () => {
 
   it('system back on a form with typed input asks first, and Discard then leaves', async () => {
     await start();
-    await fireEvent.press(screen.getByRole('button', { name: 'Add expense' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add menu' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Shared expense' }));
     await settle();
     await fireEvent.changeText(screen.getByLabelText('What for'), 'Boat');
     await back();

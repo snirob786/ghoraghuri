@@ -7,10 +7,12 @@ import type { Expense, ExpensePayment } from '../money/types';
 import { useTourService } from '../providers/providers';
 import { dayLabel } from '../features/expenses/dates';
 import { paymentLine } from '../features/expenses/paymentLine';
+import { Receipt, ShoppingBag } from 'lucide-react-native';
+import { AddMenu } from '../ui/AddMenu';
 import { paidFromOf } from '../money/balances';
 import { dueOf } from '../money/payments';
 import type { TourSummary } from '../services/tourService';
-import { colors, fontFamily, fontSize, inset, radius, space } from '../theme/tokens';
+import { colors, fontFamily, fontSize, inset, space } from '../theme/tokens';
 import { Button } from '../ui/Button';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { Chip } from '../ui/Chip';
@@ -154,9 +156,20 @@ export default function Expenses() {
           </View>
         ))}
       </ScrollView>
-      <View style={styles.fab}>
-        <Button title="+ Expense" accessibilityLabel="Add expense" style={styles.fabButton} onPress={() => goToForm()} />
-      </View>
+      <AddMenu
+        options={[
+          {
+            key: 'expense', title: 'Shared expense', icon: Receipt,
+            where: 'A tour cost split between everyone. During the tour the treasurer pays it from the treasure.',
+            onPress: () => goToForm(),
+          },
+          {
+            key: 'personal', title: 'Personal expense', icon: ShoppingBag,
+            where: "Paid from someone's personal money. Not split, never from the treasure.",
+            onPress: () => router.push(`/tour/${id}/expense-form?personal=1`),
+          },
+        ]}
+      />
     </View>
   );
 }
@@ -171,6 +184,4 @@ const styles = StyleSheet.create({
   amount: { alignItems: 'flex-end' },
   edited: { fontFamily: fontFamily.medium, fontSize: 12, color: colors.muted },
   due: { fontFamily: fontFamily.bold, fontSize: 12, color: colors.owes, fontVariant: ['tabular-nums'] },
-  fabButton: { minHeight: 56, borderRadius: radius.card, elevation: 3 },
-  fab: { position: 'absolute', right: space.lg, bottom: space.lg },
 });

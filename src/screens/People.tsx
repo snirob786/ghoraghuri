@@ -1,12 +1,13 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from '../navigation/router';
 import { useCallback, useState } from 'react';
-import { ChevronRight } from 'lucide-react-native';
+import { ChevronRight, HandCoins, Receipt } from 'lucide-react-native';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { asciiDigits, formatTaka, parseTaka, plainTaka } from '../money/taka';
 import { useTourService } from '../providers/providers';
 import { balanceWords, personalMoneyText } from '../summary/format';
 import { MAX_MEMBERS, MemberHasBalanceError, type TourSummary } from '../services/tourService';
 import { colors, fontFamily, fontSize, minTap, radius, space, text } from '../theme/tokens';
+import { AddMenu } from '../ui/AddMenu';
 import { Avatar } from '../ui/Avatar';
 import { OwesBar } from '../ui/OwesBar';
 import { Button } from '../ui/Button';
@@ -351,13 +352,29 @@ export default function People() {
         </View>
       ) : null}
     </ScrollView>
+    {/* Adding a person is the form at the top; the + button adds money and costs for the group. */}
+    <AddMenu
+      options={[
+        {
+          key: 'treasure', title: 'Add to treasure', icon: HandCoins,
+          where: 'Cash someone hands the treasurer. Goes into the treasure and counts toward their share.',
+          onPress: () => router.push(`/tour/${id}/money-in`),
+        },
+        {
+          key: 'expense', title: 'Shared expense', icon: Receipt,
+          where: 'A tour cost split between everyone. During the tour the treasurer pays it from the treasure.',
+          onPress: () => router.push(`/tour/${id}/expense-form`),
+        },
+      ]}
+    />
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { paddingBottom: space.xl, gap: space.md },
+  // Room under the list so the + button never covers the last row.
+  content: { paddingBottom: space.xl + 72, gap: space.md },
   form: { backgroundColor: colors.surface, padding: space.lg, gap: space.sm },
   addRow: { flexDirection: 'row', gap: space.sm },
   addInput: { flex: 1 },

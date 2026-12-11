@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from '../navigation/router';
 import { useCallback, useState } from 'react';
-import { Check, ChevronRight, Plus, Wallet } from 'lucide-react-native';
+import { Check, ChevronRight, HandCoins, Receipt, ShoppingBag, UserPlus, Wallet } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { JourneyCard } from '../features/tourClock/JourneyCard';
 import { categoryTotals } from '../money/categories';
@@ -22,6 +22,7 @@ import {
   type TextMode,
 } from '../summary/format';
 import { colors, fontFamily, fontSize, inset, radius, space, text } from '../theme/tokens';
+import { AddMenu } from '../ui/AddMenu';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { CategoryBar } from '../ui/CategoryBar';
@@ -378,21 +379,27 @@ export default function Overview() {
         </View>
       </ScrollView>
       {empty ? null : (
-        <View style={styles.fab}>
-          {scrolled ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Add expense"
-              onPress={openExpenseForm}
-              android_ripple={ripple}
-              style={withPressed(styles.fabCompact)}
-            >
-              <Icon icon={Plus} color={colors.onMarigold} />
-            </Pressable>
-          ) : (
-            <Button title="+ Expense" accessibilityLabel="Add expense" style={styles.fabButton} onPress={openExpenseForm} />
-          )}
-        </View>
+        <AddMenu
+          compact={scrolled}
+          options={[
+            {
+              key: 'expense', title: 'Shared expense', icon: Receipt,
+              where: 'A tour cost split between everyone. During the tour the treasurer pays it from the treasure.',
+              onPress: openExpenseForm,
+            },
+            {
+              key: 'treasure', title: 'Add to treasure', icon: HandCoins,
+              where: 'Cash someone hands the treasurer. Goes into the treasure and counts toward their share.',
+              onPress: openMoneyIn,
+            },
+            {
+              key: 'personal', title: 'Personal expense', icon: ShoppingBag,
+              where: "Paid from someone's personal money. Not split, never from the treasure.",
+              onPress: () => router.push(`/tour/${id}/expense-form?personal=1${owner ? `&payerId=${owner.id}` : ''}`),
+            },
+            { key: 'person', title: 'Add person', icon: UserPlus, where: 'Someone joining the tour.', onPress: openPeople },
+          ]}
+        />
       )}
     </View>
   );
@@ -437,7 +444,4 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 96, gap: 2 },
   share: { paddingHorizontal: space.lg, gap: space.sm },
   log: { marginTop: space.xl, borderTopWidth: 1, borderTopColor: colors.line },
-  fab: { position: 'absolute', right: space.lg, bottom: space.lg },
-  fabButton: { minHeight: 56, borderRadius: radius.card, elevation: 3 },
-  fabCompact: { width: 56, height: 56, borderRadius: radius.card, backgroundColor: colors.marigold, alignItems: 'center', justifyContent: 'center', elevation: 3, overflow: 'hidden' },
 });

@@ -23,7 +23,7 @@ type Props = {
  * The same + button on every page. It opens a sheet of what can be added from here, each with where its money goes:
  * the treasure, someone's personal money, or a shared expense.
  */
-export function AddMenu({ options, label = '+ Add', compact = false, accessibilityLabel = 'Add' }: Props) {
+export function AddMenu({ options, label = '+ Add', compact = false, accessibilityLabel = 'Add menu' }: Props) {
   const [open, setOpen] = useState(false);
   const insets = useSafeAreaInsets();
   const pick = (o: AddOption) => {
