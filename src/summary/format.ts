@@ -114,20 +114,24 @@ export function visiblePots(summary: Pick<TourSummary, 'members' | 'pots' | 'set
  * Plain text (no Markdown or HTML) that pastes cleanly into chat apps.
  */
 export function formatTourText(summary: TourSummary, tourName: string, dateLabel: string, mode: TextMode): string {
-  const { members, expenses, balances, due, addsUp, budget, settled } = summary;
+  const { members, expenses, balances, due, addsUp, budget, settled, treasureSpent, advances } = summary;
   const count = members.filter((m) => !m.removed).length;
   const sections = [`${clean(tourName)} · ${dateLabel}\n${count} ${count === 1 ? 'person' : 'people'}`];
 
   if (expenses.length === 0 && budget.total === 0) return [...sections, 'No expenses or money yet'].join('\n\n');
 
-  const totals = [
-    budget.total > 0 ? `Budget: ${formatTaka(budget.total)}` : 'Budget: not set',
-    `Total expenses: ${formatTaka(budget.spent)}`,
-  ];
-  if (budget.total > 0) {
-    const label = budget.left < 0 ? 'Over budget by' : settled ? 'Unused budget' : 'Balance left';
-    totals.push(`${label}: ${formatTaka(Math.abs(budget.left))}`);
+  // The same cash book as the Overview, in group terms: the treasure, the advances, the cost and what is still due.
+  const totals: string[] = [];
+  if (budget.total > 0 || treasureSpent !== 0) {
+    totals.push(`Into treasure: ${formatTaka(budget.total)}`, `Spent from treasure: ${formatTaka(treasureSpent)}`);
+    if (!settled) {
+      const cash = tourMoney(summary);
+      totals.push(cash < 0 ? `Treasure short by: ${formatTaka(-cash)}` : `Treasure (cash in hand): ${formatTaka(cash)}`);
+    }
   }
+  const advanceTotal = Object.values(advances).reduce((sum, v) => sum + v, 0);
+  if (advanceTotal !== 0) totals.push(`Advances: ${formatTaka(advanceTotal)}`);
+  totals.push(`Total expenses: ${formatTaka(budget.spent)}`);
   if (due > 0) totals.push(`Still to pay the sellers: ${formatTaka(due)}`);
   if (!addsUp) {
     const imbalance = Math.abs(Object.values(balances).reduce((sum, b) => sum + b, 0) + due);

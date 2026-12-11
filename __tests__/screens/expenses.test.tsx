@@ -210,9 +210,10 @@ describe('Expense form', () => {
 
   it('asks who paid when nobody holds the pot and no payer is chosen', async () => {
     const { service, ui } = await setup();
-    const tour = seedBandarban(service);
-    const sagar = service.tourSummary(tour.id).members.find((m) => m.name === 'Sagar Da')!;
-    service.setPotHolder(tour.id, sagar.id, false);
+    // A tour with no treasurer at all.
+    const tour = service.startTour('Sajek', 'Nirob', '2026-01-01', '2026-01-03', false);
+    service.addMember(tour.id, 'Sagar Da', false);
+    service.addMember(tour.id, 'Arif', false);
     mockParams = { id: tour.id };
     await render(ui(<ExpenseForm />));
     expect(screen.getByRole('button', { name: 'Paid by Sagar Da' }).props.accessibilityState.selected).toBe(false);
