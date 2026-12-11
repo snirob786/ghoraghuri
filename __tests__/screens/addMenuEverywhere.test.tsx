@@ -104,3 +104,24 @@ describe('Settle shows where everyone stands', () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/person?memberId=${ayon}`);
   });
 });
+
+describe('the expense list filter', () => {
+  it('shows tour expenses or personal expenses on their own, and says when there are none', async () => {
+    const { service, tour, ayon, show } = await trip();
+    service.addExpense({ tourId: tour.id, title: 'Sunglasses', category: 'Other', amount: 40000, payerId: ayon, sharedBy: [ayon], date: '2026-12-11', personal: true });
+    await show(<Expenses />);
+    expect(screen.getByText('Dinner')).toBeTruthy();
+    expect(screen.getByText('Sunglasses')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Show personal expenses only' }));
+    expect(screen.queryByText('Dinner')).toBeNull();
+    expect(screen.getByText('Sunglasses')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Show tour expenses only' }));
+    expect(screen.getByText('Dinner')).toBeTruthy();
+    expect(screen.queryByText('Sunglasses')).toBeNull();
+    // Works together with a category: no tour expense is in Other.
+    await fireEvent.press(screen.getByRole('button', { name: 'Show Other' }));
+    expect(screen.getByText('No tour expenses in Other')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Show tour and personal expenses' }));
+    expect(screen.getByText('Sunglasses')).toBeTruthy();
+  });
+});

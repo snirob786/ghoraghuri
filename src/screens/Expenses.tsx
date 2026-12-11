@@ -12,7 +12,7 @@ import { AddMenu } from '../ui/AddMenu';
 import { paidFromOf } from '../money/balances';
 import { dueOf } from '../money/payments';
 import type { TourSummary } from '../services/tourService';
-import { colors, fontFamily, fontSize, inset, space } from '../theme/tokens';
+import { colors, fontFamily, fontSize, inset, space, text } from '../theme/tokens';
 import { Button } from '../ui/Button';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { Chip } from '../ui/Chip';
@@ -51,6 +51,8 @@ export default function Expenses() {
   const { id, category, at } = useLocalSearchParams<{ id: string; category?: string; at?: string }>();
   const [data, setData] = useState<Loaded | null>(null);
   const [filter, setFilter] = useState<string | null>(category ? category : null);
+  // Tour costs (shared, from the treasure or advances) apart from personal spending; works with the category chips.
+  const [kind, setKind] = useState<'all' | 'tour' | 'personal'>('all');
   const [showMore, setShowMore] = useState(false);
 
   useFocusEffect(
@@ -103,7 +105,9 @@ export default function Expenses() {
   const holders = new Set(summary.members.filter((m) => m.isPotHolder).map((m) => m.id));
   const sourceOf = (p: ExpensePayment) => (holders.has(p.payerId) ? paidFromOf(p, true, summary.treasureSince) : null);
   const personalTotal = summary.personalExpenses.reduce((sum, e) => sum + e.amount, 0);
-  const shown = active ? all.filter((e) => e.category === active) : all;
+  const ofKind = kind === 'all' ? all : all.filter((e) => (kind === 'personal' ? e.personalOf !== null : e.personalOf === null));
+  const shown = active ? ofKind.filter((e) => e.category === active) : ofKind;
+  const emptyText = kind === 'personal' ? 'No personal expenses' : kind === 'tour' ? 'No tour expenses' : 'No expenses';
 
   return (
     <View style={styles.screen}>
@@ -118,6 +122,11 @@ export default function Expenses() {
           />
         </SummaryPanel>
         <View style={styles.chips}>
+          <Chip label="Tour + personal" accessibilityLabel="Show tour and personal expenses" selected={kind === 'all'} onPress={() => setKind('all')} />
+          <Chip label="Tour" accessibilityLabel="Show tour expenses only" selected={kind === 'tour'} onPress={() => setKind('tour')} />
+          <Chip label="Personal" accessibilityLabel="Show personal expenses only" selected={kind === 'personal'} onPress={() => setKind('personal')} />
+        </View>
+        <View style={styles.chips}>
           <Chip label="All" accessibilityLabel="Show all expenses" selected={active === null} onPress={() => setFilter(null)} />
           {visibleCats.map((c) => (
             <Chip key={c} label={c} accessibilityLabel={`Show ${c}`} selected={active === c} onPress={() => setFilter(c)} />
@@ -127,6 +136,9 @@ export default function Expenses() {
           ) : null}
         </View>
 
+        {shown.length === 0 ? (
+          <Text style={[text.small, styles.emptyFilter]}>{`${emptyText}${active ? ` in ${active}` : ''}`}</Text>
+        ) : null}
         {groupByDay(shown).map((group) => (
           <View key={group.date} style={styles.group}>
             <Text style={styles.header}>{dayLabel(group.date)}</Text>
@@ -178,6 +190,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
   content: { paddingBottom: inset.listBottom, gap: space.lg },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.lg },
+  emptyFilter: { paddingHorizontal: space.lg, paddingVertical: space.md },
   group: { gap: space.xs },
   header: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.muted, paddingHorizontal: space.lg },
   card: { borderTopWidth: 1, borderTopColor: colors.line },
