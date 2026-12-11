@@ -170,9 +170,10 @@ describe('the tour balance is the tour money in hand, never what is due', () => 
     expect(screen.getByLabelText('Due ৳9,000')).toBeTruthy();
   });
 
-  it('is ৳0 when more was paid from the tour money than came in', async () => {
+  it('is a red minus when more was paid from the tour money than the advances recorded', async () => {
     await panel(-827000, 200000);
-    expect(screen.getByLabelText('Tour balance, ৳0, no tour money in hand')).toBeTruthy();
+    expect(screen.getByLabelText('Tour balance, minus ৳8,270, paid beyond the advances')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByText('−৳8,270').props.style).color).toBe(colors.owesOnTeal);
   });
 
   it('lists advance in, paid, due and total cost as plain rows', async () => {

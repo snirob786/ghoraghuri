@@ -9,7 +9,7 @@ import { CategoryBar } from '../../src/ui/CategoryBar';
 import { TabIcon, TabLabel } from '../../src/ui/TabItem';
 import { Wallet } from 'lucide-react-native';
 import { Share, StyleSheet } from 'react-native';
-import { formatTourText, treasureLeft } from '../../src/summary/format';
+import { formatTourText, treasureLeft, tourMoney } from '../../src/summary/format';
 import { formatDateRange } from '../../src/ui/formatDate';
 import { formatTaka } from '../../src/money/taka';
 import { colors, fontFamily } from '../../src/theme/tokens';
@@ -471,7 +471,7 @@ describe('CategoryBar', () => {
 });
 
 describe('tour balance', () => {
-  it('is even, not negative, when the treasurer has paid out more than the advances and nothing is due; no link to your own page', async () => {
+  it('shows minus what the treasurer paid beyond the advances, even with nothing due; no link to your own page', async () => {
     const { service, ui } = await setup();
     const tour = seedBandarban(service);
     mockParams = { id: tour.id };
@@ -479,7 +479,7 @@ describe('tour balance', () => {
     const s = service.tourSummary(tour.id);
     expect(s.due).toBe(0);
     expect(treasureLeft(s)).toBe(0);
-    expect(screen.getByLabelText('Tour balance, ৳0, no tour money in hand')).toBeTruthy();
+    expect(screen.getByLabelText(`Tour balance, minus ${formatTaka(-tourMoney(s))}, paid beyond the advances`)).toBeTruthy();
     expect(screen.getByLabelText(`Advance in ${formatTaka(s.budget.total)}`)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'See how it adds up' })).toBeNull();
     expect(screen.queryByLabelText(/^You (owe|are owed) /)).toBeNull();

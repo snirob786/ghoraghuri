@@ -196,9 +196,9 @@ describe('tourBalance', () => {
     expect(tourBalance(300000)).toBe(300000);
   });
 
-  it('is zero, never negative, when more was paid from the tour money than came in', () => {
-    expect(tourBalance(-827000)).toBe(0);
-    expect(Object.is(tourBalance(0), 0)).toBe(true);
+  it('goes below zero when more was paid from the tour money than the advances recorded', () => {
+    expect(tourBalance(-827000)).toBe(-827000);
+    expect(Object.is(tourBalance(-0), 0)).toBe(true);
   });
 });
 

@@ -17,7 +17,7 @@ import {
   paymentLine,
   perPersonFigure,
   personalMoneyText,
-  treasureLeft,
+  tourMoney,
   visiblePots,
   type TextMode,
 } from '../summary/format';
@@ -143,7 +143,7 @@ export default function Overview() {
       >
         {/* The tour's cash book: the balance leads (the treasure, or what is due when it is empty), then advance in, paid, due and total cost. The owner's own position lives in the Balances list. */}
         <SummaryPanel>
-          <CostSummary advance={budget.total} treasure={treasureLeft(summary)} spent={budget.spent} due={due} />
+          <CostSummary advance={budget.total} treasure={tourMoney(summary)} spent={budget.spent} due={due} />
         </SummaryPanel>
         {journey ? (
           <JourneyCard
@@ -255,7 +255,7 @@ export default function Overview() {
                 pot < 0 ? (
                   <View key={m.id} style={styles.shortBlock}>
                     <Text style={styles.short}>{`Treasurer ${m.name} paid ${formatTaka(-pot)} more than the tour money`}</Text>
-                    <Text style={text.small}>If some of it came from their own pocket, open that expense and choose Own money.</Text>
+                    <Text style={text.small}>Record every advance with Add to tour budget. If some of it came from their own pocket, choose Own money on that expense.</Text>
                   </View>
                 ) : (
                   <Text key={m.id} style={styles.holding}>{`Treasurer ${m.name} holds ${formatTaka(pot)}`}</Text>
