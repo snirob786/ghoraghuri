@@ -82,8 +82,10 @@ android {
         applicationId "com.ghoraghuri.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // CI passes -PversionCode and -PversionName so each APK shows its own version in App info.
+        // Local builds keep 1 / "1.0"; a local build installs over a CI build only with adb -r -d.
+        versionCode((project.findProperty("versionCode") ?: "1").toString().toInteger())
+        versionName((project.findProperty("versionName") ?: "1.0").toString())
     }
     signingConfigs {
         debug {
