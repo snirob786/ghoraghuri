@@ -53,7 +53,11 @@ export function Figures({ items }: { items: Figure[] }) {
 /** The tour balance as a figure: the tour money in hand, green while it holds money, with words so colour is never the only cue. */
 function tourBalanceFigure(balance: Paisa): Figure {
   const label = 'Tour balance';
-  const amount = formatTaka(balance);
+  const amount = formatTaka(Math.abs(balance));
+  if (balance < 0) {
+    const note = 'paid beyond the advances';
+    return { label, value: `−${amount}`, spoken: `${label}, minus ${amount}, ${note}`, color: colors.owesOnTeal, note, lead: true };
+  }
   const note = balance > 0 ? 'tour money in hand' : 'no tour money in hand';
   return { label, value: amount, spoken: `${label}, ${amount}, ${note}`, color: balance > 0 ? colors.getsOnTeal : undefined, note, lead: true };
 }

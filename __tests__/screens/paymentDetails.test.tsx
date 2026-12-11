@@ -100,7 +100,7 @@ describe('payment details', () => {
     const figure = StyleSheet.flatten(screen.getByText('৳4,800').props.style).fontSize;
     // The tour balance leads, ahead of the rows below.
     const balance = within(screen.getByLabelText(/^Tour balance, /));
-    const lead = StyleSheet.flatten(balance.getByText(/^৳/).props.style).fontSize;
+    const lead = StyleSheet.flatten(balance.getByText(/^−?৳/).props.style).fontSize;
     expect(lead).toBeGreaterThan(figure);
   });
 });

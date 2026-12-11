@@ -239,3 +239,20 @@ describe('payments made in parts', () => {
     expect(screen.getByLabelText('Tour balance, ৳2,700, tour money in hand')).toBeTruthy();
   });
 });
+
+describe('the Rangamati balance as the books stand', () => {
+  it('shows minus what was paid beyond the advances, and every advance moves it up', async () => {
+    const { service, tour, nirob, ayon, show } = await trip();
+    // ৳2,000 in, ৳6,800 paid from it by Nirob.
+    const first = await show(<Overview />);
+    expect(screen.getByLabelText('Tour balance, minus ৳4,800, paid beyond the advances')).toBeTruthy();
+    first.unmount();
+    service.recordContribution(tour.id, ayon, nirob, 300000, '2026-12-11');
+    const second = await show(<Overview />);
+    expect(screen.getByLabelText('Tour balance, minus ৳1,800, paid beyond the advances')).toBeTruthy();
+    second.unmount();
+    service.recordContribution(tour.id, ayon, nirob, 300000, '2026-12-11');
+    await show(<Overview />);
+    expect(screen.getByLabelText('Tour balance, ৳1,200, tour money in hand')).toBeTruthy();
+  });
+});

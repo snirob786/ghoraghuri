@@ -57,14 +57,22 @@ export function ownerSentence(
  * treasurer who paid more than the advances put their own money in, which is not treasure. Zero once settled.
  */
 export function treasureLeft(summary: Pick<TourSummary, 'members' | 'pots' | 'settled'>): Paisa {
-  return Math.max(0, visiblePots(summary).reduce((sum, p) => sum + p.pot, 0));
+  return Math.max(0, tourMoney(summary));
 }
 
 /**
- * The big figure: the tour money in hand. Advances in, less what was paid from them; never below zero. What is still due
- * to sellers is its own row and never changes this figure.
+ * The tour money as the books have it: every advance recorded, less everything paid from the tour money. Below zero
+ * when more was paid from it than the advances recorded, so each new advance always moves it.
  */
-export const tourBalance = (treasure: Paisa): Paisa => Math.max(0, treasure);
+export function tourMoney(summary: Pick<TourSummary, 'members' | 'pots' | 'settled'>): Paisa {
+  return visiblePots(summary).reduce((sum, p) => sum + p.pot, 0);
+}
+
+/**
+ * The big figure: the tour money in hand. Advances in, less what was paid from them. Below zero when more was paid
+ * than the advances recorded. What is still due to sellers is its own row and never changes this figure.
+ */
+export const tourBalance = (money: Paisa): Paisa => money + 0; // + 0 turns -0 into 0
 
 /** A person's own money in words; null when they have none and spent none. */
 export function personalMoneyText(p: TourSummary['personal'][string] | undefined): string | null {
