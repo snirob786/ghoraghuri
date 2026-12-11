@@ -288,7 +288,7 @@ export function createTourService(repo: Repo) {
 
   const onList = (tourId: string, name: string) => repo.listPacking(tourId).some((i) => i.name.toLowerCase() === name.toLowerCase());
 
-  return {
+  const service = {
     packingList(tourId: string): PackingItem[] {
       return repo.listPacking(tourId);
     },
@@ -482,6 +482,26 @@ export function createTourService(repo: Repo) {
       if (!member) throw new ValidationError('Member not found.');
       if (member.removed) throw new ValidationError(`${member.name} was removed from this tour.`);
       if (member.isPotHolder === isPotHolder) return member;
+      if (!isPotHolder) {
+        // Turning a treasurer off would make the cash they hold vanish from the books, and turn what they paid from
+        // the treasure into their own advances. Refuse while either is true.
+        const s = service.tourSummary(tourId);
+        const pot = s.pots[memberId] ?? 0;
+        if (pot !== 0 && !s.settled) {
+          throw new ValidationError(
+            pot > 0
+              ? `${member.name} still holds ${formatTaka(pot)} of the treasure. Hand it to another treasurer with Add to treasure first.`
+              : `The treasure ${member.name} keeps is short by ${formatTaka(-pot)}. Sort that out before they stop being treasurer.`,
+          );
+        }
+        const spent = s.expenses.reduce(
+          (sum, e) => sum + paymentsOf(e).filter((p) => p.payerId === memberId && paidFromOf(p, true, s.treasureSince) === 'tour').reduce((a, p) => a + p.amount, 0),
+          0,
+        );
+        if (spent !== 0) {
+          throw new ValidationError(`${member.name} paid ${formatTaka(spent)} from the treasure, so they stay treasurer to keep those payments right.`);
+        }
+      }
       return repo.updateMember({ ...member, isPotHolder });
     },
 
@@ -635,6 +655,7 @@ export function createTourService(repo: Repo) {
       };
     },
   };
+  return service;
 }
 
 export type TourService = ReturnType<typeof createTourService>;

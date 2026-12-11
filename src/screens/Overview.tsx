@@ -4,7 +4,7 @@ import { Check, ChevronRight, HandCoins, Receipt, ShoppingBag, UserPlus, Wallet 
 import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { JourneyCard } from '../features/tourClock/JourneyCard';
 import { categoryTotals } from '../money/categories';
-import { dueOf } from '../money/payments';
+import { dueOf, paymentsOf } from '../money/payments';
 import { formatTaka } from '../money/taka';
 import type { Tour } from '../money/types';
 import { useTourService } from '../providers/providers';
@@ -48,6 +48,8 @@ export default function Overview() {
   const snackbar = useSnackbar();
   // Once content slides under the header, the header lifts and the expense button folds to a plus.
   const [scrolled, setScrolled] = useState(false);
+  // Asks first when marking the tour not started would turn spending from the treasure back into advances.
+  const [confirmNotStarted, setConfirmNotStarted] = useState(false);
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => setScrolled(e.nativeEvent.contentOffset.y > 4);
 
   useFocusEffect(
@@ -80,6 +82,7 @@ export default function Overview() {
     setJourney(service.getTour(id) ?? null);
   };
   const notStarted = () => {
+    setConfirmNotStarted(false);
     const { startedAt, stoppedAt } = service.getTour(id) ?? {};
     change(() => service.markNotStarted(id));
     if (startedAt) snackbar.show('Marked as not started', { label: 'Undo', onPress: () => change(() => service.restoreJourney(id, startedAt, stoppedAt ?? null)) });
@@ -141,6 +144,12 @@ export default function Overview() {
   // Bookings with money still owed to the seller, biggest first.
   const dues = expenses.map((e) => ({ e, left: dueOf(e) })).filter((d) => d.left > 0).sort((a, b) => b.left - a.left);
   const advancesTotal = Object.values(advances).reduce((sum, v) => sum + v, 0);
+  // Treasurer payments that are from the treasure only because the tour started (nobody chose): they flip if it un-starts.
+  const holderIds = new Set(members.filter((m) => m.isPotHolder).map((m) => m.id));
+  const flipsToAdvance = summary.treasureSince === null ? 0 : expenses.reduce(
+    (sum, e) => sum + paymentsOf(e).filter((p) => holderIds.has(p.payerId) && !p.from && p.date >= summary.treasureSince!).reduce((a, p) => a + p.amount, 0),
+    0,
+  );
 
   return (
     <View style={styles.screen}>
@@ -174,8 +183,19 @@ export default function Overview() {
             onStart={() => change(() => service.startNow(id))}
             onStop={() => change(() => service.stopTour(id))}
             onResume={() => change(() => service.resumeTour(id))}
-            onNotStarted={notStarted}
+            onNotStarted={() => (flipsToAdvance > 0 ? setConfirmNotStarted(true) : notStarted())}
           />
+        ) : null}
+        {confirmNotStarted ? (
+          <View style={styles.confirmCard} accessibilityLiveRegion="polite">
+            <Text style={text.body}>
+              {`${formatTaka(flipsToAdvance)} paid from the treasure since the start will count as the treasurer's own advances again, and the treasure goes up by that much.`}
+            </Text>
+            <View style={styles.confirmButtons}>
+              <Button title="Keep started" variant="outline" style={styles.grow} onPress={() => setConfirmNotStarted(false)} />
+              <Button title="Mark not started" variant="teal" style={styles.grow} onPress={notStarted} />
+            </View>
+          </View>
         ) : null}
         <View style={styles.packing}>
           <ListRow
@@ -406,6 +426,11 @@ export default function Overview() {
 }
 
 const styles = StyleSheet.create({
+  confirmCard: {
+    marginHorizontal: space.lg, marginTop: space.sm, padding: space.md, gap: space.sm,
+    backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line,
+  },
+  confirmButtons: { flexDirection: 'row', gap: space.sm },
   dueTotal: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body, color: colors.owes },
   dueRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48, paddingVertical: space.xs },
   dueAmounts: { alignItems: 'flex-end' },

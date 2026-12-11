@@ -1,6 +1,6 @@
 import { migrate } from '../../src/db/migrations';
 import { createRepo } from '../../src/db/repo';
-import { createTourService, MemberHasBalanceError } from '../../src/services/tourService';
+import { createTourService, MemberHasBalanceError, ValidationError } from '../../src/services/tourService';
 import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
 import { createTestDb } from '../helpers/testDb';
 
@@ -373,14 +373,14 @@ describe('tourService', () => {
       expect(JSON.parse(last.newValue!).isPotHolder).toBe(true);
     });
 
-    it('setPotHolder off keeps balances and transfers intact', async () => {
+    it('setPotHolder off is refused while the treasure depends on them, and changes nothing', async () => {
       const { svc, tour, idMap } = await seedBandarban();
       const before = svc.tourSummary(tour.id);
-      svc.setPotHolder(tour.id, idMap[ids.sagar], false);
+      expect(() => svc.setPotHolder(tour.id, idMap[ids.sagar], false)).toThrow(ValidationError);
       const after = svc.tourSummary(tour.id);
       expect(after.balances).toEqual(before.balances);
       expect(after.transfers).toEqual(before.transfers);
-      expect(after.pots[idMap[ids.sagar]]).toBeUndefined();
+      expect(after.pots[idMap[ids.sagar]]).toBe(before.pots[idMap[ids.sagar]]);
     });
 
     it('setPotHolder rejects unknown and removed members and writes nothing', async () => {

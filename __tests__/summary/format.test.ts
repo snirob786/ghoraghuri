@@ -1,5 +1,6 @@
 import { formatTourText, ownerSentence, ownerSentenceText, perPersonFigure, tourBalance, treasureLeft, visiblePots } from '../../src/summary/format';
 import { computeBalances, potStatus } from '../../src/money/balances';
+import { paymentsOf } from '../../src/money/payments';
 import { settlePayments } from '../../src/money/settle';
 import type { Expense, Member } from '../../src/money/types';
 import type { TourSummary } from '../../src/services/tourService';
@@ -14,10 +15,17 @@ function budgetOf(expenses: Expense[], transfers: typeof bandarbanTransfers) {
 function summarise(members: Member[], expenses: Expense[], transfers = bandarbanTransfers): TourSummary {
   const { balances, due, addsUp } = computeBalances(members, expenses, transfers);
   const pots: Record<string, number> = {};
-  // Bandarban was paid as they went, from the first day of the tour.
+  // Bandarban was paid as they went, from the first day of the tour: a treasurer's payment is from the treasure.
+  const holders = new Set(members.filter((m) => m.isPotHolder).map((m) => m.id));
+  const advances: Record<string, number> = {};
+  let treasureSpent = 0;
+  for (const e of expenses) for (const p of paymentsOf(e)) {
+    if (holders.has(p.payerId) && p.date >= '2026-01-01') treasureSpent += p.amount;
+    else advances[p.payerId] = (advances[p.payerId] ?? 0) + p.amount;
+  }
   for (const m of members) if (m.isPotHolder) pots[m.id] = potStatus(m.id, expenses, transfers, '2026-01-01');
   return {
-    members, expenses, transfers, balances, due, addsUp, pots, personalExpenses: [], personal: {}, contributed: {}, treasureSince: '2026-01-01', advances: {}, treasureSpent: 0, waiting: { expenses: [], transfers: [] }, budget: budgetOf(expenses, transfers),
+    members, expenses, transfers, balances, due, addsUp, pots, personalExpenses: [], personal: {}, contributed: {}, treasureSince: '2026-01-01', advances, treasureSpent, waiting: { expenses: [], transfers: [] }, budget: budgetOf(expenses, transfers),
     needsPayer: expenses.filter((e) => e.payerId === null),
     payments: addsUp ? settlePayments(balances) : [],
     settled: false, reopened: false,
@@ -32,7 +40,7 @@ describe('formatTourText', () => {
   it('short text is only the tour totals and spending by category', () => {
     expect(short().split('\n\n').slice(0, 2)).toEqual([
       'Bandarban · 2 Jan 2026\n5 people',
-      'Budget: ৳13,960\nTotal expenses: ৳23,080\nOver budget by: ৳9,120',
+      'Into treasure: ৳13,960\nSpent from treasure: ৳23,080\nTreasure short by: ৳9,120\nTotal expenses: ৳23,080',
     ]);
     expect(short()).toContain('By category');
     expect(short()).toContain('Food ৳6,950');
@@ -53,27 +61,41 @@ describe('formatTourText', () => {
     for (const figure of ['৳1,116', '৳1,616', '৳4,504', '৳4,616']) expect(t).not.toContain(figure);
   });
 
-  it('says the balance left when the budget covers the spending', () => {
+  it('says the cash in hand while the treasure covers the spending', () => {
     const t = short(summarise(bandarbanMembers, bandarbanExpenses.slice(0, 1)));
-    expect(t).toContain('Balance left: ৳');
-    expect(t).not.toContain('Over budget');
+    expect(t).toContain('Treasure (cash in hand): ৳');
+    expect(t).not.toMatch(/short by|Budget/);
   });
 
-  it('calls what is left unused once the tour is settled', () => {
+  it('leaves out the cash in hand once the tour is settled', () => {
     const s = { ...summarise(bandarbanMembers, bandarbanExpenses.slice(0, 1)), settled: true };
-    expect(short(s)).toContain('Unused budget: ৳');
+    expect(short(s)).not.toContain('cash in hand');
+    expect(short(s)).toContain('Into treasure: ৳');
   });
 
-  it('shows no balance when no budget was added', () => {
+  it('with nothing put in, spending from the treasure shows it short', () => {
     const t = short(summarise(bandarbanMembers, bandarbanExpenses, []));
-    expect(t).toContain('Budget: not set');
-    expect(t).not.toMatch(/Balance left|Over budget/);
+    expect(t).toContain('Into treasure: ৳0\nSpent from treasure: ৳23,080\nTreasure short by: ৳23,080');
+    expect(t).not.toMatch(/Budget/);
   });
 
-  it('shows a budget added before any expense', () => {
+  it('with no treasurer, says only the advances and the total', () => {
+    const noTreasurer = bandarbanMembers.map((m) => ({ ...m, isPotHolder: false }));
+    const t = short(summarise(noTreasurer, bandarbanExpenses, []));
+    expect(t).not.toMatch(/treasure|Treasure|Budget/);
+    expect(t).toContain('Advances: ৳23,080\nTotal expenses: ৳23,080');
+  });
+
+  it('shows money put into the treasure before any expense', () => {
     const t = short(summarise(bandarbanMembers, []));
-    expect(t).toContain('Total expenses: ৳0\nBalance left: ৳13,960');
+    expect(t).toContain('Into treasure: ৳13,960\nSpent from treasure: ৳0\nTreasure (cash in hand): ৳13,960\nTotal expenses: ৳0');
     expect(t).not.toMatch(/By category|NaN|undefined/);
+  });
+
+  it('counts payments made by people themselves as advances', () => {
+    const own = bandarbanExpenses.slice(0, 1).map((e) => ({ ...e, date: '2025-12-20' }));
+    const t = short(summarise(bandarbanMembers, own, []));
+    expect(t).toMatch(/Advances: ৳/);
   });
 
   it('counts one person as a person', () => {

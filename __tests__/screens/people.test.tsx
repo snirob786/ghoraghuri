@@ -191,15 +191,26 @@ describe('People', () => {
     expect([last.action, last.entityType, last.entityId]).toEqual(['edit', 'member', nirob.id]);
   });
 
-  it('turns the pot off for Sagar Da without changing any balance', async () => {
+  it('will not turn the treasurer off while the treasure depends on Sagar Da, and saves nothing', async () => {
     const { service, tour } = await open();
     const before = service.tourSummary(tour.id).balances;
     await fireEvent.press(screen.getByRole('button', { name: 'Edit Sagar Da' }));
+    await fireEvent.changeText(screen.getByLabelText('Name of Sagar Da'), 'Sagor');
     await fireEvent(screen.getByLabelText('Sagar Da is the treasurer'), 'valueChange', false);
     await fireEvent.press(screen.getByRole('button', { name: 'Save Sagar Da' }));
-    expect(service.tourSummary(tour.id).members.find((m) => m.name === 'Sagar Da')!.isPotHolder).toBe(false);
+    expect(screen.getByText(/The treasure Sagar Da keeps is short by ৳9,120/)).toBeTruthy();
+    const sagar = service.tourSummary(tour.id).members.find((m) => m.name === 'Sagar Da')!;
+    expect(sagar.isPotHolder).toBe(true);
     expect(service.tourSummary(tour.id).balances).toEqual(before);
-    expect(screen.queryByText('Treasurer')).toBeNull();
+  });
+
+  it('turns the treasurer off for someone the treasure never touched', async () => {
+    const { service, tour } = await open();
+    await addPerson('Snigdha', true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit Snigdha' }));
+    await fireEvent(screen.getByLabelText('Snigdha is the treasurer'), 'valueChange', false);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save Snigdha' }));
+    expect(service.tourSummary(tour.id).members.find((m) => m.name === 'Snigdha')!.isPotHolder).toBe(false);
   });
 
   it('offers no pot switch for removed people', async () => {
