@@ -33,7 +33,8 @@ export default function MoneyIn() {
   const service = useTourService();
   const insets = useSafeAreaInsets();
   const snackbar = useSnackbar();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // Opened from a person's + button, the form starts with them as the giver.
+  const { id, fromId: fromParam } = useLocalSearchParams<{ id: string; fromId?: string }>();
   const [members] = useState(() => service.tourSummary(id).members.filter((m) => !m.removed));
   const holders = members.filter((m) => m.isPotHolder);
   const [received, setReceived] = useState(() => moneyIn(service.tourSummary(id).transfers));
@@ -47,7 +48,7 @@ export default function MoneyIn() {
   const [amountText, setAmountText] = useState('');
   // With exactly one pot holder there is nothing to choose.
   const [toId, setToId] = useState(() => (holders.length === 1 ? holders[0].id : ''));
-  const [fromId, setFromId] = useState('');
+  const [fromId, setFromId] = useState(fromParam ?? '');
   const [date, setDate] = useState(todayIso());
   const [note, setNote] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);

@@ -39,7 +39,10 @@ export default function ExpenseForm() {
   const service = useTourService();
   const insets = useSafeAreaInsets();
   const snackbar = useSnackbar();
-  const { id, expenseId } = useLocalSearchParams<{ id: string; expenseId?: string }>();
+  // A new expense opened from a person's + button arrives with them as the payer, and as personal when asked.
+  const { id, expenseId, payerId: payerParam, personal: personalParam } = useLocalSearchParams<{
+    id: string; expenseId?: string; payerId?: string; personal?: string;
+  }>();
   const [summary] = useState(() => service.tourSummary(id));
   const existing = expenseId ? [...summary.expenses, ...summary.personalExpenses].find((e) => e.id === expenseId) : undefined;
 
@@ -56,7 +59,9 @@ export default function ExpenseForm() {
   const [addedCategories, setAddedCategories] = useState<string[]>([]);
   // A new expense starts with the pot holder as payer when there is exactly one.
   const holders = summary.members.filter((m) => !m.removed && m.isPotHolder);
-  const [payerId, setPayerId] = useState(existing ? (existing.payerId ?? '') : holders.length === 1 ? holders[0].id : '');
+  const [payerId, setPayerId] = useState(
+    existing ? (existing.payerId ?? '') : payerParam && summary.members.some((m) => m.id === payerParam && !m.removed) ? payerParam : holders.length === 1 ? holders[0].id : '',
+  );
   // Where a treasurer's payment comes from when nobody chose: the treasure from the day the tour started, an advance before.
   const sourceFor = (day: string): PaidFrom => (summary.treasureSince !== null && day >= summary.treasureSince ? 'tour' : 'own');
   // A one-payer expense whose source differs from that default is stored as one full payment that carries the choice.
@@ -72,7 +77,7 @@ export default function ExpenseForm() {
     (existing?.payments ?? []).map((p) => ({ key: newPaymentKey(), payerId: p.payerId, amountText: plainAmount(p.amount), date: p.date, from: p.from })),
   );
   // Personal: paid from one person's own money, so it is not split and never touches the tour budget.
-  const [personal, setPersonal] = useState(!!existing?.personalOf);
+  const [personal, setPersonal] = useState(existing ? !!existing.personalOf : personalParam === '1');
   const [date, setDate] = useState(existing?.date ?? todayIso());
   const [tour] = useState(() => service.getTour(id));
   const [firstDepartDay] = useState(existing?.departsAt?.slice(0, 10) ?? tour?.startDate ?? todayIso());

@@ -56,7 +56,7 @@ describe('person details', () => {
   it('explains the balance and says whom to pay', async () => {
     await open('Overview');
     await tap('Ayon details');
-    for (const t of ['How the balance adds up', 'Given to others', 'Share of expenses', 'To settle', 'Pays Sagar Da']) {
+    for (const t of ['How the balance adds up', 'Into treasure and paid back', 'Share of expenses', 'Settle', 'Pays Sagar Da']) {
       expect(screen.getByText(t)).toBeTruthy();
     }
     expect(screen.getByText('−৳4,616')).toBeTruthy();
