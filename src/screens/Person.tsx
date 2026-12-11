@@ -1,18 +1,19 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from '../navigation/router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Trash2 } from 'lucide-react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { HandCoins, PiggyBank, Receipt, ShoppingBag, Trash2 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dayLabel } from '../features/expenses/dates';
 import { paidBy, paymentsOf } from '../money/payments';
 import { personBreakdown } from '../money/person';
-import { formatTaka } from '../money/taka';
+import { asciiDigits, formatTaka, parseTaka, plainTaka } from '../money/taka';
 import type { Expense, ExpensePayment, Paisa, Transfer } from '../money/types';
 import { formatDate } from '../ui/formatDate';
 import { useTourService } from '../providers/providers';
 import type { TourSummary } from '../services/tourService';
 import { ownerSentence, ownerSentenceText, personalMoneyText, visiblePots } from '../summary/format';
-import { colors, fontFamily, fontSize, minTap, space, tabular, text } from '../theme/tokens';
+import { colors, fontFamily, fontSize, minTap, radius, space, tabular, text } from '../theme/tokens';
+import { AddMenu } from '../ui/AddMenu';
 import { Button } from '../ui/Button';
 import { FieldMessage } from '../ui/FieldMessage';
 import { Icon } from '../ui/Icon';
@@ -38,6 +39,9 @@ export default function Person() {
 
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [listError, setListError] = useState('');
+  // The personal money editor opens from the + menu or the Personal section.
+  const [fundText, setFundText] = useState<string | null>(null);
+  const [fundError, setFundError] = useState('');
 
   const load = useCallback(() => {
     setData({ summary: service.tourSummary(id), tourName: service.getTour(id)?.name ?? '', photos: service.photos('member', memberId).map((p) => p.file) });
@@ -70,6 +74,50 @@ export default function Person() {
   }
 
   const b = personBreakdown(member.id, summary.expenses, summary.transfers);
+  const advance = summary.advances[member.id] ?? 0;
+  // What a treasurer paid out of the treasure: the rest of what they paid sellers.
+  const fromTreasure = b.paid - advance;
+  const openFund = () => {
+    setFundError('');
+    setFundText(member.personalFund > 0 ? plainTaka(member.personalFund) : '');
+  };
+  const saveFund = () => {
+    const typed = fundText ?? '';
+    const fund = /^[৳,\s0.]*$/.test(asciiDigits(typed)) ? 0 : parseTaka(typed);
+    if (fund === null) return setFundError('Enter an amount in taka, like 1600.');
+    try {
+      service.setPersonalFund(id, member.id, fund);
+      setFundText(null);
+      load();
+    } catch (e) {
+      setFundError(e instanceof Error ? e.message : 'Could not save it. Please try again.');
+    }
+  };
+  const who = member.isOwner ? 'you' : member.name;
+  const addOptions = [
+    {
+      key: 'treasure', title: 'Add to treasure', icon: HandCoins,
+      where: `Cash ${who === 'you' ? 'you hand' : `${member.name} hands`} the treasurer. Goes into the treasure and counts toward ${who === 'you' ? 'your' : 'their'} share.`,
+      onPress: () => router.push(`/tour/${id}/money-in?fromId=${member.id}`),
+    },
+    {
+      key: 'expense', title: 'Shared expense', icon: Receipt,
+      where: member.isPotHolder
+        ? 'A tour cost split between everyone: from the treasure during the tour, or as an advance before it.'
+        : `A tour cost ${who === 'you' ? 'you' : member.name} paid. Split between everyone; counts as ${who === 'you' ? 'your' : 'their'} advance.`,
+      onPress: () => router.push(`/tour/${id}/expense-form?payerId=${member.id}`),
+    },
+    {
+      key: 'personal-expense', title: 'Personal expense', icon: ShoppingBag,
+      where: `Paid from ${who === 'you' ? 'your' : `${member.name}'s`} personal money. Not split, never from the treasure.`,
+      onPress: () => router.push(`/tour/${id}/expense-form?payerId=${member.id}&personal=1`),
+    },
+    {
+      key: 'personal-money', title: 'Personal money', icon: PiggyBank,
+      where: `How much ${who === 'you' ? 'you' : member.name} brought for personal spending on this tour.`,
+      onPress: openFund,
+    },
+  ];
   const nameOf = (personId: string) => summary.members.find((m) => m.id === personId)?.name ?? 'Someone';
   const headline = member.isOwner
     ? ownerSentenceText(ownerSentence(summary, member.id))
@@ -101,13 +149,13 @@ export default function Person() {
   return (
     <View style={styles.screen}>
       <ScreenHeader title={member.name} subtitle={subtitle} onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={{ paddingBottom: space.xl + insets.bottom }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: space.xl + insets.bottom + (member.removed ? 0 : 72) }}>
         <SummaryPanel>
           <SummaryHeadline>{headline}</SummaryHeadline>
           <Figures
             items={[
-              { label: 'Put in', value: formatTaka(summary.contributed[member.id] ?? 0) },
-              { label: 'Paid', value: formatTaka(b.paid) },
+              { label: 'Advance', value: formatTaka(advance) },
+              { label: 'Into treasure', value: formatTaka(summary.contributed[member.id] ?? 0) },
               { label: 'Share', value: formatTaka(b.share) },
             ]}
           />
@@ -123,9 +171,10 @@ export default function Person() {
         ) : null}
 
         <Section title="How the balance adds up">
-          <Part label="Paid for expenses" value={b.paid} />
-          <Part label="Given to others" value={b.given} />
-          <Part label="Received from others" value={-b.received} />
+          <Part label="Paid as advances" value={advance} />
+          {fromTreasure !== 0 ? <Part label="Paid from the treasure" value={fromTreasure} /> : null}
+          <Part label={member.isPotHolder ? 'Given to others' : 'Into treasure and paid back'} value={b.given} />
+          <Part label={member.isPotHolder ? 'Received into the treasure' : 'Received back'} value={-b.received} />
           <Part label="Share of expenses" value={-b.share} />
           <View style={styles.line}>
             <Text style={styles.totalLabel}>Balance</Text>
@@ -142,23 +191,61 @@ export default function Person() {
           </Section>
         ) : null}
 
-        {toSettle.length > 0 ? (
-          <Section title="To settle">
-            {toSettle.map((p) => (
-              <ListRow
-                key={`${p.fromId}:${p.toId}`}
-                title={p.fromId === member.id ? `Pays ${nameOf(p.toId)}` : `Gets from ${nameOf(p.fromId)}`}
-                right={<Money value={p.amount} />}
-              />
-            ))}
-          </Section>
-        ) : null}
+        <Section title="Settle">
+          {toSettle.map((p) => (
+            <ListRow
+              key={`${p.fromId}:${p.toId}`}
+              title={p.fromId === member.id ? `Pays ${nameOf(p.toId)}` : `Gets from ${nameOf(p.fromId)}`}
+              right={<Money value={p.amount} />}
+            />
+          ))}
+          <View style={styles.line}>
+            <Text style={styles.lineLabel}>
+              {summary.settled
+                ? `${member.isOwner ? 'You are' : `${member.name} is`} settled up`
+                : b.balance === 0
+                  ? 'Even: nothing to pay or get.'
+                : toSettle.length > 0
+                  ? 'Record these payments on Settle up once the money changes hands.'
+                  : summary.due > 0
+                    ? 'Settling waits until the sellers are paid in full.'
+                    : 'Balances are not final yet.'}
+            </Text>
+          </View>
+          <View style={styles.settleAction}>
+            <Button title="Settle up" variant="outline" onPress={() => router.push(`/tour/${id}/settle`)} />
+          </View>
+        </Section>
 
-        {personalLine ? (
+        {personalLine || personal.length > 0 || fundText !== null ? (
           <Section title="Personal, outside the treasure">
-            <View style={styles.line}>
-              <Text style={styles.lineLabel}>{personalLine}</Text>
-            </View>
+            {fundText !== null ? (
+              <View style={styles.fundEditor}>
+                <Text style={styles.fundLabel}>{`Personal money for this tour`}</Text>
+                <TextInput
+                  value={fundText}
+                  onChangeText={setFundText}
+                  accessibilityLabel={`Personal money of ${member.name}`}
+                  keyboardType="decimal-pad"
+                  autoFocus
+                  placeholder="0"
+                  placeholderTextColor={colors.grey}
+                  style={styles.fundInput}
+                />
+                <FieldMessage message={fundError} />
+                <View style={styles.fundButtons}>
+                  <Button title="Cancel" variant="outline" style={styles.grow} onPress={() => setFundText(null)} />
+                  <Button title="Save" style={styles.grow} onPress={saveFund} />
+                </View>
+              </View>
+            ) : (
+              <ListRow
+                title={personalLine || 'No personal money set'}
+                accessibilityLabel={`Personal money, ${personalLine || 'not set'}, edit`}
+                right={<Text style={styles.editLink}>Edit</Text>}
+                onPress={openFund}
+              />
+            )}
             {personal.map((e) => (
               <ListRow
                 key={e.id}
@@ -251,6 +338,7 @@ export default function Person() {
           </Section>
         ) : null}
       </ScrollView>
+      {member.removed ? null : <AddMenu options={addOptions} accessibilityLabel={`Add for ${member.name}`} />}
     </View>
   );
 }
@@ -306,4 +394,19 @@ const styles = StyleSheet.create({
   confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md },
   confirmText: { flex: 1 },
   listError: { paddingHorizontal: space.md },
+  settleAction: { padding: space.md },
+  fundEditor: { padding: space.md, gap: space.sm },
+  fundLabel: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest },
+  fundInput: {
+    ...text.body,
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.button,
+    paddingHorizontal: space.md,
+    backgroundColor: colors.surface,
+  },
+  fundButtons: { flexDirection: 'row', gap: space.sm },
+  grow: { flex: 1 },
+  editLink: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.teal },
 });
