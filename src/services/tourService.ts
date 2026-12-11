@@ -85,6 +85,8 @@ export interface TourSummary {
    * treasure unless marked as an advance; one before it is their own advance.
    */
   treasureSince: string | null;
+  /** Expenses entered before the tour started: on the start day itself their treasurer payments are still advances. */
+  enteredBeforeStart: string[];
   /** What each person paid sellers themselves (bookings, or anything not from the treasure): their advances. */
   advances: Record<string, Paisa>;
   /** What the treasurers paid sellers out of the treasure. */
@@ -153,11 +155,17 @@ export function createTourService(repo: Repo) {
       const check = checkPayments(input.amount, paying);
       if (!check.ok) {
         throw new ValidationError(
-          check.reason === 'payer' ? 'Choose who paid.' : check.reason === 'amount' ? 'Each payment must be greater than zero.' : 'Payments add up to more than the cost.',
+          check.reason === 'payer'
+            ? 'Choose who paid.'
+            : check.reason === 'amount'
+              ? 'Each payment must be greater than zero.'
+              : check.reason === 'refund'
+                ? 'Refunds add up to more than was paid.'
+                : 'Payments add up to more than the cost.',
         );
       }
       if (!paying.every((q) => isRealDate(q.date))) throw new ValidationError('Each payment needs a real date.');
-      if (!paying.every((q) => q.kind === 'advance' || q.kind === 'balance' || q.kind === 'full')) {
+      if (!paying.every((q) => q.kind === 'advance' || q.kind === 'balance' || q.kind === 'full' || q.kind === 'refund')) {
         throw new ValidationError('Each payment must be an advance, a balance or paid in full.');
       }
       if (!paying.every((q) => q.from === undefined || q.from === 'tour' || q.from === 'own')) {
@@ -495,7 +503,9 @@ export function createTourService(repo: Repo) {
           );
         }
         const spent = s.expenses.reduce(
-          (sum, e) => sum + paymentsOf(e).filter((p) => p.payerId === memberId && paidFromOf(p, true, s.treasureSince) === 'tour').reduce((a, p) => a + p.amount, 0),
+          (sum, e) => sum + paymentsOf(e)
+            .filter((p) => p.payerId === memberId && paidFromOf(p, true, s.treasureSince, s.enteredBeforeStart.includes(e.id)) === 'tour')
+            .reduce((a, p) => a + p.amount, 0),
           0,
         );
         if (spent !== 0) {
@@ -596,7 +606,7 @@ export function createTourService(repo: Repo) {
     updateContribution(id: string, amount: Paisa, date: string): Transfer {
       const old = repo.getTransfer(id);
       if (!old) throw new ValidationError('Transfer not found.');
-      if (old.kind !== 'contribution') throw new ValidationError('Only money added to the tour budget can be changed here.');
+      if (old.kind !== 'contribution') throw new ValidationError('Only money added to the treasure can be changed here.');
       requireAmount(amount);
       if (amount === old.amount && date === old.date) return old;
       // A member's edit of money in goes back to waiting for a treasurer, like an expense edit; their own money stays approved.
@@ -617,14 +627,22 @@ export function createTourService(repo: Repo) {
       const { balances, due, addsUp } = computeBalances(members, expenses, transfers);
       const tour = repo.getTour(tourId);
       const treasureSince = tour?.startedAt ? localDay(tour.startedAt) : null;
+      // When each expense was first entered comes from the activity log; only those entered before the start count.
+      const early = new Set<string>();
+      if (tour?.startedAt) {
+        const start = Date.parse(tour.startedAt);
+        for (const a of repo.listActivity(tourId)) {
+          if (a.entityType === 'expense' && a.action === 'create' && Date.parse(a.at) < start) early.add(a.entityId);
+        }
+      }
       const pots: Record<string, Paisa> = {};
-      for (const m of members) if (m.isPotHolder) pots[m.id] = potStatus(m.id, expenses, transfers, treasureSince);
+      for (const m of members) if (m.isPotHolder) pots[m.id] = potStatus(m.id, expenses, transfers, treasureSince, early);
       const holds = new Set(members.filter((m) => m.isPotHolder).map((m) => m.id));
       const advances: Record<string, Paisa> = {};
       let treasureSpent = 0;
       for (const e of expenses) {
         for (const p of paymentsOf(e)) {
-          if (paidFromOf(p, holds.has(p.payerId), treasureSince) === 'tour') treasureSpent += p.amount;
+          if (paidFromOf(p, holds.has(p.payerId), treasureSince, early.has(e.id)) === 'tour') treasureSpent += p.amount;
           else advances[p.payerId] = (advances[p.payerId] ?? 0) + p.amount;
         }
       }
@@ -646,7 +664,7 @@ export function createTourService(repo: Repo) {
       const hasPayment = transfers.some((t) => t.kind === 'payment');
       return {
         members, expenses, transfers, balances, due, addsUp, pots, needsPayer, personalExpenses, personal, contributed, waiting,
-        treasureSince, advances, treasureSpent,
+        treasureSince, advances, treasureSpent, enteredBeforeStart: [...early],
         budget: { total, spent, left: total - spent },
         // Settling waits until the sellers are paid: while something is still due, who owes whom is not final.
         payments: addsUp && due === 0 ? settlePayments(balances) : [],

@@ -25,7 +25,7 @@ function summarise(members: Member[], expenses: Expense[], transfers = bandarban
   }
   for (const m of members) if (m.isPotHolder) pots[m.id] = potStatus(m.id, expenses, transfers, '2026-01-01');
   return {
-    members, expenses, transfers, balances, due, addsUp, pots, personalExpenses: [], personal: {}, contributed: {}, treasureSince: '2026-01-01', advances, treasureSpent, waiting: { expenses: [], transfers: [] }, budget: budgetOf(expenses, transfers),
+    members, expenses, transfers, balances, due, addsUp, pots, personalExpenses: [], personal: {}, contributed: {}, treasureSince: '2026-01-01', advances, treasureSpent, enteredBeforeStart: [], waiting: { expenses: [], transfers: [] }, budget: budgetOf(expenses, transfers),
     needsPayer: expenses.filter((e) => e.payerId === null),
     payments: addsUp ? settlePayments(balances) : [],
     settled: false, reopened: false,

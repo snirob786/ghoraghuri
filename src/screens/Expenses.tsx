@@ -103,7 +103,9 @@ export default function Expenses() {
   const names = new Map(summary.members.map((m) => [m.id, m.name]));
   // Only a treasurer's payment has a source worth saying; anyone else simply paid.
   const holders = new Set(summary.members.filter((m) => m.isPotHolder).map((m) => m.id));
-  const sourceOf = (p: ExpensePayment) => (holders.has(p.payerId) ? paidFromOf(p, true, summary.treasureSince) : null);
+  const early = new Set(summary.enteredBeforeStart);
+  const sourceFor = (e: Expense) => (p: ExpensePayment) =>
+    holders.has(p.payerId) ? paidFromOf(p, true, summary.treasureSince, early.has(e.id)) : null;
   const personalTotal = summary.personalExpenses.reduce((sum, e) => sum + e.amount, 0);
   const ofKind = kind === 'all' ? all : all.filter((e) => (kind === 'personal' ? e.personalOf !== null : e.personalOf === null));
   const shown = active ? ofKind.filter((e) => e.category === active) : ofKind;
@@ -151,7 +153,7 @@ export default function Expenses() {
                   subtitle={
                     e.personalOf
                       ? `Personal · ${names.get(e.personalOf) ?? 'Someone'}`
-                      : `${paymentLine(e, names, { due: false, sourceOf })} · shared by ${Object.keys(e.shares).length}`
+                      : `${paymentLine(e, names, { due: false, sourceOf: sourceFor(e) })} · shared by ${Object.keys(e.shares).length}`
                   }
                   detail={extraLine(e.note, photoCount.get(e.id) ?? 0)}
                   onPress={() => goToForm(e.id)}

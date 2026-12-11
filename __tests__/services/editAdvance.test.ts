@@ -47,7 +47,7 @@ describe('changing an advance', () => {
     const { service, tour, nirob, ayon } = await trip();
     service.addExpense({ tourId: tour.id, title: 'Jeep', category: 'Transport', amount: 1000, payerId: nirob, sharedBy: [nirob, ayon], date: '2026-01-02' });
     const p = service.recordPayment(tour.id, ayon, nirob, 500, '2026-01-03');
-    expect(() => service.updateContribution(p.id, 400, '2026-01-03')).toThrow('Only money added to the tour budget can be changed here.');
+    expect(() => service.updateContribution(p.id, 400, '2026-01-03')).toThrow('Only money added to the treasure can be changed here.');
     expect(() => service.updateContribution('nope', 400, '2026-01-03')).toThrow('Transfer not found.');
   });
 });

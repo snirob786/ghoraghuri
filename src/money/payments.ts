@@ -26,9 +26,13 @@ export function paidBy(e: Expense, memberId: string): Paisa {
 export function checkPayments(
   amount: Paisa,
   payments: ExpensePayment[],
-): { ok: true; due: Paisa } | { ok: false; reason: 'amount' | 'payer' | 'over' } {
+): { ok: true; due: Paisa } | { ok: false; reason: 'amount' | 'payer' | 'over' | 'refund' } {
   if (payments.some((p) => !p.payerId)) return { ok: false, reason: 'payer' };
-  if (payments.some((p) => !Number.isSafeInteger(p.amount) || p.amount <= 0)) return { ok: false, reason: 'amount' };
+  // A payment is above zero; a refund (money back from the seller) is below zero.
+  if (payments.some((p) => !Number.isSafeInteger(p.amount) || (p.kind === 'refund' ? p.amount >= 0 : p.amount <= 0))) {
+    return { ok: false, reason: 'amount' };
+  }
   const paid = payments.reduce((s, p) => s + p.amount, 0);
+  if (paid < 0) return { ok: false, reason: 'refund' };
   return paid > amount ? { ok: false, reason: 'over' } : { ok: true, due: amount - paid };
 }

@@ -26,7 +26,7 @@ describe('Activity log screen', () => {
     await open((app) => seedBandarban(app.service).id);
     expect(screen.getByText('Nirob started the tour')).toBeTruthy();
     expect(screen.getByText('Nirob added Sagar Da to the tour')).toBeTruthy();
-    expect(screen.getByText('Nirob recorded ৳3,560 from Nirob to Sagar Da')).toBeTruthy();
+    expect(screen.getByText('Nirob added ৳3,560 to the treasure from Nirob to Sagar Da')).toBeTruthy();
     expect(screen.getByText('Nirob added Lunch ৳2,100')).toBeTruthy();
   });
 
@@ -107,7 +107,7 @@ describe('Activity log screen', () => {
     );
     mockParams = { id: tour.id };
     await render(app.ui(<Activity />));
-    expect(screen.getByText('Nirob recorded ৳1,000 from a removed person to a removed person')).toBeTruthy();
+    expect(screen.getByText('Nirob added ৳1,000 to the treasure from a removed person to a removed person')).toBeTruthy();
   });
 
   it('has an Activity log header and a Back arrow, also when empty', async () => {
