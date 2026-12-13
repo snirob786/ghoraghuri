@@ -1,9 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { Share } from 'react-native';
+import RNShare from 'react-native-share';
+import { captureRef } from 'react-native-view-shot';
 import Ledger from '../../src/screens/Ledger';
 import Overview from '../../src/screens/Overview';
 import Packing from '../../src/screens/Packing';
+import People from '../../src/screens/People';
+import ShareImage from '../../src/screens/ShareImage';
 import Tours from '../../src/screens/Tours';
 import { formatTourText } from '../../src/summary/format';
 import { setupApp } from '../helpers/appDb';
@@ -244,6 +248,75 @@ describe('Share summary', () => {
     expect(sent).toBe(formatTourText(service.tourSummary(tour.id), 'Rangamati 2026', dates, 'summary'));
     expect(sent).toContain('Nirob: paid ৳9,970 · cost ৳4,870 · +৳3,400');
     share.mockRestore();
+  });
+});
+
+describe('Share as image', () => {
+  it('the picture shows জমা, খরচ, the facts and each person, from the same figures as the text', async () => {
+    const { show } = await rangamati();
+    await show(<ShareImage />);
+    expect(screen.getByLabelText('Summary picture of Rangamati 2026')).toBeTruthy();
+    expect(screen.getByText('৳15,850')).toBeTruthy();
+    expect(screen.getByText('৳24,350')).toBeTruthy();
+    expect(screen.getByText('Cost per person')).toBeTruthy();
+    expect(screen.getByText('Treasure in hand')).toBeTruthy();
+    expect(screen.getByText('Still to pay the sellers')).toBeTruthy();
+    expect(screen.getByText('holds ৳1,700 treasure')).toBeTruthy();
+    expect(screen.getByText('+৳3,400')).toBeTruthy();
+    expect(screen.getByText('−৳4,870')).toBeTruthy();
+    expect(screen.getAllByText('−৳2,870')).toHaveLength(2);
+    expect(screen.getByText('৳9,970')).toBeTruthy();
+  });
+
+  it('captures the card and opens the share sheet with the picture', async () => {
+    const { show } = await rangamati();
+    await show(<ShareImage />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Share image' }));
+    expect(captureRef).toHaveBeenCalledWith(expect.anything(), { format: 'png', quality: 1, result: 'data-uri' });
+    expect(RNShare.open).toHaveBeenCalledWith({ url: 'data:image/png;base64,AAAA', type: 'image/png', filename: 'Rangamati 2026 summary', failOnCancel: false });
+  });
+
+  it('says so when the picture cannot be made', async () => {
+    (captureRef as jest.Mock).mockRejectedValueOnce(new Error('no view'));
+    const { show } = await rangamati();
+    await show(<ShareImage />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Share image' }));
+    expect(await screen.findByText('Could not make the picture. Please try again.')).toBeTruthy();
+  });
+
+  it('is opened from Overview', async () => {
+    const { show, tour } = await rangamati();
+    await show(<Overview />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Share as image' }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/share-image`);
+  });
+});
+
+describe('People summary', () => {
+  it('leads with the total cost, total paid and the treasure', async () => {
+    const { show } = await rangamati();
+    await show(<People />);
+    expect(screen.getByLabelText('Tour summary: total cost ৳24,350, total paid ৳15,850, treasure ৳1,700')).toBeTruthy();
+    expect(screen.getByText('Cost per person ৳4,870 · Still to pay the sellers ৳10,200')).toBeTruthy();
+  });
+
+  it('each person shows paid and cost, and how the paid splits', async () => {
+    const { show } = await rangamati();
+    await show(<People />);
+    expect(screen.getByText('Paid ৳9,970 · Cost ৳4,870')).toBeTruthy();
+    expect(screen.getByText('Advance ৳9,970')).toBeTruthy();
+    expect(screen.getByText('Into treasure ৳2,000')).toBeTruthy();
+    expect(screen.getByText('Paid ৳0 · Cost ৳4,870')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Nirob details' }).props.accessibilityValue.text)
+      .toBe('Owner, Treasurer, gets ৳3,400, Paid ৳9,970 · Cost ৳4,870, Advance ৳9,970');
+  });
+
+  it('the totals come before the people, and adding a person comes after them', async () => {
+    const { show } = await rangamati();
+    await show(<People />);
+    const json = JSON.stringify(screen.toJSON());
+    expect(json.indexOf('Tour summary')).toBeLessThan(json.indexOf('Nirob'));
+    expect(json.indexOf('Arif Vai')).toBeLessThan(json.indexOf('Add person'));
   });
 });
 

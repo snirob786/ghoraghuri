@@ -4,9 +4,9 @@ import { ChevronRight, HandCoins, Receipt } from 'lucide-react-native';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { asciiDigits, formatTaka, parseTaka, plainTaka } from '../money/taka';
 import { useTourService } from '../providers/providers';
-import { balanceWords, personalMoneyText } from '../summary/format';
+import { balanceWords, personalMoneyText, summaryFigures } from '../summary/format';
 import { MAX_MEMBERS, MemberHasBalanceError, type TourSummary } from '../services/tourService';
-import { colors, fontFamily, fontSize, minTap, radius, space, text } from '../theme/tokens';
+import { colors, fontFamily, fontSize, minTap, radius, space, tabular, text } from '../theme/tokens';
 import { AddMenu } from '../ui/AddMenu';
 import { Avatar } from '../ui/Avatar';
 import { OwesBar } from '../ui/OwesBar';
@@ -69,6 +69,18 @@ export default function People() {
   const maxBalance = Math.max(0, ...active.map((m) => Math.abs(summary.balances[m.id] ?? 0)));
   const removed = summary.members.filter((m) => m.removed);
   const atCap = active.length >= MAX_MEMBERS;
+  const figures = summaryFigures(summary);
+  const byId = new Map(figures.people.map((p) => [p.id, p]));
+  // The part of each person's paid that is an advance and the part that went into the treasure, when there is both.
+  const paidParts = (memberId: string) => {
+    const p = byId.get(memberId);
+    if (!p || (p.advance === 0 && p.intoTreasure === 0)) return null;
+    return [p.advance !== 0 && `Advance ${formatTaka(p.advance)}`, p.intoTreasure !== 0 && `Into treasure ${formatTaka(p.intoTreasure)}`].filter(Boolean).join(' · ');
+  };
+  const paidCost = (memberId: string) => {
+    const p = byId.get(memberId);
+    return `Paid ${formatTaka(p?.paid ?? 0)} · Cost ${formatTaka(p?.cost ?? 0)}`;
+  };
 
   function add() {
     try {
@@ -141,52 +153,18 @@ export default function People() {
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
     <ScreenHeader eyebrow={tourName} title="People" />
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <View style={styles.form}>
-        <Text style={styles.label}>Add person</Text>
-        <View style={styles.addRow}>
-        <TextInput
-          accessibilityLabel="Name"
-          value={name}
-          onChangeText={(v) => {
-            setName(v);
-            setAddError('');
-          }}
-          onSubmitEditing={() => {
-            if (!atCap) add();
-          }}
-          // Focus stays in the box so several people can be added in a row.
-          submitBehavior="submit"
-          returnKeyType="done"
-          autoCapitalize="words"
-          autoCorrect={false}
-          placeholder="Name"
-          placeholderTextColor={colors.grey}
-          style={[styles.input, styles.addInput]}
-        />
-        <Button title="Add" variant="teal" onPress={add} disabled={atCap} />
+      <View style={styles.summary} accessibilityLabel={`Tour summary: total cost ${formatTaka(figures.cost)}, total paid ${formatTaka(figures.collected)}, treasure ${formatTaka(figures.cash)}`}>
+        <Text style={styles.summaryTitle}>Tour summary</Text>
+        <View style={styles.tiles}>
+          <Tile label="Total cost" value={formatTaka(figures.cost)} />
+          <Tile label="Total paid" value={formatTaka(figures.collected)} />
+          <Tile label={figures.cash < 0 ? 'Treasure short' : 'Treasure'} value={formatTaka(Math.abs(figures.cash))} />
         </View>
-        <FieldMessage message={addError} />
-        {addMore ? (
-          <>
-            <NoteField value={addNote} onChange={setAddNote} placeholder="e.g. Rafi's cousin, vegetarian" />
-            <PhotoField files={addPhotos} onChange={setAddPhotos} />
-          </>
-        ) : (
-          <Button title="Add note or photo" variant="quiet" onPress={() => setAddMore(true)} />
-        )}
-        <View style={styles.switchRow}>
-          <View style={styles.main}>
-            <Text style={text.body}>This person is the treasurer</Text>
-            <Text style={text.small}>The treasurer keeps the tour money: friends hand them cash and they pay for things.</Text>
-          </View>
-          <Switch
-            accessibilityLabel="Treasurer"
-            value={isPotHolder}
-            onValueChange={setIsPotHolder}
-            trackColor={{ true: colors.teal, false: colors.lightGrey }}
-          />
-        </View>
-        {atCap ? <Text style={styles.error}>{`A tour can have up to ${MAX_MEMBERS} people.`}</Text> : null}
+        {figures.each !== null || figures.due > 0 ? (
+          <Text style={text.small}>
+            {[figures.each !== null && `Cost per person ${formatTaka(figures.each)}`, figures.due > 0 && `Still to pay the sellers ${formatTaka(figures.due)}`].filter(Boolean).join(' · ')}
+          </Text>
+        ) : null}
       </View>
 
       <View style={styles.list}>
@@ -200,7 +178,8 @@ export default function People() {
                   m.isOwner && 'Owner',
                   m.isPotHolder && 'Treasurer',
                   balanceWords(summary.balances[m.id] ?? 0, summary.settled),
-                  (summary.contributed[m.id] ?? 0) > 0 && `Into treasure: ${formatTaka(summary.contributed[m.id])}`,
+                  paidCost(m.id),
+                  paidParts(m.id),
                   personalMoneyText(summary.personal[m.id]),
                 ].filter(Boolean).join(', '),
               }}
@@ -227,8 +206,11 @@ export default function People() {
               </View>
               <Icon icon={ChevronRight} color={colors.muted} />
             </Pressable>
-            {(summary.contributed[m.id] ?? 0) > 0 && editId !== m.id ? (
-              <Text style={[text.small, styles.personalLine]}>{`Into treasure: ${formatTaka(summary.contributed[m.id])}`}</Text>
+            {editId !== m.id ? (
+              <View style={styles.personalLine}>
+                <Text style={styles.paidCost}>{paidCost(m.id)}</Text>
+                {paidParts(m.id) ? <Text style={text.small}>{paidParts(m.id)}</Text> : null}
+              </View>
             ) : null}
             {editId !== m.id && personalMoneyText(summary.personal[m.id]) ? (
               <Text style={[text.small, styles.personalLine]}>{personalMoneyText(summary.personal[m.id])}</Text>
@@ -352,6 +334,54 @@ export default function People() {
           ))}
         </View>
       ) : null}
+      <View style={styles.form}>
+        <Text style={styles.label}>Add person</Text>
+        <View style={styles.addRow}>
+        <TextInput
+          accessibilityLabel="Name"
+          value={name}
+          onChangeText={(v) => {
+            setName(v);
+            setAddError('');
+          }}
+          onSubmitEditing={() => {
+            if (!atCap) add();
+          }}
+          // Focus stays in the box so several people can be added in a row.
+          submitBehavior="submit"
+          returnKeyType="done"
+          autoCapitalize="words"
+          autoCorrect={false}
+          placeholder="Name"
+          placeholderTextColor={colors.grey}
+          style={[styles.input, styles.addInput]}
+        />
+        <Button title="Add" variant="teal" onPress={add} disabled={atCap} />
+        </View>
+        <FieldMessage message={addError} />
+        {addMore ? (
+          <>
+            <NoteField value={addNote} onChange={setAddNote} placeholder="e.g. Rafi's cousin, vegetarian" />
+            <PhotoField files={addPhotos} onChange={setAddPhotos} />
+          </>
+        ) : (
+          <Button title="Add note or photo" variant="quiet" onPress={() => setAddMore(true)} />
+        )}
+        <View style={styles.switchRow}>
+          <View style={styles.main}>
+            <Text style={text.body}>This person is the treasurer</Text>
+            <Text style={text.small}>The treasurer keeps the tour money: friends hand them cash and they pay for things.</Text>
+          </View>
+          <Switch
+            accessibilityLabel="Treasurer"
+            value={isPotHolder}
+            onValueChange={setIsPotHolder}
+            trackColor={{ true: colors.teal, false: colors.lightGrey }}
+          />
+        </View>
+        {atCap ? <Text style={styles.error}>{`A tour can have up to ${MAX_MEMBERS} people.`}</Text> : null}
+      </View>
+
     </ScrollView>
     {/* Adding a person is the form at the top; the + button adds money and costs for the group. */}
     <AddMenu
@@ -372,7 +402,23 @@ export default function People() {
   );
 }
 
+function Tile({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.tile}>
+      <Text style={styles.tileLabel}>{label}</Text>
+      <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  summary: { backgroundColor: colors.surface, padding: space.lg, gap: space.sm },
+  summaryTitle: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.forest },
+  tiles: { flexDirection: 'row', gap: space.sm },
+  tile: { flex: 1, backgroundColor: colors.sand, borderRadius: radius.button, paddingHorizontal: space.sm, paddingVertical: 10, gap: 2 },
+  tileLabel: { fontFamily: fontFamily.medium, fontSize: 12, color: colors.muted },
+  tileValue: { fontFamily: fontFamily.extrabold, fontSize: 17, color: colors.forest, ...tabular },
+  paidCost: { fontFamily: fontFamily.semibold, fontSize: 13, color: colors.forest, ...tabular },
   screen: { flex: 1, backgroundColor: colors.sand },
   // Room under the list so the + button never covers the last row.
   content: { paddingBottom: space.xl + 72, gap: space.md },
