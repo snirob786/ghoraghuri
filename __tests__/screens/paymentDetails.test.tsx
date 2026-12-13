@@ -48,17 +48,17 @@ describe('payment details', () => {
     });
     mockParams = { id: tour.id, memberId: sagar };
     await show(<Person />);
-    const section = within(screen.getByTestId('payments-made'));
-    expect(section.getByText('Payments they made')).toBeTruthy();
-    expect(section.getByLabelText('Hotel, advance, 2 Jan 2026, ৳1,000')).toBeTruthy();
-    expect(section.getByLabelText('Hotel, balance, 5 Jan 2026, ৳3,000')).toBeTruthy();
+    const section = within(screen.getByTestId('history'));
+    expect(section.getByText('History')).toBeTruthy();
+    expect(section.getByLabelText('Paid Hotel, Advance, 2 Jan 2026, ৳1,000')).toBeTruthy();
+    expect(section.getByLabelText('Paid Hotel, Balance, 5 Jan 2026, ৳3,000')).toBeTruthy();
   });
 
-  it('a person who paid nothing has no payments section', async () => {
+  it('a person who paid and added nothing has no history', async () => {
     const { tour, all, show } = await trip();
     mockParams = { id: tour.id, memberId: all[2] };
     await show(<Person />);
-    expect(screen.queryByTestId('payments-made')).toBeNull();
+    expect(screen.queryByTestId('history')).toBeNull();
   });
 
   it('the expense list tags a part-paid expense with what is due, and keeps the subtitle short', async () => {
