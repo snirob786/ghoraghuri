@@ -431,10 +431,12 @@ describe('Share bar', () => {
     expect(text('short')).not.toContain('Expenses');
   });
 
-  it('makes Share the main button and the two copies secondary', async () => {
+  it('makes Share as image the main button; the text shares and copies are secondary', async () => {
     await shown();
     const bg = (name: string) => StyleSheet.flatten(screen.getByRole('button', { name }).props.style).backgroundColor;
-    expect(bg('Share')).toBe(colors.teal);
+    expect(bg('Share as image')).toBe(colors.teal);
+    expect(bg('Share')).toBe('transparent');
+    expect(bg('Share summary')).toBe('transparent');
     expect(bg('Copy details')).toBe('transparent');
     expect(bg('Copy short version')).toBe('transparent');
   });

@@ -147,8 +147,8 @@ describe('Individual tour-budget figure vs personal money', () => {
     expect(s.personal[ayon].fund).toBe(70000); // untouched by budget contributions
 
     await render(ui(<People />));
-    expect(screen.getByText('Into treasure: ৳2,500')).toBeTruthy();
-    expect(screen.getByText('Into treasure: ৳1,000')).toBeTruthy();
+    expect(screen.getByText('Into treasure ৳2,500')).toBeTruthy();
+    expect(screen.getByText('Into treasure ৳1,000')).toBeTruthy();
     expect(screen.getByText('Personal money: ৳700 left of ৳700')).toBeTruthy();
   });
 });

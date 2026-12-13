@@ -126,7 +126,7 @@ describe('person rows on People', () => {
   it('still reads the balance to TalkBack', async () => {
     await open('People');
     const row = screen.getByRole('button', { name: 'Sagar Da details' });
-    expect(row.props.accessibilityValue.text).toBe('Treasurer, gets ৳4,504');
+    expect(row.props.accessibilityValue.text).toBe('Treasurer, gets ৳4,504, Paid ৳0 · Cost ৳4,616');
   });
 });
 
@@ -141,7 +141,7 @@ describe('TalkBack keeps every line of a row', () => {
 
   it('on People', async () => {
     await open('People', withMoney);
-    expect(spoken()).toBe('owes ৳1,116, Into treasure: ৳3,500, Personal money: ৳2,000 left of ৳2,000');
+    expect(spoken()).toBe('owes ৳1,116, Paid ৳3,500 · Cost ৳4,616, Into treasure ৳3,500, Personal money: ৳2,000 left of ৳2,000');
   });
 });
 
@@ -159,7 +159,7 @@ describe('even and settled', () => {
     await open('People', (app, tourId) => {
       app.service.addMember(tourId, 'Temp', false);
     });
-    expect(screen.getByRole('button', { name: 'Temp details' }).props.accessibilityValue.text).toBe('even');
+    expect(screen.getByRole('button', { name: 'Temp details' }).props.accessibilityValue.text).toBe('even, Paid ৳0 · Cost ৳0');
     await tap('Temp details');
     expect(screen.getByText('Temp is even')).toBeTruthy();
     expect(screen.queryByText(/settled/)).toBeNull();

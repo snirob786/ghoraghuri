@@ -11,3 +11,6 @@ jest.mock('react-native-fs', () => ({
   __esModule: true,
   default: { DocumentDirectoryPath: '/docs', mkdir: jest.fn(() => Promise.resolve()), copyFile: jest.fn(() => Promise.resolve()), exists: jest.fn(() => Promise.resolve(true)) },
 }));
+// Capturing a view and the share sheet need the phone; tests check what is asked of them.
+jest.mock('react-native-view-shot', () => ({ captureRef: jest.fn(() => Promise.resolve('data:image/png;base64,AAAA')) }));
+jest.mock('react-native-share', () => ({ __esModule: true, default: { open: jest.fn(() => Promise.resolve({ success: true })) } }));
