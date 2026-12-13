@@ -44,13 +44,18 @@ describe('a person page', () => {
     const { tour, ayon, nirob, show } = await trip();
     mockParams = { id: tour.id, memberId: ayon };
     const first = await show(<Person />);
-    expect(screen.getByLabelText('Advance ৳0')).toBeTruthy();
+    expect(screen.getByLabelText('Total paid ৳2,000')).toBeTruthy();
+    expect(screen.getByLabelText('Tour cost ৳3,400')).toBeTruthy();
+    expect(screen.getByLabelText('Personal ৳0')).toBeTruthy();
+    expect(screen.getByLabelText('Advance (paid sellers themselves) ৳0')).toBeTruthy();
     expect(screen.getByLabelText('Into treasure ৳2,000')).toBeTruthy();
-    expect(screen.getByLabelText('Share ৳3,400')).toBeTruthy();
+    expect(screen.getByLabelText('Paid in total ৳2,000')).toBeTruthy();
+    expect(screen.getByLabelText('Total cost ৳3,400')).toBeTruthy();
     first.unmount();
     mockParams = { id: tour.id, memberId: nirob };
     await show(<Person />);
-    expect(screen.getByLabelText('Advance ৳6,500')).toBeTruthy();
+    expect(screen.getByLabelText('Total paid ৳6,500')).toBeTruthy();
+    expect(screen.getByLabelText('Advance (paid sellers themselves) ৳6,500')).toBeTruthy();
   });
 
   it('for the treasurer, the balance adds up from advances, treasure spending and money received', async () => {
