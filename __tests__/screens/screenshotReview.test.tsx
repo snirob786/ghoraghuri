@@ -1,9 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
+import { Share } from 'react-native';
 import Ledger from '../../src/screens/Ledger';
 import Overview from '../../src/screens/Overview';
 import Packing from '../../src/screens/Packing';
 import Tours from '../../src/screens/Tours';
+import { formatTourText } from '../../src/summary/format';
 import { setupApp } from '../helpers/appDb';
 import { withInsets } from '../helpers/safeArea';
 import { withSnackbar } from '../helpers/snackbar';
@@ -193,6 +195,55 @@ describe('the balance sheet and its views', () => {
     await open('all');
     await fireEvent.press(screen.getByRole('button', { name: 'Show due' }));
     expect(screen.getByRole('button', { name: 'Rangadip Resort, ৳7,700 due of ৳10,700' })).toBeTruthy();
+  });
+});
+
+describe('Share summary', () => {
+  it('sends only the totals and each person: paid, cost, and + to get back or − to pay', async () => {
+    const { service, tour } = await rangamati();
+    const text = formatTourText(service.tourSummary(tour.id), 'Rangamati 2026', '10–13 Dec 2026', 'summary');
+    expect(text).toBe([
+      'Rangamati 2026 · 10–13 Dec 2026\n5 people',
+      'Total collected: ৳15,850\nTotal cost: ৳24,350\nCost per person: ৳4,870\nStill to pay the sellers: ৳10,200',
+      [
+        'Per person: paid · cost · status',
+        'Nirob: paid ৳9,970 · cost ৳4,870 · +৳3,400 (holds ৳1,700 of the treasure)',
+        'Sagar Da: paid ৳0 · cost ৳4,870 · −৳4,870',
+        'Dip Da: paid ৳1,880 · cost ৳4,870 · −৳2,990',
+        'Ayon Vai: paid ৳2,000 · cost ৳4,870 · −৳2,870',
+        'Arif Vai: paid ৳2,000 · cost ৳4,870 · −৳2,870',
+      ].join('\n'),
+      '+ gets money back at settle · − has to pay',
+    ].join('\n\n'));
+    // Nothing else: no expense list, no categories.
+    expect(text).not.toMatch(/Sweets|By category|Resort/);
+  });
+
+  it('says settled once everyone has settled, and gives one cost when it is the same for all', async () => {
+    const { service } = await rangamati();
+    const t = service.startTour('Sajek', 'Nirob', '2026-12-20', '2026-12-21', true);
+    const me = service.tourSummary(t.id).members[0].id;
+    const sagar = service.addMember(t.id, 'Sagar Da', false).id;
+    service.addExpense({ tourId: t.id, title: 'Jeep', category: 'Transport', amount: 200000, payerId: me, sharedBy: [me, sagar], date: '2026-12-20' });
+    const open = formatTourText(service.tourSummary(t.id), 'Sajek', '20–21 Dec', 'summary');
+    expect(open).toContain('Total collected: ৳2,000\nTotal cost: ৳2,000\nCost per person: ৳1,000');
+    expect(open).toContain('Nirob: paid ৳2,000 · cost ৳1,000 · +৳1,000');
+    expect(open).toContain('Sagar Da: paid ৳0 · cost ৳1,000 · −৳1,000');
+    service.recordPayment(t.id, sagar, me, 100000, '2026-12-21');
+    const done = formatTourText(service.tourSummary(t.id), 'Sajek', '20–21 Dec', 'summary');
+    expect(done).toContain('Sagar Da: paid ৳0 · cost ৳1,000 · settled');
+  });
+
+  it('has its own Share summary button', async () => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    const { service, tour, show } = await rangamati();
+    await show(<Overview />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Share summary' }));
+    const sent = share.mock.calls[0][0].message ?? '';
+    const dates = sent.split('\n')[0].split(' · ')[1];
+    expect(sent).toBe(formatTourText(service.tourSummary(tour.id), 'Rangamati 2026', dates, 'summary'));
+    expect(sent).toContain('Nirob: paid ৳9,970 · cost ৳4,870 · +৳3,400');
+    share.mockRestore();
   });
 });
 
