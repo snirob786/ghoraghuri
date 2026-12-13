@@ -1,11 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { formatTaka } from '../money/taka';
-import type { Paisa } from '../money/types';
-import { tourBalance } from '../summary/format';
 import { colors, fontFamily, fontSize, radius, space, tabular } from '../theme/tokens';
-import { RickshawRoad } from './Rickshaw';
 
 /** The block under the header that answers the screen's question before any details. */
 export function SummaryPanel({ children }: { children: ReactNode }) {
@@ -46,58 +42,6 @@ export function Figures({ items }: { items: Figure[] }) {
           {f.note ? <Text style={styles.note}>{f.note}</Text> : null}
         </View>
       ))}
-    </View>
-  );
-}
-
-/** The treasure as a figure: the cash in hand, green while it holds money, with words so colour is never the only cue. */
-function treasureFigure(balance: Paisa): Figure {
-  const label = 'Treasure';
-  const amount = formatTaka(Math.abs(balance));
-  if (balance < 0) {
-    const note = 'short: more paid from it than came in';
-    return { label, value: `−${amount}`, spoken: `${label}, minus ${amount}, ${note}`, color: colors.owesOnTeal, note, lead: true };
-  }
-  const note = balance > 0 ? 'cash in hand' : 'no cash in hand';
-  return { label, value: amount, spoken: `${label}, ${amount}, ${note}`, color: balance > 0 ? colors.getsOnTeal : undefined, note, lead: true };
-}
-
-/**
- * The tour as a cash book. The treasure leads: the cash the treasurer holds (money added to it less what was paid from
- * it). Under it, where the cost stands: paid from the treasure, paid by people as advances, and still due to sellers.
- * The rickshaw rides along the road as the cost gets paid.
- */
-export function CostSummary({
-  treasure, treasureIn, treasureSpent, advances, spent, due,
-}: { treasure: Paisa; treasureIn: Paisa; treasureSpent: Paisa; advances: Paisa; spent: Paisa; due: Paisa }) {
-  const paid = Math.max(0, spent - due);
-  type Row = { label: string; value: string; swatch?: string };
-  // The treasure's own rows sit under it; the road and the cost rows below say how the cost is paid.
-  const treasureRows: Row[] = [
-    { label: 'Into treasure', value: formatTaka(treasureIn) },
-    { label: 'Spent from treasure', value: formatTaka(treasureSpent) },
-  ];
-  const rows: Row[] = [
-    { label: 'Paid', value: formatTaka(paid), swatch: colors.marigold },
-    { label: 'Paid as advances', value: formatTaka(advances) },
-    { label: 'Due', value: formatTaka(due), swatch: colors.dueOnTeal },
-    { label: 'Total cost', value: formatTaka(spent) },
-  ];
-  const line = (r: Row) => (
-    <View key={r.label} accessible accessibilityLabel={`${r.label} ${r.value}`} style={styles.row}>
-      <View style={[styles.swatch, r.swatch ? { backgroundColor: r.swatch } : null]} />
-      <Text style={styles.rowLabel}>{r.label}</Text>
-      <Text style={styles.rowValue}>{r.value}</Text>
-    </View>
-  );
-  return (
-    <View accessibilityLabel="Tour cost" style={styles.cost}>
-      <Figures items={[treasureFigure(tourBalance(treasure))]} />
-      <View style={styles.rows}>{treasureRows.map(line)}</View>
-      {spent > 0 ? <RickshawRoad budget={{ total: spent, spent: paid, left: spent - paid }} rest={colors.dueOnTeal} /> : null}
-      <View style={styles.rows}>
-        {rows.map(line)}
-      </View>
     </View>
   );
 }

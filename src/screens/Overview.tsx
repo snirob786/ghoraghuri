@@ -1,42 +1,42 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from '../navigation/router';
 import { useCallback, useState } from 'react';
-import { Check, ChevronRight, HandCoins, Receipt, ShoppingBag, UserPlus, Wallet } from 'lucide-react-native';
+import { BookOpen, Check, ChevronRight, Clock, HandCoins, Receipt, ShoppingBag, UserPlus, Wallet } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { JourneyCard } from '../features/tourClock/JourneyCard';
 import { categoryTotals } from '../money/categories';
 import { paidFromOf } from '../money/balances';
-import { dueOf, paymentsOf } from '../money/payments';
+import { paymentsOf } from '../money/payments';
 import { formatTaka } from '../money/taka';
 import type { Tour } from '../money/types';
 import { useTourService } from '../providers/providers';
 import { useSnackbar } from '../providers/snackbar';
 import type { TourSummary } from '../services/tourService';
 import {
-  balanceWords,
   formatTourText,
   isEmptyTour,
   paymentLine,
   perPersonFigure,
-  personalMoneyText,
-  tourMoney,
-  visiblePots,
   type TextMode,
 } from '../summary/format';
 import { colors, fontFamily, fontSize, inset, radius, space, text } from '../theme/tokens';
 import { AddMenu } from '../ui/AddMenu';
-import { Avatar } from '../ui/Avatar';
+import { ChartCard, DailyChart, GistLink, GistSummary, PeopleChart } from '../ui/Gist';
+import { buildLedger, spendingByDay } from '../summary/ledger';
 import { Button } from '../ui/Button';
 import { CategoryBar } from '../ui/CategoryBar';
 import { Icon } from '../ui/Icon';
 import { formatDateRange } from '../ui/formatDate';
 import { ListRow } from '../ui/ListRow';
 import { ripple, withPressed } from '../ui/press';
-import { Money } from '../ui/Money';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { ShareBar } from '../ui/ShareBar';
-import { CostSummary, SummaryPanel } from '../ui/Summary';
+import { SummaryPanel } from '../ui/Summary';
 
-/** Summary first (tour balance, then the cash-book rows), then the next payments and anything wrong, then the details. Put-in and personal money live on the person page. */
+/**
+ * The tour at a glance: the treasure with জমা and খরচ, the next payments and anything wrong, four doors into the money
+ * (treasure, advances, dues, balance sheet), then charts of who paid what, spending by day and by category. The
+ * details live one tap away; put-in and personal money live on the person page.
+ */
 export default function Overview() {
   const router = useRouter();
   const service = useTourService();
@@ -91,14 +91,13 @@ export default function Overview() {
 
   if (!summary) return <View style={styles.screen} />;
 
-  const { members, expenses, balances, due, addsUp, needsPayer, reopened, budget, settled, payments, contributed, personal, advances, treasureSpent, pots } = summary;
+  const { members, expenses, balances, due, addsUp, needsPayer, reopened, budget, settled, payments, contributed, advances } = summary;
   const active = members.filter((m) => !m.removed);
   const owner = members.find((m) => m.isOwner);
   const subtitle = [dates, `${active.length} ${active.length === 1 ? 'person' : 'people'}`].filter(Boolean).join(' · ');
   const empty = isEmptyTour(summary);
   const added = active.filter((m) => !m.isOwner).length;
   const packingLine = packing.total ? `${packing.packed} of ${packing.total} packed` : 'Your own list of things to bring';
-  const givers = Object.values(contributed).filter((v) => v > 0).length;
 
   const openMoneyIn = () => router.push(`/tour/${id}/money-in`);
   const openExpenseForm = () => router.push(`/tour/${id}/expense-form`);
@@ -120,38 +119,12 @@ export default function Overview() {
     .filter((m) => !m.removed || (balances[m.id] ?? 0) !== 0)
     .sort((a, b) => Math.abs(balances[b.id] ?? 0) - Math.abs(balances[a.id] ?? 0));
   const shareOf = (memberId: string) => expenses.reduce((sum, e) => sum + (e.shares[memberId] ?? 0), 0);
-  // Settle-up payments between people (not money into the treasure) move balances too.
-  const paidBack = (memberId: string) =>
-    summary.transfers.reduce((sum, t) => sum + (t.kind === 'payment' && t.fromId === memberId && t.toId !== memberId ? t.amount : 0), 0);
-  const gotBack = (memberId: string) =>
-    summary.transfers.reduce((sum, t) => sum + (t.kind === 'payment' && t.toId === memberId && t.fromId !== memberId ? t.amount : 0), 0);
-  /**
-   * Each row adds up on screen. Anyone: advance + into treasure (+ paid back - got back) - share = balance. A treasurer
-   * also holds the treasure: the cash they keep for everyone counts against them, so their line ends "holds ৳X".
-   * (For a treasurer, settle-up payments move through the treasure and so sit inside "holds".)
-   */
   // What someone has put toward the tour: what they paid sellers themselves plus what they handed into the treasure.
   const paidOf = (memberId: string) => (advances[memberId] ?? 0) + (contributed[memberId] ?? 0);
-  // The first line: their total paid against their cost (their share of the tour's shared expenses).
-  const paidCostLine = (memberId: string) => `Paid ${formatTaka(paidOf(memberId))} · Cost ${formatTaka(shareOf(memberId))}`;
-  // The second line: where the paid figure comes from, and what else moves the balance.
-  const moneyLine = (memberId: string) => {
-    const holds = pots[memberId];
-    const isHolder = holds !== undefined;
-    return [
-      `advance ${formatTaka(advances[memberId] ?? 0)}`,
-      `into treasure ${formatTaka(contributed[memberId] ?? 0)}`,
-      !isHolder && paidBack(memberId) > 0 && `paid back ${formatTaka(paidBack(memberId))}`,
-      !isHolder && gotBack(memberId) > 0 && `got back ${formatTaka(gotBack(memberId))}`,
-      isHolder && holds !== 0 && (holds > 0 ? `holds ${formatTaka(holds)}` : `treasure short ${formatTaka(-holds)}`),
-    ].filter(Boolean).join(' · ');
-  };
-  // Bookings with money still owed to the seller, biggest first.
-  const dues = expenses.map((e) => ({ e, left: dueOf(e) })).filter((d) => d.left > 0).sort((a, b) => b.left - a.left);
-  const advancesTotal = Object.values(advances).reduce((sum, v) => sum + v, 0);
-  // The whole group: everything put in, and the shared cost. The gap is the treasure's cash less what is still due.
-  const everyonePaid = advancesTotal + budget.total;
-  const everyoneCost = members.reduce((sum, m) => sum + shareOf(m.id), 0);
+  // The tour's balance sheet: money in and out, the treasure's cash, advances and dues all come from here.
+  const ledger = buildLedger(summary);
+  const days = spendingByDay(ledger);
+  const openLedger = (view: 'all' | 'treasure' | 'advances' | 'due') => router.push(`/tour/${id}/ledger?view=${view}`);
   // Treasurer payments that are from the treasure only because the tour started (nobody chose): they flip if it un-starts.
   const holderIds = new Set(members.filter((m) => m.isPotHolder).map((m) => m.id));
   const flipsToAdvance = summary.treasureSince === null ? 0 : expenses.reduce(
@@ -177,13 +150,14 @@ export default function Overview() {
       >
         {/* The tour's cash book: the balance leads (the treasure, or what is due when it is empty), then advance in, paid, due and total cost. The owner's own position lives in the Balances list. */}
         <SummaryPanel>
-          <CostSummary
-            treasure={tourMoney(summary)}
-            treasureIn={budget.total}
-            treasureSpent={treasureSpent}
-            advances={advancesTotal}
-            spent={budget.spent}
+          <GistSummary
+            cash={ledger.cash}
+            moneyIn={ledger.in}
+            moneyOut={ledger.out}
+            cost={budget.spent}
             due={due}
+            onTreasure={() => openLedger('treasure')}
+            onSheet={() => openLedger('all')}
           />
         </SummaryPanel>
         {journey ? (
@@ -289,120 +263,69 @@ export default function Overview() {
               )}
             </View>
 
-            <View style={styles.card}>
-              <View style={styles.moneyHead}>
-                <View style={styles.moneyIcon}>
-                  <Icon icon={Wallet} size={20} color={colors.teal} />
-                </View>
-                <View style={styles.grow}>
-                  <Text accessibilityRole="header" style={styles.cardTitle}>Treasure</Text>
-                  <Text style={text.small}>
-                    {givers > 0
-                      ? `From ${givers} ${givers === 1 ? 'person' : 'people'} · ${formatTaka(budget.total)} in · ${formatTaka(treasureSpent)} spent`
-                      : 'Friends hand cash to the treasurer, who pays from it during the tour.'}
-                  </Text>
-                </View>
-              </View>
-              {visiblePots(summary).map(({ member: m, pot }) =>
-                pot < 0 ? (
-                  <View key={m.id} style={styles.shortBlock}>
-                    <Text style={styles.short}>{`Treasurer ${m.name} paid ${formatTaka(-pot)} more than the treasure held`}</Text>
-                    <Text style={text.small}>Record every amount friends hand over with Add to treasure. If a payment came from their own pocket, choose Advance on that expense.</Text>
-                  </View>
-                ) : (
-                  <Text key={m.id} style={styles.holding}>{`Treasurer ${m.name} holds ${formatTaka(pot)}`}</Text>
-                ),
-              )}
-              <Button title="Add to treasure" variant={settleFallback ? 'outline' : 'teal'} onPress={openMoneyIn} />
+            {/* The gist: four doors into the money, then three charts. Details live one tap away. */}
+            <View style={styles.links}>
+              <GistLink
+                icon={Wallet}
+                title="Treasure"
+                value={`${ledger.cash < 0 ? '−' : ''}${formatTaka(Math.abs(ledger.cash))}`}
+                caption={`${formatTaka(ledger.treasureIn)} in · ${formatTaka(ledger.treasureOut)} spent`}
+                tone={ledger.cash < 0 ? 'due' : 'plain'}
+                onPress={() => openLedger('treasure')}
+              />
+              <GistLink
+                icon={HandCoins}
+                title="Advances"
+                value={formatTaka(ledger.advances)}
+                caption="Sellers paid by people themselves"
+                onPress={() => openLedger('advances')}
+              />
+              <GistLink
+                icon={Clock}
+                title="Still due"
+                value={formatTaka(due)}
+                caption={ledger.dues.length === 0 ? 'Every seller is paid' : `${ledger.dues.length} ${ledger.dues.length === 1 ? 'booking' : 'bookings'} to pay`}
+                tone={due > 0 ? 'due' : 'plain'}
+                onPress={() => openLedger('due')}
+              />
+              <GistLink
+                icon={BookOpen}
+                title="Balance sheet"
+                value={`${formatTaka(ledger.in)} / ${formatTaka(ledger.out)}`}
+                caption="জমা and খরচ, in order"
+                accessibilityLabel={`Balance sheet, money in ${formatTaka(ledger.in)}, money out ${formatTaka(ledger.out)}`}
+                onPress={() => openLedger('all')}
+              />
             </View>
 
-            {dues.length > 0 ? (
-              <View style={styles.card}>
-                <View style={styles.cardHead}>
-                  <Text accessibilityRole="header" style={styles.cardTitle}>Still due</Text>
-                  <Text style={styles.dueTotal}>{formatTaka(due)}</Text>
-                </View>
-                {dues.map(({ e, left }) => (
-                  <Pressable
-                    key={e.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${e.title}, ${formatTaka(left)} due of ${formatTaka(e.amount)}`}
-                    onPress={() => router.push(`/tour/${id}/expense-form?expenseId=${e.id}`)}
-                    android_ripple={ripple}
-                    style={withPressed(styles.dueRow)}
-                  >
-                    <Text style={[text.body, styles.grow]} numberOfLines={2}>{e.title}</Text>
-                    <View style={styles.dueAmounts}>
-                      <Text style={styles.dueLeft}>{formatTaka(left)}</Text>
-                      <Text style={text.small}>{`of ${formatTaka(e.amount)}`}</Text>
-                    </View>
-                  </Pressable>
-                ))}
-              </View>
+            <ChartCard title="Paid and cost by person" caption="Tap a name for their history">
+              <PeopleChart
+                people={rows.map((m) => ({
+                  id: m.id,
+                  name: m.name,
+                  label: m.isOwner ? 'You' : m.name,
+                  paid: paidOf(m.id),
+                  cost: shareOf(m.id),
+                  balance: balances[m.id] ?? 0,
+                }))}
+                settled={settled}
+                onOpen={(memberId) => router.push(`/tour/${id}/person?memberId=${memberId}`)}
+              />
+            </ChartCard>
+
+            {days.length > 0 ? (
+              <ChartCard title="Spending by day" caption={`Paid to sellers · ${formatTaka(ledger.out)} in all`}>
+                <DailyChart days={days} startDay={summary.treasureSince} />
+              </ChartCard>
             ) : null}
 
-            <View style={styles.card}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="View all expenses"
-                accessibilityValue={{ text: each !== null ? `Total ${formatTaka(total)}, ${formatTaka(each)} each` : `Total ${formatTaka(total)}` }}
-                onPress={openExpenses}
-                android_ripple={ripple}
-                style={withPressed(styles.cardTap)}
-              >
-                <View style={styles.cardHead}>
-                  <Text style={styles.cardTitle}>Expense summary</Text>
-                  <Icon icon={ChevronRight} color={colors.muted} />
-                </View>
-                <Text style={text.body}>{each !== null ? `Total ${formatTaka(total)} · ${formatTaka(each)} each` : `Total ${formatTaka(total)}`}</Text>
-              </Pressable>
+            <ChartCard
+              title="By category"
+              caption={each !== null ? `Total ${formatTaka(total)} · ${formatTaka(each)} each` : `Total ${formatTaka(total)}`}
+              onPress={openExpenses}
+            >
               <CategoryBar data={categoryTotals(expenses)} onSelect={openCategory} />
-            </View>
-
-            <Text accessibilityRole="header" style={styles.section}>Balances</Text>
-            <View style={styles.list}>
-              {rows.map((m, i) => {
-                const own = personalMoneyText(personal[m.id]);
-                return (
-                  <Pressable
-                    key={m.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${m.name} details`}
-                    accessibilityValue={{
-                      text: [
-                        balanceWords(balances[m.id] ?? 0, settled),
-                        paidCostLine(m.id).replace(/ · /g, ', '),
-                        moneyLine(m.id).replace(/ · /g, ', '),
-                        own,
-                      ].filter(Boolean).join(', '),
-                    }}
-                    onPress={() => router.push(`/tour/${id}/person?memberId=${m.id}`)}
-                    android_ripple={ripple}
-                    style={withPressed(styles.person, i > 0 && styles.divider)}
-                  >
-                    <Avatar id={m.id} name={m.name} />
-                    <View style={styles.grow}>
-                      <Text style={text.body}>{m.isOwner ? 'You' : m.name}</Text>
-                      <Text style={styles.paidCost}>{paidCostLine(m.id)}</Text>
-                      <Text style={text.small}>{moneyLine(m.id)}</Text>
-                    </View>
-                    <Money value={balances[m.id] ?? 0} signed settled={settled} />
-                    <Icon icon={ChevronRight} color={colors.muted} />
-                  </Pressable>
-                );
-              })}
-              {rows.length > 0 ? (
-                <View accessible accessibilityLabel={`Everyone, paid ${formatTaka(everyonePaid)}, cost ${formatTaka(everyoneCost)}`} style={[styles.person, styles.divider, styles.totalRow]}>
-                  <View style={styles.grow}>
-                    <Text style={styles.totalTitle}>Everyone</Text>
-                    <Text style={styles.paidCost}>{`Paid ${formatTaka(everyonePaid)} · Cost ${formatTaka(everyoneCost)}`}</Text>
-                    <Text style={text.small}>
-                      {`advances ${formatTaka(advancesTotal)} · into treasure ${formatTaka(budget.total)}. Paid − cost = treasure ${formatTaka(tourMoney(summary))} − still due ${formatTaka(due)}`}
-                    </Text>
-                  </View>
-                </View>
-              ) : null}
-            </View>
+            </ChartCard>
 
             <Text accessibilityRole="header" style={styles.section}>Send to the group</Text>
             <View style={styles.share}>
@@ -449,6 +372,7 @@ export default function Overview() {
 }
 
 const styles = StyleSheet.create({
+  links: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginHorizontal: space.lg },
   paidCost: { fontFamily: fontFamily.bold, fontSize: fontSize.callout, color: colors.forest },
   totalRow: { backgroundColor: colors.sand },
   totalTitle: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body, color: colors.forest },

@@ -4,6 +4,7 @@ import Activity from '../screens/Activity';
 import Backup from '../screens/Backup';
 import EditTour from '../screens/EditTour';
 import ExpenseForm from '../screens/ExpenseForm';
+import Ledger from '../screens/Ledger';
 import MoneyIn from '../screens/MoneyIn';
 import NewTour from '../screens/NewTour';
 import Packing from '../screens/Packing';
@@ -30,6 +31,7 @@ export default function AppNavigator({ initialState }: { initialState?: InitialS
         <Stack.Screen name="Tour" component={TourTabs as any} />
         <Stack.Screen name="ExpenseForm" component={ExpenseForm} />
         <Stack.Screen name="MoneyIn" component={MoneyIn} />
+        <Stack.Screen name="Ledger" component={Ledger} />
         <Stack.Screen name="Person" component={Person} />
         <Stack.Screen name="PersonalMoney" component={PersonalMoney} />
         <Stack.Screen name="EditTour" component={EditTour} />
