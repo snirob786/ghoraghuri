@@ -119,7 +119,7 @@ describe('the treasure on Overview', () => {
     service.addExpense({ tourId: tour.id, title: 'Jeep', category: 'Transport', amount: 300000, payerId: nirob, sharedBy: [nirob, ayon], date: '2026-12-12' });
     await show(<Overview />);
     expect(screen.getByLabelText('Treasure, minus ৳300, short: more paid from it than came in')).toBeTruthy();
-    expect(screen.getByText('Treasurer Nirob paid ৳300 more than the treasure held')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Open treasure, −৳300, / })).toBeTruthy();
   });
 });
 

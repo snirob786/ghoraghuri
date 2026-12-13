@@ -154,13 +154,13 @@ describe('Individual tour-budget figure vs personal money', () => {
 });
 
 describe('Overview puts the summary before the details', () => {
-  it('reads the treasure first, then paid and total cost, before the expense summary and balances', async () => {
+  it('reads the treasure first, then জমা and খরচ, paid and total cost, before the doors and charts', async () => {
     const { service, ui, tour, nirob, ayon } = await setup();
     service.recordContribution(tour.id, ayon, nirob, 100000, '2026-01-02');
     service.addExpense({ tourId: tour.id, title: 'Jeep', category: 'Transport', amount: 150000, payerId: nirob, sharedBy: [nirob, ayon], date: '2026-01-02' });
     await render(ui(<Overview />));
     const order = screen.getAllByText(/./).map((n) => [n.props.children].flat().join(''));
-    const at = ['Treasure', 'Into treasure', 'Paid', 'Total cost', 'Expense summary', 'Balances'].map((s) => order.indexOf(s));
+    const at = ['Treasure', 'জমা', 'খরচ', 'Paid ৳1,500', 'of ৳1,500 total', 'Advances', 'Balance sheet', 'Paid and cost by person', 'By category'].map((s) => order.indexOf(s));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });

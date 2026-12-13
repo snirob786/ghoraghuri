@@ -1,9 +1,9 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import type { ReactElement } from 'react';
 import Overview from '../../src/screens/Overview';
 import Tours from '../../src/screens/Tours';
-import { CostSummary } from '../../src/ui/Summary';
+import { GistSummary } from '../../src/ui/Gist';
 import { setupApp } from '../helpers/appDb';
 import { withInsets } from '../helpers/safeArea';
 import { withSnackbar } from '../helpers/snackbar';
@@ -134,62 +134,67 @@ describe('the tour heading leads with the tour balance, paid and total cost', ()
   });
 
   it('the paid figure never goes below zero', async () => {
-    await render(<CostSummary treasureIn={0} treasureSpent={0} advances={0} treasure={0} spent={50000} due={80000} />);
-    expect(screen.getByLabelText('Paid ৳0')).toBeTruthy();
+    await render(<GistSummary cash={0} moneyIn={0} moneyOut={0} cost={50000} due={80000} onTreasure={noop} onSheet={noop} />);
+    expect(screen.getByText('Paid ৳0')).toBeTruthy();
   });
 
-  it('shows no road before anything costs money', async () => {
-    await render(<CostSummary treasureIn={0} treasureSpent={0} advances={0} treasure={0} spent={0} due={0} />);
+  it('shows no road before anything costs money, but still the figures', async () => {
+    await render(<GistSummary cash={0} moneyIn={0} moneyOut={0} cost={0} due={0} onTreasure={noop} onSheet={noop} />);
     expect(screen.queryByTestId('rickshaw-road', { includeHiddenElements: true })).toBeNull();
   });
 
   it('puts the rickshaw on the road once there is a cost', async () => {
-    await render(<CostSummary treasureIn={0} treasureSpent={0} advances={800000} treasure={0} spent={1700000} due={900000} />);
+    await render(<GistSummary cash={0} moneyIn={800000} moneyOut={800000} cost={1700000} due={900000} onTreasure={noop} onSheet={noop} />);
     expect(screen.getByTestId('rickshaw-road', { includeHiddenElements: true })).toBeTruthy();
   });
 });
 
-describe('the tour balance is the tour money in hand, never what is due', () => {
-  // Cost ৳17,000 with ৳9,000 still due, so ৳8,000 is paid. The advance is the money people put in.
-  // ৳8,000 paid: ৳1,000 from the treasure and ৳7,000 as advances.
-  const panel = (treasure: number, advance = 300000) =>
-    render(<CostSummary treasureIn={advance} treasureSpent={100000} advances={700000} treasure={treasure} spent={1700000} due={900000} />);
+const noop = () => {};
 
-  it('is a green figure with the words while tour money is in hand, even with dues outstanding', async () => {
-    await panel(300000);
-    expect(screen.getByLabelText('Treasure, ৳3,000, cash in hand')).toBeTruthy();
-    const figure = StyleSheet.flatten(screen.getAllByText('৳3,000')[0].props.style);
+describe('the gist leads with the treasure, then জমা and খরচ', () => {
+  // ৳10,000 came in (৳3,000 into the treasure, ৳7,000 as advances); ৳8,000 went out; ৳9,000 of ৳17,000 is still due.
+  const panel = (cash: number, onTreasure = noop, onSheet = noop) =>
+    render(<GistSummary cash={cash} moneyIn={1000000} moneyOut={800000} cost={1700000} due={900000} onTreasure={onTreasure} onSheet={onSheet} />);
+
+  it('is a large green figure with the words while cash is in hand, even with dues outstanding', async () => {
+    await panel(200000);
+    expect(screen.getByLabelText('Treasure, ৳2,000, cash in hand')).toBeTruthy();
+    const figure = StyleSheet.flatten(screen.getByText('৳2,000').props.style);
     expect(figure.color).toBe(colors.getsOnTeal);
     expect(figure.fontSize).toBeGreaterThan(18);
-    expect(screen.getByText('cash in hand')).toBeTruthy();
   });
 
-  it('is ৳0, not minus what is due, when no tour money is in hand', async () => {
-    await panel(0, 0);
+  it('is ৳0, not minus what is due, when no cash is in hand', async () => {
+    await panel(0);
     expect(screen.getByLabelText('Treasure, ৳0, no cash in hand')).toBeTruthy();
     expect(screen.queryByText(/^[+−]৳/)).toBeNull();
-    expect(screen.getByLabelText('Due ৳9,000')).toBeTruthy();
   });
 
-  it('is a red minus when more was paid from the tour money than the advances recorded', async () => {
-    await panel(-827000, 200000);
+  it('is a red minus when more was paid from it than came in', async () => {
+    await panel(-827000);
     expect(screen.getByLabelText('Treasure, minus ৳8,270, short: more paid from it than came in')).toBeTruthy();
     expect(StyleSheet.flatten(screen.getByText('−৳8,270').props.style).color).toBe(colors.owesOnTeal);
   });
 
-  it('lists the treasure rows, then paid, advances, due and total cost as plain rows', async () => {
-    await panel(300000);
-    for (const label of ['Into treasure ৳3,000', 'Spent from treasure ৳1,000', 'Paid ৳8,000', 'Paid as advances ৳7,000', 'Due ৳9,000', 'Total cost ৳17,000']) {
-      expect(screen.getByLabelText(label)).toBeTruthy();
-    }
-    for (const value of ['৳3,000', '৳8,000', '৳9,000', '৳17,000']) {
-      expect(StyleSheet.flatten(screen.getAllByText(value).slice(-1)[0].props.style).color).toBe(colors.surface);
-    }
+  it('shows জমা and খরচ, and the paid and due stretches of the cost', async () => {
+    await panel(200000);
+    expect(screen.getByText('জমা')).toBeTruthy();
+    expect(screen.getByText('খরচ')).toBeTruthy();
+    expect(screen.getByLabelText('Money in ৳10,000')).toBeTruthy();
+    expect(screen.getByLabelText('Money out ৳8,000')).toBeTruthy();
+    expect(screen.getByText('Paid ৳8,000')).toBeTruthy();
+    expect(screen.getByText('Due ৳9,000')).toBeTruthy();
+    expect(screen.getByText('of ৳17,000 total')).toBeTruthy();
   });
 
-  it('keeps the rows in cash-book order', async () => {
-    await panel(300000);
-    const order = screen.getAllByText(/^(Into treasure|Spent from treasure|Paid|Paid as advances|Due|Total cost)$/).map((n) => String(n.props.children));
-    expect(order).toEqual(['Into treasure', 'Spent from treasure', 'Paid', 'Paid as advances', 'Due', 'Total cost']);
+  it('opens the treasure from the figure, and the balance sheet from জমা or খরচ', async () => {
+    const onTreasure = jest.fn();
+    const onSheet = jest.fn();
+    await panel(200000, onTreasure, onSheet);
+    await fireEvent.press(screen.getByRole('button', { name: 'Treasure, ৳2,000, cash in hand' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Money in ৳10,000' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Money out ৳8,000' }));
+    expect(onTreasure).toHaveBeenCalledTimes(1);
+    expect(onSheet).toHaveBeenCalledTimes(2);
   });
 });
