@@ -114,11 +114,17 @@ describe('Overview', () => {
   it('each balance row adds up on screen: advance + into treasure - share, and the treasurer holds the cash', async () => {
     const { show } = await rangamati();
     await show(<Overview />);
-    // Ayon: 0 + 2,000 - 4,870 = -2,870. Nirob: 9,970 - 4,870 - 1,700 held = +3,400. Dip: 1,880 - 4,870 = -2,990.
-    expect(screen.getByText('advance ৳0 · into treasure ৳2,000 · share ৳4,870')).toBeTruthy();
-    expect(screen.getByText('advance ৳9,970 · share ৳4,870 · holds ৳1,700')).toBeTruthy();
-    expect(screen.getByText('advance ৳1,880 · share ৳4,870')).toBeTruthy();
-    expect(screen.getByText('advance ৳0 · share ৳4,870')).toBeTruthy();
+    // Ayon: paid 2,000 - cost 4,870 = -2,870. Nirob: 9,970 - 4,870 - 1,700 held = +3,400. Dip: 1,880 - 4,870 = -2,990.
+    // Ayon (into treasure) and Arif (resort advance) both paid ৳2,000.
+    expect(screen.getAllByText('Paid ৳2,000 · Cost ৳4,870')).toHaveLength(2);
+    expect(screen.getByText('advance ৳0 · into treasure ৳2,000')).toBeTruthy();
+    expect(screen.getByText('Paid ৳9,970 · Cost ৳4,870')).toBeTruthy();
+    expect(screen.getByText('advance ৳9,970 · into treasure ৳0 · holds ৳1,700')).toBeTruthy();
+    expect(screen.getByText('Paid ৳1,880 · Cost ৳4,870')).toBeTruthy();
+    expect(screen.getAllByText('Paid ৳0 · Cost ৳4,870')).toHaveLength(1);
+    // Everyone: 15,850 paid against 24,350 cost: the treasure's 1,700 less the 10,200 still due.
+    expect(screen.getByLabelText('Everyone, paid ৳15,850, cost ৳24,350')).toBeTruthy();
+    expect(screen.getByText(/Paid − cost = treasure ৳1,700 − still due ৳10,200/)).toBeTruthy();
   });
 
   it('lists what is still due, booking by booking', async () => {

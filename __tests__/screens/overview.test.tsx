@@ -312,9 +312,11 @@ describe('Overview', () => {
         .reduce((s, e) => s + e.amount, 0);
     // Sagar Da paid everything from the treasure during the tour, so none of it is his advance; the treasure is short.
     expect(paid('Sagar Da')).toBeGreaterThan(0);
-    expect(screen.getByText(/^advance ৳0 · share ৳[0-9,]+ · treasure short ৳9,120$/)).toBeTruthy();
-    expect(screen.getAllByText(/^advance ৳0 · into treasure ৳[0-9,]+ · share ৳/)).toHaveLength(4);
-    expect(screen.getAllByText(/^advance ৳/)).toHaveLength(5);
+    // Each row: what they paid against their cost, then where the paid figure comes from.
+    expect(screen.getByText(/^advance ৳0 · into treasure ৳0 · treasure short ৳9,120$/)).toBeTruthy();
+    expect(screen.getAllByText(/^advance ৳0 · into treasure ৳[0-9,]+$/)).toHaveLength(4);
+    expect(screen.getAllByText(/^Paid ৳[0-9,]+ · Cost ৳[0-9,]+$/)).toHaveLength(6);
+    expect(screen.getByLabelText('Everyone, paid ৳13,960, cost ৳23,080')).toBeTruthy();
   });
 
   it('has a + button whose Shared expense opens the expense form', async () => {

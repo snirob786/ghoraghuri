@@ -131,7 +131,7 @@ describe('TalkBack keeps every line of a row', () => {
 
   it('on the balance list', async () => {
     await open('Overview', withMoney);
-    expect(spoken()).toBe('owes ৳1,116, advance ৳0, into treasure ৳3,500, share ৳4,616, Personal money: ৳2,000 left of ৳2,000');
+    expect(spoken()).toBe('owes ৳1,116, Paid ৳3,500, Cost ৳4,616, advance ৳0, into treasure ৳3,500, Personal money: ৳2,000 left of ৳2,000');
   });
 
   it('on People', async () => {

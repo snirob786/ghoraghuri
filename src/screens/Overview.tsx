@@ -130,21 +130,28 @@ export default function Overview() {
    * also holds the treasure: the cash they keep for everyone counts against them, so their line ends "holds ৳X".
    * (For a treasurer, settle-up payments move through the treasure and so sit inside "holds".)
    */
+  // What someone has put toward the tour: what they paid sellers themselves plus what they handed into the treasure.
+  const paidOf = (memberId: string) => (advances[memberId] ?? 0) + (contributed[memberId] ?? 0);
+  // The first line: their total paid against their cost (their share of the tour's shared expenses).
+  const paidCostLine = (memberId: string) => `Paid ${formatTaka(paidOf(memberId))} · Cost ${formatTaka(shareOf(memberId))}`;
+  // The second line: where the paid figure comes from, and what else moves the balance.
   const moneyLine = (memberId: string) => {
     const holds = pots[memberId];
     const isHolder = holds !== undefined;
     return [
       `advance ${formatTaka(advances[memberId] ?? 0)}`,
-      (contributed[memberId] ?? 0) > 0 && `into treasure ${formatTaka(contributed[memberId])}`,
+      `into treasure ${formatTaka(contributed[memberId] ?? 0)}`,
       !isHolder && paidBack(memberId) > 0 && `paid back ${formatTaka(paidBack(memberId))}`,
       !isHolder && gotBack(memberId) > 0 && `got back ${formatTaka(gotBack(memberId))}`,
-      `share ${formatTaka(shareOf(memberId))}`,
       isHolder && holds !== 0 && (holds > 0 ? `holds ${formatTaka(holds)}` : `treasure short ${formatTaka(-holds)}`),
     ].filter(Boolean).join(' · ');
   };
   // Bookings with money still owed to the seller, biggest first.
   const dues = expenses.map((e) => ({ e, left: dueOf(e) })).filter((d) => d.left > 0).sort((a, b) => b.left - a.left);
   const advancesTotal = Object.values(advances).reduce((sum, v) => sum + v, 0);
+  // The whole group: everything put in, and the shared cost. The gap is the treasure's cash less what is still due.
+  const everyonePaid = advancesTotal + budget.total;
+  const everyoneCost = members.reduce((sum, m) => sum + shareOf(m.id), 0);
   // Treasurer payments that are from the treasure only because the tour started (nobody chose): they flip if it un-starts.
   const holderIds = new Set(members.filter((m) => m.isPotHolder).map((m) => m.id));
   const flipsToAdvance = summary.treasureSince === null ? 0 : expenses.reduce(
@@ -364,6 +371,7 @@ export default function Overview() {
                     accessibilityValue={{
                       text: [
                         balanceWords(balances[m.id] ?? 0, settled),
+                        paidCostLine(m.id).replace(/ · /g, ', '),
                         moneyLine(m.id).replace(/ · /g, ', '),
                         own,
                       ].filter(Boolean).join(', '),
@@ -375,6 +383,7 @@ export default function Overview() {
                     <Avatar id={m.id} name={m.name} />
                     <View style={styles.grow}>
                       <Text style={text.body}>{m.isOwner ? 'You' : m.name}</Text>
+                      <Text style={styles.paidCost}>{paidCostLine(m.id)}</Text>
                       <Text style={text.small}>{moneyLine(m.id)}</Text>
                     </View>
                     <Money value={balances[m.id] ?? 0} signed settled={settled} />
@@ -382,6 +391,17 @@ export default function Overview() {
                   </Pressable>
                 );
               })}
+              {rows.length > 0 ? (
+                <View accessible accessibilityLabel={`Everyone, paid ${formatTaka(everyonePaid)}, cost ${formatTaka(everyoneCost)}`} style={[styles.person, styles.divider, styles.totalRow]}>
+                  <View style={styles.grow}>
+                    <Text style={styles.totalTitle}>Everyone</Text>
+                    <Text style={styles.paidCost}>{`Paid ${formatTaka(everyonePaid)} · Cost ${formatTaka(everyoneCost)}`}</Text>
+                    <Text style={text.small}>
+                      {`advances ${formatTaka(advancesTotal)} · into treasure ${formatTaka(budget.total)}. Paid − cost = treasure ${formatTaka(tourMoney(summary))} − still due ${formatTaka(due)}`}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
             </View>
 
             <Text accessibilityRole="header" style={styles.section}>Send to the group</Text>
@@ -429,6 +449,9 @@ export default function Overview() {
 }
 
 const styles = StyleSheet.create({
+  paidCost: { fontFamily: fontFamily.bold, fontSize: fontSize.callout, color: colors.forest },
+  totalRow: { backgroundColor: colors.sand },
+  totalTitle: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body, color: colors.forest },
   confirmCard: {
     marginHorizontal: space.lg, marginTop: space.sm, padding: space.md, gap: space.sm,
     backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line,

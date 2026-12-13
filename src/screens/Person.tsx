@@ -75,6 +75,12 @@ export default function Person() {
 
   const b = personBreakdown(member.id, summary.expenses, summary.transfers);
   const advance = summary.advances[member.id] ?? 0;
+  const intoTreasure = summary.contributed[member.id] ?? 0;
+  // Everything they put toward the tour: paid to sellers themselves plus handed into the treasure.
+  const totalPaid = advance + intoTreasure;
+  // Their own spending, kept apart from the tour's shared cost.
+  const personalSpent = summary.personal[member.id]?.spent ?? 0;
+  const personalFund = summary.personal[member.id]?.fund ?? 0;
   // What a treasurer paid out of the treasure: the rest of what they paid sellers.
   const fromTreasure = b.paid - advance;
   const openFund = () => {
@@ -154,12 +160,21 @@ export default function Person() {
           <SummaryHeadline>{headline}</SummaryHeadline>
           <Figures
             items={[
-              { label: 'Advance', value: formatTaka(advance) },
-              { label: 'Into treasure', value: formatTaka(summary.contributed[member.id] ?? 0) },
-              { label: 'Share', value: formatTaka(b.share) },
+              { label: 'Total paid', value: formatTaka(totalPaid) },
+              { label: 'Tour cost', value: formatTaka(b.share) },
+              { label: 'Personal', value: formatTaka(personalSpent) },
             ]}
           />
         </SummaryPanel>
+
+        <Section title="Paid and cost">
+          <Line label="Advance (paid sellers themselves)" value={advance} />
+          <Line label="Into treasure" value={intoTreasure} />
+          <Line label="Paid in total" value={totalPaid} strong />
+          <Line label="Tour cost (their share)" value={b.share} />
+          <Line label={personalFund > 0 ? `Personal spent (of ${formatTaka(personalFund)})` : 'Personal spent'} value={personalSpent} />
+          <Line label="Total cost" value={b.share + personalSpent} strong />
+        </Section>
 
         {member.note || photos.length > 0 ? (
           <Section title="Note and photos">
@@ -343,6 +358,16 @@ export default function Person() {
   );
 }
 
+/** One plain figure in a section, unsigned; the totals are bold. */
+function Line({ label, value, strong = false }: { label: string; value: Paisa; strong?: boolean }) {
+  return (
+    <View accessible accessibilityLabel={`${label} ${formatTaka(value)}`} style={styles.line}>
+      <Text style={[styles.lineLabel, strong && styles.lineStrong]}>{label}</Text>
+      <Text style={[styles.lineValue, strong && styles.lineStrong]}>{formatTaka(value)}</Text>
+    </View>
+  );
+}
+
 function Section({ title, children, testID }: { title: string; children: ReactNode; testID?: string }) {
   return (
     <View testID={testID}>
@@ -386,6 +411,8 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.line,
   },
   lineLabel: { ...text.body, flex: 1 },
+  lineValue: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.forest, ...tabular },
+  lineStrong: { fontFamily: fontFamily.extrabold },
   totalLabel: { ...text.body, flex: 1, fontFamily: fontFamily.extrabold },
   part: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.forest, ...tabular },
   short: { color: colors.owes },

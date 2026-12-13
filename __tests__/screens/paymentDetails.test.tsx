@@ -82,8 +82,9 @@ describe('payment details', () => {
     const { show } = await trip();
     await show(<Overview />);
     // Sagar Da paid ৳1,000; everyone's share is ৳1,000 of the hotel and ৳200 of lunch.
-    expect(screen.getByText('advance ৳1,000 · share ৳1,200')).toBeTruthy();
-    expect(screen.getByText('advance ৳800 · share ৳1,200')).toBeTruthy();
+    expect(screen.getByText('Paid ৳1,000 · Cost ৳1,200')).toBeTruthy();
+    expect(screen.getByText('Paid ৳800 · Cost ৳1,200')).toBeTruthy();
+    expect(screen.getByText('advance ৳1,000 · into treasure ৳0')).toBeTruthy();
   });
 
   it('the tour list says the total cost once, in the heading', async () => {
