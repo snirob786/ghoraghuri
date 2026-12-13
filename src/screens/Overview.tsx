@@ -330,7 +330,7 @@ export default function Overview() {
             <Text accessibilityRole="header" style={styles.section}>Send to the group</Text>
             <View style={styles.share}>
               <Text style={text.small}>Tour totals and expenses only. No one's individual figures are sent.</Text>
-              <ShareBar getText={getText} />
+              <ShareBar getText={getText} onShareImage={() => router.push(`/tour/${id}/share-image`)} />
             </View>
           </>
         )}

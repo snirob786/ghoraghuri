@@ -163,31 +163,58 @@ export function formatTourText(summary: TourSummary, tourName: string, dateLabel
   return [build(categories.length), ['Expenses', ...newestFirst].join('\n')].join('\n\n');
 }
 
+export type PersonFigures = { id: string; name: string; paid: Paisa; advance: Paisa; intoTreasure: Paisa; cost: Paisa; balance: Paisa; holds: Paisa };
+export type SummaryFigures = {
+  collected: Paisa; cost: Paisa; each: Paisa | null; due: Paisa; cash: Paisa; settled: boolean; people: PersonFigures[];
+};
+
+/**
+ * The tour in a few figures, for the summary share, the share image and the People page: what people put in, what the
+ * tour cost, and each person's paid, cost and balance. One source, so the text, the image and the screens always agree.
+ */
+export function summaryFigures(summary: TourSummary): SummaryFigures {
+  const { members, expenses, balances, due, budget, settled, advances, contributed, pots } = summary;
+  const costOf = (id: string) => expenses.reduce((sum, e) => sum + (e.shares[id] ?? 0), 0);
+  const people = members
+    .filter((m) => !m.removed || (balances[m.id] ?? 0) !== 0)
+    .map((m) => {
+      const advance = advances[m.id] ?? 0;
+      const intoTreasure = contributed[m.id] ?? 0;
+      return {
+        id: m.id, name: clean(m.name), advance, intoTreasure, paid: advance + intoTreasure, cost: costOf(m.id),
+        balance: balances[m.id] ?? 0, holds: !settled && m.isPotHolder ? Math.max(0, pots[m.id] ?? 0) : 0,
+      };
+    });
+  const costs = new Set(people.map((p) => p.cost));
+  return {
+    collected: people.reduce((sum, p) => sum + p.paid, 0),
+    cost: budget.spent,
+    each: people.length > 1 && costs.size === 1 ? [...costs][0] : null,
+    due,
+    cash: settled ? 0 : tourMoney(summary),
+    settled,
+    people,
+  };
+}
+
+/** A balance as + or −, the way the summary share and image show it. */
+export const signedTaka = (b: Paisa, settled: boolean) =>
+  b === 0 ? (settled ? 'settled' : 'even') : `${b > 0 ? '+' : '−'}${formatTaka(Math.abs(b))}`;
+
 /**
  * The summary share: totals, then each person's paid, cost and status. The user asked for this one to name people;
  * the short and full texts stay free of anyone's own figures.
  */
 function summarySections(summary: TourSummary): string[] {
-  const { members, expenses, balances, due, budget, settled, advances, contributed, pots } = summary;
-  if (expenses.length === 0 && budget.total === 0) return ['No expenses or money yet'];
-  const paidOf = (id: string) => (advances[id] ?? 0) + (contributed[id] ?? 0);
-  const costOf = (id: string) => expenses.reduce((sum, e) => sum + (e.shares[id] ?? 0), 0);
-  const people = members.filter((m) => !m.removed || (balances[m.id] ?? 0) !== 0);
-  const collected = people.reduce((sum, m) => sum + paidOf(m.id), 0);
-
-  const totals = [`Total collected: ${formatTaka(collected)}`, `Total cost: ${formatTaka(budget.spent)}`];
-  const costs = new Set(people.map((m) => costOf(m.id)));
-  if (people.length > 1 && costs.size === 1) totals.push(`Cost per person: ${formatTaka([...costs][0])}`);
-  if (due > 0) totals.push(`Still to pay the sellers: ${formatTaka(due)}`);
-
-  const status = (m: Member) => {
-    const b = balances[m.id] ?? 0;
-    if (b === 0) return settled ? 'settled' : 'even';
-    const held = !settled && m.isPotHolder ? (pots[m.id] ?? 0) : 0;
-    const note = held > 0 ? ` (holds ${formatTaka(held)} of the treasure)` : '';
-    return `${b > 0 ? '+' : '−'}${formatTaka(Math.abs(b))}${note}`;
-  };
-  const lines = people.map((m) => `${clean(m.name)}: paid ${formatTaka(paidOf(m.id))} · cost ${formatTaka(costOf(m.id))} · ${status(m)}`);
+  if (summary.expenses.length === 0 && summary.budget.total === 0) return ['No expenses or money yet'];
+  const f = summaryFigures(summary);
+  const totals = [`Total collected: ${formatTaka(f.collected)}`, `Total cost: ${formatTaka(f.cost)}`];
+  if (f.each !== null) totals.push(`Cost per person: ${formatTaka(f.each)}`);
+  if (f.due > 0) totals.push(`Still to pay the sellers: ${formatTaka(f.due)}`);
+  const lines = f.people.map((p) => {
+    const note = p.holds > 0 && p.balance !== 0 ? ` (holds ${formatTaka(p.holds)} of the treasure)` : '';
+    return `${p.name}: paid ${formatTaka(p.paid)} · cost ${formatTaka(p.cost)} · ${signedTaka(p.balance, f.settled)}${note}`;
+  });
   return [totals.join('\n'), ['Per person: paid · cost · status', ...lines].join('\n'), '+ gets money back at settle · − has to pay'];
 }
 

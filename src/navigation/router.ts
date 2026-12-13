@@ -10,7 +10,7 @@ export function usePreventRemove(prevent: boolean, onBlocked: (e: { repeat: () =
 
 /** Tabs inside a tour; every other tour page is a stack screen pushed above them. */
 const TAB: Record<string, string> = { expenses: 'Expenses', settle: 'Settle', people: 'People' };
-const STACK: Record<string, string> = { activity: 'Activity', transfer: 'TransferDetails', edit: 'EditTour', person: 'Person', personal: 'PersonalMoney', ledger: 'Ledger', 'money-in': 'MoneyIn', 'expense-form': 'ExpenseForm', packing: 'Packing' };
+const STACK: Record<string, string> = { activity: 'Activity', transfer: 'TransferDetails', edit: 'EditTour', person: 'Person', personal: 'PersonalMoney', ledger: 'Ledger', 'share-image': 'ShareImage', 'money-in': 'MoneyIn', 'expense-form': 'ExpenseForm', packing: 'Packing' };
 
 /**
  * Screens keep calling `router.push('/tour/<id>/settle')`-style paths; this maps them onto
