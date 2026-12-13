@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
+import Ledger from '../../src/screens/Ledger';
 import Overview from '../../src/screens/Overview';
 import Packing from '../../src/screens/Packing';
 import Tours from '../../src/screens/Tours';
@@ -98,41 +99,100 @@ describe('the tour list follows the cash book, not an advance used as a budget',
   });
 });
 
-describe('Overview', () => {
-  it('leads with the treasure: Ayon\'s ৳2,000 in, the ৳300 sweets out', async () => {
+describe('Overview: the gist', () => {
+  it('leads with the treasure, then জমা and খরচ: ৳15,850 in, ৳14,150 out, ৳1,700 in hand', async () => {
     const { show } = await rangamati();
     await show(<Overview />);
     expect(screen.getByLabelText('Treasure, ৳1,700, cash in hand')).toBeTruthy();
-    expect(screen.getByLabelText('Into treasure ৳2,000')).toBeTruthy();
-    expect(screen.getByLabelText('Spent from treasure ৳300')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Money in ৳15,850' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Money out ৳14,150' })).toBeTruthy();
     expect(screen.getByLabelText('Paid ৳14,150')).toBeTruthy();
-    expect(screen.getByLabelText('Paid as advances ৳13,850')).toBeTruthy();
     expect(screen.getByLabelText('Due ৳10,200')).toBeTruthy();
-    expect(screen.getByText('Treasurer Nirob holds ৳1,700')).toBeTruthy();
+    expect(screen.getByLabelText('Total cost ৳24,350')).toBeTruthy();
   });
 
-  it('each balance row adds up on screen: advance + into treasure - share, and the treasurer holds the cash', async () => {
+  it('has doors to the treasure, advances, dues and the balance sheet with their gist', async () => {
     const { show } = await rangamati();
     await show(<Overview />);
-    // Ayon: paid 2,000 - cost 4,870 = -2,870. Nirob: 9,970 - 4,870 - 1,700 held = +3,400. Dip: 1,880 - 4,870 = -2,990.
-    // Ayon (into treasure) and Arif (resort advance) both paid ৳2,000.
+    expect(screen.getByRole('button', { name: 'Open treasure, ৳1,700, ৳2,000 in · ৳300 spent' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open advances, ৳13,850, Sellers paid by people themselves' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open still due, ৳10,200, 2 bookings to pay' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Balance sheet, money in ৳15,850, money out ৳14,150' })).toBeTruthy();
+  });
+
+  it('charts paid against cost per person; each row opens that person', async () => {
+    const { show, tour, ids } = await rangamati();
+    await show(<Overview />);
+    // Ayon (into treasure) and Arif (resort advance) both paid ৳2,000; Nirob ৳9,970 of advances; Dip ৳1,880.
     expect(screen.getAllByText('Paid ৳2,000 · Cost ৳4,870')).toHaveLength(2);
-    expect(screen.getByText('advance ৳0 · into treasure ৳2,000')).toBeTruthy();
     expect(screen.getByText('Paid ৳9,970 · Cost ৳4,870')).toBeTruthy();
-    expect(screen.getByText('advance ৳9,970 · into treasure ৳0 · holds ৳1,700')).toBeTruthy();
     expect(screen.getByText('Paid ৳1,880 · Cost ৳4,870')).toBeTruthy();
-    expect(screen.getAllByText('Paid ৳0 · Cost ৳4,870')).toHaveLength(1);
-    // Everyone: 15,850 paid against 24,350 cost: the treasure's 1,700 less the 10,200 still due.
-    expect(screen.getByLabelText('Everyone, paid ৳15,850, cost ৳24,350')).toBeTruthy();
-    expect(screen.getByText(/Paid − cost = treasure ৳1,700 − still due ৳10,200/)).toBeTruthy();
+    const nirob = screen.getByRole('button', { name: 'Nirob details' });
+    expect(nirob.props.accessibilityValue.text).toBe('gets ৳3,400, paid ৳9,970, cost ৳4,870');
+    await fireEvent.press(nirob);
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/person?memberId=${ids.nirob}`);
   });
 
-  it('lists what is still due, booking by booking', async () => {
+  it('charts spending by day, with the tour start marked', async () => {
     const { show } = await rangamati();
     await show(<Overview />);
-    expect(screen.getByRole('header', { name: 'Still due' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Spending by day' })).toBeTruthy();
+    expect(screen.getByText('Tour starts')).toBeTruthy();
+    expect(screen.getByLabelText(/^Spending by day: 24 Nov ৳2,000, 25 Nov ৳3,000, 28 Nov ৳6,500, 3 Dec ৳2,350, 11 Dec ৳300$/)).toBeTruthy();
+  });
+});
+
+describe('the balance sheet and its views', () => {
+  const open = async (view: string) => {
+    const app = await rangamati();
+    mockParams = { id: app.tour.id, view } as typeof mockParams;
+    await app.show(<Ledger />);
+    return app;
+  };
+
+  it('puts জমা and খরচ side by side, oldest first, and they come to the treasure', async () => {
+    await open('all');
+    expect(screen.getByLabelText('Money in ৳15,850')).toBeTruthy();
+    expect(screen.getByLabelText('Money out ৳14,150')).toBeTruthy();
+    expect(screen.getByLabelText('In − out = treasure ৳1,700')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Dhaka to Rangamati Ticket, Nirob paid it as an advance, 28 Nov 2026, in ৳6,500, out ৳6,500' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Comilla Bus Stoppage Sweets, Paid from the treasure by Nirob, .*, out ৳300$/ })).toBeTruthy();
+    expect(screen.getByLabelText('Total, in ৳15,850, out ৳14,150')).toBeTruthy();
+    expect(screen.getByText('Not in the sheet yet: ৳10,200 still due to sellers.')).toBeTruthy();
+  });
+
+  it('the treasure view is a cash book with what each treasurer holds', async () => {
+    await open('treasure');
+    expect(screen.getByLabelText('Into treasure ৳2,000')).toBeTruthy();
+    expect(screen.getByLabelText('Spent from it ৳300')).toBeTruthy();
+    expect(screen.getByLabelText('Cash in hand ৳1,700')).toBeTruthy();
+    expect(screen.getByText('Treasurer Nirob holds ৳1,700')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Ayon Vai, Into the treasure, .*, in ৳2,000, cash ৳2,000$/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Comilla Bus Stoppage Sweets, .*, out ৳300, cash ৳1,700$/ })).toBeTruthy();
+    expect(screen.queryByText('Dhaka to Rangamati Ticket')).toBeNull();
+  });
+
+  it('the advances view totals each person', async () => {
+    await open('advances');
+    expect(screen.getByLabelText('Nirob, ৳9,970 in advances')).toBeTruthy();
+    expect(screen.getByLabelText('Arif Vai, ৳2,000 in advances')).toBeTruthy();
+    expect(screen.getByLabelText('Dip Da, ৳1,880 in advances')).toBeTruthy();
+    // The All advances total, and the same figure in the sheet's footer.
+    expect(screen.getAllByText('৳13,850').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('Comilla Bus Stoppage Sweets')).toBeNull();
+  });
+
+  it('the due view lists each booking still owed', async () => {
+    const { tour } = await open('due');
     expect(screen.getByRole('button', { name: 'Rangadip Resort, ৳7,700 due of ৳10,700' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Parjatan Corporation Hotel, ৳2,500 due of ৳4,500' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Parjatan Corporation Hotel, ৳2,500 due of ৳4,500' }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith(expect.stringMatching(new RegExp(`^/tour/${tour.id}/expense-form\\?expenseId=`)));
+  });
+
+  it('switches views with the chips', async () => {
+    await open('all');
+    await fireEvent.press(screen.getByRole('button', { name: 'Show due' }));
+    expect(screen.getByRole('button', { name: 'Rangadip Resort, ৳7,700 due of ৳10,700' })).toBeTruthy();
   });
 });
 

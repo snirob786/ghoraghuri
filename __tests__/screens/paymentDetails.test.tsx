@@ -84,7 +84,7 @@ describe('payment details', () => {
     // Sagar Da paid ৳1,000; everyone's share is ৳1,000 of the hotel and ৳200 of lunch.
     expect(screen.getByText('Paid ৳1,000 · Cost ৳1,200')).toBeTruthy();
     expect(screen.getByText('Paid ৳800 · Cost ৳1,200')).toBeTruthy();
-    expect(screen.getByText('advance ৳1,000 · into treasure ৳0')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open advances, ৳1,800, Sellers paid by people themselves' })).toBeTruthy();
   });
 
   it('the tour list says the total cost once, in the heading', async () => {
@@ -98,7 +98,7 @@ describe('payment details', () => {
   it('the tour balance on Overview is larger than the other figures', async () => {
     const { show } = await trip();
     await show(<Overview />);
-    const figure = StyleSheet.flatten(screen.getByText('৳4,800').props.style).fontSize;
+    const figure = StyleSheet.flatten(screen.getAllByText(/^Paid ৳/)[0].props.style).fontSize;
     // The tour balance leads, ahead of the rows below.
     const balance = within(screen.getByLabelText(/^Treasure, /));
     const lead = StyleSheet.flatten(balance.getByText(/^−?৳/).props.style).fontSize;

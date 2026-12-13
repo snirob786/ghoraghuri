@@ -55,7 +55,7 @@ describe('tour routes', () => {
     expect(screen.queryByText('Resort')).toBeNull();
     await act(async () => (navigationRef as any).navigate('Overview', { id: (navigationRef.getCurrentRoute()?.params as any).id }));
     await settle();
-    await fireEvent.press(screen.getByRole('button', { name: 'View all expenses' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'By category, see all' }));
     await settle();
     expect(where()).toBe('Expenses');
     expect(screen.getByText('Resort')).toBeTruthy();
@@ -63,7 +63,8 @@ describe('tour routes', () => {
 
   it('opens Record money in and back returns', async () => {
     await start('Overview');
-    await fireEvent.press(screen.getByRole('button', { name: /Add to treasure/ }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add menu' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add to treasure' }));
     await settle();
     expect(where()).toBe('MoneyIn');
     expect(screen.getByRole('button', { name: 'Save to budget' })).toBeTruthy();
@@ -129,7 +130,8 @@ describe('tour routes', () => {
 
   it('system back on an untouched money in form leaves at once', async () => {
     await start('Overview');
-    await fireEvent.press(screen.getByRole('button', { name: /Add to treasure/ }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add menu' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add to treasure' }));
     await settle();
     await back();
     expect(where()).toBe('Overview');
