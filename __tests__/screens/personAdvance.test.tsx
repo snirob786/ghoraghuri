@@ -28,13 +28,13 @@ async function trip() {
   return { ...app, tour, nirob, ayon, advance, show };
 }
 
-const REMOVE = 'Remove from budget, Added their own money to the budget, ৳3,000';
+const REMOVE = 'Remove from treasure, Added own money to the treasure, ৳3,000';
 
 describe('the advance list on a person page', () => {
   it('opens an advance for editing', async () => {
     const { show, tour, advance } = await trip();
     await show();
-    await fireEvent.press(screen.getByRole('button', { name: 'Details, Added their own money to the budget, ৳3,000' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Details, Added own money to the treasure, ৳3,000' }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/transfer?transferId=${advance.id}`);
   });
 
@@ -43,12 +43,12 @@ describe('the advance list on a person page', () => {
     await show();
     expect(screen.getByLabelText('Into treasure ৳3,000')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: REMOVE }));
-    expect(screen.getByText('Remove this from the budget?')).toBeTruthy();
+    expect(screen.getByText('Remove this from the treasure?')).toBeTruthy();
     expect(service.tourSummary(tour.id).budget.total).toBe(300000);
     await fireEvent.press(screen.getByRole('button', { name: 'Yes, delete' }));
     expect(service.tourSummary(tour.id).budget.total).toBe(0);
     expect(screen.getByLabelText('Into treasure ৳0')).toBeTruthy();
-    expect(screen.queryByText('Money given and received')).toBeNull();
+    expect(screen.queryByText('Added own money to the treasure')).toBeNull();
   });
 
   it('keeps the advance when the question is cancelled', async () => {
@@ -57,7 +57,7 @@ describe('the advance list on a person page', () => {
     await fireEvent.press(screen.getByRole('button', { name: REMOVE }));
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
     expect(service.tourSummary(tour.id).budget.total).toBe(300000);
-    expect(screen.queryByText('Remove this from the budget?')).toBeNull();
+    expect(screen.queryByText('Remove this from the treasure?')).toBeNull();
   });
 
   it('has no remove button on a payment between people', async () => {
@@ -66,6 +66,6 @@ describe('the advance list on a person page', () => {
     service.recordPayment(tour.id, ayon, nirob, 500, '2026-01-03');
     await show();
     expect(screen.getByText('Ayon paid them')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: /^Remove from budget/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^Remove from treasure/ })).toHaveLength(1);
   });
 });

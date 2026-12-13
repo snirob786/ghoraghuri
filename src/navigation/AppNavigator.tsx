@@ -8,6 +8,7 @@ import MoneyIn from '../screens/MoneyIn';
 import NewTour from '../screens/NewTour';
 import Packing from '../screens/Packing';
 import Person from '../screens/Person';
+import PersonalMoney from '../screens/PersonalMoney';
 import Tours from '../screens/Tours';
 import TransferDetails from '../screens/TransferDetails';
 import { colors } from '../theme/tokens';
@@ -30,6 +31,7 @@ export default function AppNavigator({ initialState }: { initialState?: InitialS
         <Stack.Screen name="ExpenseForm" component={ExpenseForm} />
         <Stack.Screen name="MoneyIn" component={MoneyIn} />
         <Stack.Screen name="Person" component={Person} />
+        <Stack.Screen name="PersonalMoney" component={PersonalMoney} />
         <Stack.Screen name="EditTour" component={EditTour} />
         <Stack.Screen name="Activity" component={Activity} />
         <Stack.Screen name="Packing" component={Packing} />

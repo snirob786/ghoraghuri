@@ -1,12 +1,13 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from '../navigation/router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { HandCoins, PiggyBank, Receipt, ShoppingBag, Trash2 } from 'lucide-react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ChevronRight, HandCoins, PiggyBank, Receipt, Scale, ShoppingBag, Trash2 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dayLabel } from '../features/expenses/dates';
-import { paidBy, paymentsOf } from '../money/payments';
+import { paidFromOf } from '../money/balances';
+import { paymentsOf } from '../money/payments';
 import { personBreakdown } from '../money/person';
-import { asciiDigits, formatTaka, parseTaka, plainTaka } from '../money/taka';
+import { formatTaka } from '../money/taka';
 import type { Expense, ExpensePayment, Paisa, Transfer } from '../money/types';
 import { formatDate } from '../ui/formatDate';
 import { useTourService } from '../providers/providers';
@@ -27,7 +28,6 @@ import { Figures, SummaryHeadline, SummaryPanel } from '../ui/Summary';
 
 const KIND: Record<ExpensePayment['kind'], string> = { advance: 'Advance', balance: 'Balance', full: 'Paid in full', refund: 'Refund' };
 
-const newestFirst = <T extends { date: string }>(rows: T[]): T[] => [...rows].reverse().sort((a, b) => b.date.localeCompare(a.date));
 
 /** Everything about one person on one tour. Their figures live here and are never in the shared text. */
 export default function Person() {
@@ -39,9 +39,6 @@ export default function Person() {
 
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [listError, setListError] = useState('');
-  // The personal money editor opens from the + menu or the Personal section.
-  const [fundText, setFundText] = useState<string | null>(null);
-  const [fundError, setFundError] = useState('');
 
   const load = useCallback(() => {
     setData({ summary: service.tourSummary(id), tourName: service.getTour(id)?.name ?? '', photos: service.photos('member', memberId).map((p) => p.file) });
@@ -53,7 +50,7 @@ export default function Person() {
       service.deleteTransfer(transferId);
       setListError('');
     } catch (e) {
-      setListError(e instanceof Error ? e.message : 'Could not remove it from the budget.');
+      setListError(e instanceof Error ? e.message : 'Could not remove it from the treasure.');
     } finally {
       setConfirmId(null);
       load();
@@ -78,27 +75,10 @@ export default function Person() {
   const intoTreasure = summary.contributed[member.id] ?? 0;
   // Everything they put toward the tour: paid to sellers themselves plus handed into the treasure.
   const totalPaid = advance + intoTreasure;
-  // Their own spending, kept apart from the tour's shared cost.
-  const personalSpent = summary.personal[member.id]?.spent ?? 0;
-  const personalFund = summary.personal[member.id]?.fund ?? 0;
   // What a treasurer paid out of the treasure: the rest of what they paid sellers.
   const fromTreasure = b.paid - advance;
-  const openFund = () => {
-    setFundError('');
-    setFundText(member.personalFund > 0 ? plainTaka(member.personalFund) : '');
-  };
-  const saveFund = () => {
-    const typed = fundText ?? '';
-    const fund = /^[৳,\s0.]*$/.test(asciiDigits(typed)) ? 0 : parseTaka(typed);
-    if (fund === null) return setFundError('Enter an amount in taka, like 1600.');
-    try {
-      service.setPersonalFund(id, member.id, fund);
-      setFundText(null);
-      load();
-    } catch (e) {
-      setFundError(e instanceof Error ? e.message : 'Could not save it. Please try again.');
-    }
-  };
+  // Personal money and spending live on their own page, apart from the tour cost.
+  const openPersonal = () => router.push(`/tour/${id}/personal?memberId=${member.id}`);
   const who = member.isOwner ? 'you' : member.name;
   const addOptions = [
     {
@@ -121,7 +101,7 @@ export default function Person() {
     {
       key: 'personal-money', title: 'Personal money', icon: PiggyBank,
       where: `How much ${who === 'you' ? 'you' : member.name} brought for personal spending on this tour.`,
-      onPress: openFund,
+      onPress: openPersonal,
     },
   ];
   const nameOf = (personId: string) => summary.members.find((m) => m.id === personId)?.name ?? 'Someone';
@@ -139,18 +119,42 @@ export default function Person() {
   const toSettle = summary.payments.filter((p) => p.fromId === member.id || p.toId === member.id);
   const cash = visiblePots(summary).find((p) => p.member.id === member.id)?.pot;
   const personalLine = personalMoneyText(summary.personal[member.id]);
-  const personal = newestFirst(summary.personalExpenses.filter((e) => e.personalOf === member.id));
-  // Each payment on a shared expense, newest first: an advance and its balance show as two rows.
-  const paymentsMade = newestFirst(
-    summary.expenses.flatMap((e) => paymentsOf(e).map((p, i) => ({ e, p, key: `${e.id}:${i}`, date: p.date }))).filter((x) => x.p.payerId === member.id),
-  );
   const openExpense = (e: Expense) => router.push(`/tour/${id}/expense-form?expenseId=${e.id}`);
+  const early = new Set(summary.enteredBeforeStart);
+  const holders = new Set(summary.members.filter((m) => m.isPotHolder).map((m) => m.id));
 
   function moved(t: Transfer): string {
-    if (t.fromId === t.toId) return 'Added their own money to the budget';
+    if (t.fromId === t.toId) return 'Added own money to the treasure';
     if (t.kind === 'payment') return t.fromId === member!.id ? `Paid ${nameOf(t.toId)}` : `${nameOf(t.fromId)} paid them`;
-    return t.fromId === member!.id ? `Gave ${nameOf(t.toId)} for the budget` : `${nameOf(t.fromId)} gave them for the budget`;
+    if (t.fromId === member!.id) return holders.size > 1 ? `Added to the treasure (with ${nameOf(t.toId)})` : 'Added to the treasure';
+    return `${nameOf(t.fromId)} added to the treasure`;
   }
+
+  // Everything this person did with money on the tour, in the order it happened: what they paid sellers (as an
+  // advance or from the treasure), money they added to the treasure or received into it, and settle-up payments.
+  type Event =
+    | { kind: 'pay'; key: string; date: string; e: Expense; p: ExpensePayment }
+    | { kind: 'move'; key: string; date: string; t: Transfer };
+  const history: Event[] = [
+    ...summary.expenses.flatMap((e) =>
+      paymentsOf(e)
+        .map((p, i) => ({ kind: 'pay' as const, key: `${e.id}:${i}`, date: p.date, e, p }))
+        .filter((x) => x.p.payerId === member.id),
+    ),
+    ...b.transfers.map((t) => ({ kind: 'move' as const, key: t.id, date: t.date, t })),
+  ].sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
+  const payWords = (e: Expense, p: ExpensePayment) => {
+    const source = holders.has(p.payerId)
+      ? paidFromOf(p, true, summary.treasureSince, early.has(e.id)) === 'tour' ? 'from the treasure' : 'as advance'
+      : 'as advance';
+    const fromTreasure = source === 'from the treasure';
+    return {
+      title: p.kind === 'refund' ? `Refund from ${e.title}` : `Paid ${e.title}`,
+      detail: p.kind === 'refund'
+        ? (fromTreasure ? 'back into the treasure' : 'back to them')
+        : `${KIND[p.kind] ?? 'Payment'}${fromTreasure ? ' · from the treasure' : ''}`,
+    };
+  };
 
   return (
     <View style={styles.screen}>
@@ -162,7 +166,6 @@ export default function Person() {
             items={[
               { label: 'Total paid', value: formatTaka(totalPaid) },
               { label: 'Tour cost', value: formatTaka(b.share) },
-              { label: 'Personal', value: formatTaka(personalSpent) },
             ]}
           />
         </SummaryPanel>
@@ -171,10 +174,19 @@ export default function Person() {
           <Line label="Advance (paid sellers themselves)" value={advance} />
           <Line label="Into treasure" value={intoTreasure} />
           <Line label="Paid in total" value={totalPaid} strong />
-          <Line label="Tour cost (their share)" value={b.share} />
-          <Line label={personalFund > 0 ? `Personal spent (of ${formatTaka(personalFund)})` : 'Personal spent'} value={personalSpent} />
-          <Line label="Total cost" value={b.share + personalSpent} strong />
+          <Line label="Tour cost (their share)" value={b.share} strong />
         </Section>
+
+        <View style={styles.personalLink}>
+          <ListRow
+            title="Personal money and spending"
+            subtitle={personalLine ?? 'Their own money, kept apart from the tour'}
+            accessibilityLabel={`Personal money and spending${personalLine ? `, ${personalLine}` : ''}`}
+            left={<Icon icon={PiggyBank} size={20} color={colors.teal} />}
+            right={<Icon icon={ChevronRight} color={colors.muted} />}
+            onPress={openPersonal}
+          />
+        </View>
 
         {member.note || photos.length > 0 ? (
           <Section title="Note and photos">
@@ -232,92 +244,35 @@ export default function Person() {
           </View>
         </Section>
 
-        {personalLine || personal.length > 0 || fundText !== null ? (
-          <Section title="Personal, outside the treasure">
-            {fundText !== null ? (
-              <View style={styles.fundEditor}>
-                <Text style={styles.fundLabel}>{`Personal money for this tour`}</Text>
-                <TextInput
-                  value={fundText}
-                  onChangeText={setFundText}
-                  accessibilityLabel={`Personal money of ${member.name}`}
-                  keyboardType="decimal-pad"
-                  autoFocus
-                  placeholder="0"
-                  placeholderTextColor={colors.grey}
-                  style={styles.fundInput}
-                />
-                <FieldMessage message={fundError} />
-                <View style={styles.fundButtons}>
-                  <Button title="Cancel" variant="outline" style={styles.grow} onPress={() => setFundText(null)} />
-                  <Button title="Save" style={styles.grow} onPress={saveFund} />
-                </View>
-              </View>
-            ) : (
-              <ListRow
-                title={personalLine || 'No personal money set'}
-                accessibilityLabel={`Personal money, ${personalLine || 'not set'}, edit`}
-                right={<Text style={styles.editLink}>Edit</Text>}
-                onPress={openFund}
-              />
-            )}
-            {personal.map((e) => (
-              <ListRow
-                key={e.id}
-                title={e.title}
-                subtitle={dayLabel(e.date)}
-                left={<CategoryIcon category={e.category} />}
-                right={<Money value={e.amount} />}
-                onPress={() => openExpense(e)}
-              />
-            ))}
-          </Section>
-        ) : null}
-
-        {paymentsMade.length > 0 ? (
-          <Section title="Payments they made" testID="payments-made">
-            {paymentsMade.map(({ e, p, key }) => (
-              <ListRow
-                key={key}
-                title={e.title}
-                subtitle={`${KIND[p.kind] ?? 'Payment'} · ${dayLabel(p.date)}`}
-                accessibilityLabel={`${e.title}, ${(KIND[p.kind] ?? 'Payment').toLowerCase()}, ${formatDate(p.date)}, ${formatTaka(p.amount)}`}
-                left={<CategoryIcon category={e.category} />}
-                right={<Money value={p.amount} />}
-                onPress={() => openExpense(e)}
-              />
-            ))}
-          </Section>
-        ) : null}
-
-        {b.expenses.length > 0 ? (
-          <Section title="Their share of each expense">
-            {newestFirst(b.expenses).map((e) => (
-              <ListRow
-                key={e.id}
-                title={e.title}
-                subtitle={paidBy(e, member.id) > 0 ? `${dayLabel(e.date)} · paid ${formatTaka(paidBy(e, member.id))}` : dayLabel(e.date)}
-                left={<CategoryIcon category={e.category} />}
-                right={<Money value={e.shares[member.id] ?? 0} />}
-                onPress={() => openExpense(e)}
-              />
-            ))}
-          </Section>
-        ) : null}
-
-        {b.transfers.length > 0 ? (
-          <Section title="Money given and received">
+        {history.length > 0 ? (
+          <Section title="History" testID="history">
             <View style={styles.listError}>
               <FieldMessage message={listError} />
             </View>
-            {newestFirst(b.transfers).map((t) => {
+            {history.map((h) => {
+              if (h.kind === 'pay') {
+                const w = payWords(h.e, h.p);
+                return (
+                  <ListRow
+                    key={h.key}
+                    title={w.title}
+                    subtitle={`${dayLabel(h.date)} · ${w.detail}`}
+                    accessibilityLabel={`${w.title}, ${w.detail}, ${formatDate(h.date)}, ${formatTaka(h.p.amount)}`}
+                    left={<CategoryIcon category={h.e.category} />}
+                    right={<Money value={h.p.amount} />}
+                    onPress={() => openExpense(h.e)}
+                  />
+                );
+              }
+              const t = h.t;
               const line = `${moved(t)}, ${formatTaka(t.amount)}`;
               const row = {
                 title: moved(t),
                 subtitle: t.note ? `${dayLabel(t.date)} · ${t.note}` : dayLabel(t.date),
+                left: <Icon icon={t.kind === 'payment' ? Scale : HandCoins} size={20} color={colors.teal} />,
                 right: <Money value={t.amount} />,
               };
-              // An advance opens for editing and can be removed; a payment between people is changed from Settle.
+              // Money into the treasure opens for editing and can be removed; a payment between people is changed from Settle.
               if (t.kind !== 'contribution') return <ListRow key={t.id} {...row} />;
               return (
                 <View key={t.id}>
@@ -329,7 +284,7 @@ export default function Person() {
                       confirmId === t.id ? null : (
                         <Pressable
                           accessibilityRole="button"
-                          accessibilityLabel={`Remove from budget, ${line}`}
+                          accessibilityLabel={`Remove from treasure, ${line}`}
                           onPress={() => setConfirmId(t.id)}
                           android_ripple={{ ...ripple, borderless: true }}
                           hitSlop={4}
@@ -342,7 +297,7 @@ export default function Person() {
                   />
                   {confirmId === t.id ? (
                     <View accessibilityLiveRegion="polite" style={styles.confirm}>
-                      <Text style={[text.body, styles.confirmText]}>Remove this from the budget?</Text>
+                      <Text style={[text.body, styles.confirmText]}>Remove this from the treasure?</Text>
                       <Button title="Cancel" variant="outline" style={styles.small} onPress={() => setConfirmId(null)} />
                       <Button title="Yes, delete" style={styles.small} onPress={() => removeAdvance(t.id)} />
                     </View>
@@ -388,6 +343,7 @@ function Part({ label, value }: { label: string; value: Paisa }) {
 }
 
 const styles = StyleSheet.create({
+  personalLink: { marginTop: space.xl, backgroundColor: colors.surface, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line },
   screen: { flex: 1, backgroundColor: colors.sand },
   missing: { ...text.body, padding: space.lg },
   section: {

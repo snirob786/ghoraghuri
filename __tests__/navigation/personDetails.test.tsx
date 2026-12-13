@@ -72,15 +72,20 @@ describe('person details', () => {
       app.service.addExpense({ ...base, title: 'Honey', amount: 30000, payerId: idOf(app, tourId, 'Dip') });
     });
     await tap('Ayon details');
+    // The person page is about the tour; personal spending is one tap away on its own page.
+    expect(screen.queryByText('Shawl')).toBeNull();
+    expect(screen.getByText('Personal money: ৳1,550 left of ৳2,000')).toBeTruthy();
+    await tap('Personal money and spending, Personal money: ৳1,550 left of ৳2,000');
+    expect(where()).toBe('PersonalMoney');
     expect(screen.getByText('Shawl')).toBeTruthy();
     expect(screen.queryByText('Honey')).toBeNull();
-    expect(screen.getByText('Personal money: ৳1,550 left of ৳2,000')).toBeTruthy();
+    expect(screen.getByText('৳1,550 left')).toBeTruthy();
   });
 
-  it('an expense on the page opens that expense for editing', async () => {
+  it('a payment in their history opens that expense for editing', async () => {
     await open('Overview');
-    await tap('Ayon details');
-    await fireEvent.press(screen.getByText('Resort'));
+    await tap('Sagar Da details');
+    await fireEvent.press(screen.getAllByText('Paid Resort')[0]);
     await settle();
     expect(where()).toBe('ExpenseForm');
     expect(screen.getByLabelText('What for').props.value).toBe('Resort');
