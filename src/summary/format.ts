@@ -3,7 +3,7 @@ import { formatTaka } from '../money/taka';
 import type { Member, Paisa } from '../money/types';
 import type { TourSummary } from '../services/tourService';
 
-export type TextMode = 'short' | 'full';
+export type TextMode = 'short' | 'full' | 'summary';
 
 const SHORT_LIMIT = 1800;
 const HARD_LIMIT = 1990;
@@ -118,6 +118,8 @@ export function formatTourText(summary: TourSummary, tourName: string, dateLabel
   const count = members.filter((m) => !m.removed).length;
   const sections = [`${clean(tourName)} · ${dateLabel}\n${count} ${count === 1 ? 'person' : 'people'}`];
 
+  if (mode === 'summary') return [sections[0], ...summarySections(summary)].join('\n\n');
+
   if (expenses.length === 0 && budget.total === 0) return [...sections, 'No expenses or money yet'].join('\n\n');
 
   // The same cash book as the Overview, in group terms: the treasure, the advances, the cost and what is still due.
@@ -159,6 +161,34 @@ export function formatTourText(summary: TourSummary, tourName: string, dateLabel
     .sort((a, b) => (a.e.date < b.e.date ? 1 : a.e.date > b.e.date ? -1 : b.i - a.i))
     .map(({ e }) => `${clean(e.title)} ${formatTaka(e.amount)}`);
   return [build(categories.length), ['Expenses', ...newestFirst].join('\n')].join('\n\n');
+}
+
+/**
+ * The summary share: totals, then each person's paid, cost and status. The user asked for this one to name people;
+ * the short and full texts stay free of anyone's own figures.
+ */
+function summarySections(summary: TourSummary): string[] {
+  const { members, expenses, balances, due, budget, settled, advances, contributed, pots } = summary;
+  if (expenses.length === 0 && budget.total === 0) return ['No expenses or money yet'];
+  const paidOf = (id: string) => (advances[id] ?? 0) + (contributed[id] ?? 0);
+  const costOf = (id: string) => expenses.reduce((sum, e) => sum + (e.shares[id] ?? 0), 0);
+  const people = members.filter((m) => !m.removed || (balances[m.id] ?? 0) !== 0);
+  const collected = people.reduce((sum, m) => sum + paidOf(m.id), 0);
+
+  const totals = [`Total collected: ${formatTaka(collected)}`, `Total cost: ${formatTaka(budget.spent)}`];
+  const costs = new Set(people.map((m) => costOf(m.id)));
+  if (people.length > 1 && costs.size === 1) totals.push(`Cost per person: ${formatTaka([...costs][0])}`);
+  if (due > 0) totals.push(`Still to pay the sellers: ${formatTaka(due)}`);
+
+  const status = (m: Member) => {
+    const b = balances[m.id] ?? 0;
+    if (b === 0) return settled ? 'settled' : 'even';
+    const held = !settled && m.isPotHolder ? (pots[m.id] ?? 0) : 0;
+    const note = held > 0 ? ` (holds ${formatTaka(held)} of the treasure)` : '';
+    return `${b > 0 ? '+' : '−'}${formatTaka(Math.abs(b))}${note}`;
+  };
+  const lines = people.map((m) => `${clean(m.name)}: paid ${formatTaka(paidOf(m.id))} · cost ${formatTaka(costOf(m.id))} · ${status(m)}`);
+  return [totals.join('\n'), ['Per person: paid · cost · status', ...lines].join('\n'), '+ gets money back at settle · − has to pay'];
 }
 
 /** One line of the settle-up preview: "You pay Sagar Da ৳1,056", "Ayon pays you ৳500". */

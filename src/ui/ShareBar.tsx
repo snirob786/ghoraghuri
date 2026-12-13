@@ -41,11 +41,11 @@ export function ShareBar({ getText }: Props) {
     }
   };
 
-  const share = async () => {
+  const share = async (mode: TextMode) => {
     setError(null);
     setCopied(false);
     try {
-      await Share.share({ message: getText('full') });
+      await Share.share({ message: getText(mode) });
     } catch {
       setError('Could not open share. Please try again.');
     }
@@ -53,7 +53,8 @@ export function ShareBar({ getText }: Props) {
 
   return (
     <View style={styles.wrap}>
-      <Button title="Share" variant="teal" onPress={share} />
+      <Button title="Share" variant="teal" onPress={() => share('full')} />
+      <Button title="Share summary" variant="outline" onPress={() => share('summary')} />
       <View style={styles.row}>
         <Button title="Copy details" variant="outline" style={styles.btn} onPress={() => copy('full')} />
         <Button title="Copy short version" variant="outline" style={styles.btn} onPress={() => copy('short')} />
