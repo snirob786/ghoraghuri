@@ -220,13 +220,14 @@ function summarySections(summary: TourSummary): string[] {
 }
 
 /** Who pays whom, from the owner's side: "You pay Sagar Da", "Ayon pays you". */
-export function whoPays(p: { fromId: string; toId: string }, members: Pick<Member, 'id' | 'name' | 'isOwner'>[]): string {
+export function whoPays(p: { fromId: string; toId: string }, members: Pick<Member, 'id' | 'name' | 'isOwner'>[], tense: 'plan' | 'done' = 'plan'): string {
   const who = new Map(members.map((m) => [m.id, m]));
   const from = who.get(p.fromId);
   const to = who.get(p.toId);
   const subject = from?.isOwner ? 'You' : (from?.name ?? 'Someone');
   const object = to?.isOwner ? 'you' : (to?.name ?? 'someone');
-  return `${subject} ${from?.isOwner ? 'pay' : 'pays'} ${object}`;
+  const verb = tense === 'done' ? 'paid' : from?.isOwner ? 'pay' : 'pays';
+  return `${subject} ${verb} ${object}`;
 }
 
 /** One line of the settle-up preview: "You pay Sagar Da ৳1,056", "Ayon pays you ৳500". */

@@ -54,6 +54,22 @@ describe('payment details', () => {
     expect(section.getByLabelText('Paid Hotel, Balance, 5 Jan 2026, ৳3,000')).toBeTruthy();
   });
 
+  it('a long history shows the five newest first, and the rest one tap away', async () => {
+    const { service, tour, sagar, all, show } = await trip();
+    for (let day = 10; day <= 15; day++) {
+      service.addExpense({ tourId: tour.id, title: `Tea ${day}`, category: 'Food', amount: 10000, payerId: sagar, sharedBy: all, date: `2026-01-${day}` });
+    }
+    mockParams = { id: tour.id, memberId: sagar };
+    await show(<Person />);
+    const section = () => within(screen.getByTestId('history'));
+    expect(section().getAllByText(/^Paid /).map((n) => n.props.children)).toEqual(['Paid Tea 15', 'Paid Tea 14', 'Paid Tea 13', 'Paid Tea 12', 'Paid Tea 11']);
+    expect(section().queryByText('Paid Hotel')).toBeNull();
+    await fireEvent.press(section().getByRole('button', { name: 'Show all 7' }));
+    expect(section().getAllByText(/^Paid /)).toHaveLength(7);
+    expect(section().getByText('Paid Hotel')).toBeTruthy();
+    expect(section().queryByRole('button', { name: /^Show all/ })).toBeNull();
+  });
+
   it('a person who paid and added nothing has no history', async () => {
     const { tour, all, show } = await trip();
     mockParams = { id: tour.id, memberId: all[2] };

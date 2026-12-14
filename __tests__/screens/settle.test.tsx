@@ -135,7 +135,7 @@ describe('Settle up screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, You pay Sagar Da' }));
     const [p] = payments(service, tour.id);
     expect([p.fromId, p.toId, p.amount]).toEqual([idOf(service, tour.id, 'Nirob'), idOf(service, tour.id, 'Sagar Da'), 105600]);
-    expect(screen.getByText('Nirob paid Sagar Da ৳1,056')).toBeTruthy();
+    expect(screen.getByText('You paid Sagar Da ৳1,056')).toBeTruthy();
     expect(screen.getByText('Today')).toBeTruthy();
   });
 
@@ -153,7 +153,7 @@ describe('Settle up screen', () => {
     await render(withSnackbar(ui(<Settle />)));
     await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, You pay Sagar Da' }));
     expect(screen.getByTestId('snackbar')).toBeTruthy();
-    expect(screen.getAllByText('Nirob paid Sagar Da ৳1,056')).toHaveLength(2);
+    expect(screen.getAllByText('You paid Sagar Da ৳1,056')).toHaveLength(2);
     expect(payments(service, tour.id)).toHaveLength(1);
     await fireEvent.press(within(screen.getByTestId('snackbar')).getByRole('button', { name: 'Undo' }));
     expect(payments(service, tour.id)).toHaveLength(0);
@@ -291,7 +291,7 @@ describe('Settle up: undo a payment', () => {
   it('asks before undoing, and Cancel keeps the payment', async () => {
     const { service, tour } = await openSettle();
     await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, You pay Sagar Da' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Undo payment, Nirob to Sagar Da ৳1,056' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Undo payment, You paid Sagar Da ৳1,056' }));
     expect(screen.getByText('Undo this payment?')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByText('Undo this payment?')).toBeNull();
@@ -303,7 +303,7 @@ describe('Settle up: undo a payment', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, You pay Sagar Da' }));
     expect(screen.getAllByText(/ pays | pay /)).toHaveLength(3);
     const [paid] = payments(service, tour.id);
-    await fireEvent.press(screen.getByRole('button', { name: 'Undo payment, Nirob to Sagar Da ৳1,056' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Undo payment, You paid Sagar Da ৳1,056' }));
     const yes = screen.getByRole('button', { name: 'Yes, undo' });
     await fireEvent.press(yes);
     await fireEvent.press(yes);

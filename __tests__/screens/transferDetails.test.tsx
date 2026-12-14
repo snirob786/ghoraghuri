@@ -58,7 +58,7 @@ describe('payment details', () => {
     service.addExpense({ tourId: tour.id, title: 'Jeep', category: 'Transport', amount: 1000, payerId: nirob, sharedBy: [nirob, ayon], date: '2026-01-02' });
     const t = service.recordPayment(tour.id, ayon, nirob, 500, '2026-01-03');
     await render(withInsets(withSnackbar(ui(<Settle />))));
-    await fireEvent.press(screen.getByRole('button', { name: /^Details, Ayon paid Nirob/ }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Details, Ayon paid you/ }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/transfer?transferId=${t.id}`);
   });
 });

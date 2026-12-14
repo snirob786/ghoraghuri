@@ -169,14 +169,14 @@ describe('forms opened from a person', () => {
 });
 
 describe('the person page is about the tour', () => {
-  it('shows their money history in the order it happened, and keeps personal spending on its own page', async () => {
+  it('shows their money history newest first, and keeps personal spending on its own page', async () => {
     const { service, tour, nirob, ayon, show } = await trip();
     service.addExpense({ tourId: tour.id, title: 'Sunglasses', category: 'Other', amount: 40000, payerId: nirob, sharedBy: [nirob], date: '2026-12-11', personal: true });
     mockParams = { id: tour.id, memberId: nirob };
     await show(<Person />);
     // Bus booked 28 Nov as an advance; Ayon's ৳2,000 on 10 Dec; sweets on 11 Dec from the treasure.
     const order = screen.getAllByText(/^(Paid Bus|Ayon Vai added to the treasure|Paid Sweets)$/).map((n) => String(n.props.children));
-    expect(order).toEqual(['Paid Bus', 'Ayon Vai added to the treasure', 'Paid Sweets']);
+    expect(order).toEqual(['Paid Sweets', 'Ayon Vai added to the treasure', 'Paid Bus']);
     expect(screen.getByLabelText(/^Paid Bus, Paid in full, /)).toBeTruthy();
     expect(screen.getByLabelText(/^Paid Sweets, Paid in full · from the treasure, /)).toBeTruthy();
     // Nothing personal on the tour page except the way to it.
