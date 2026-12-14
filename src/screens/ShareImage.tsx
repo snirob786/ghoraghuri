@@ -44,7 +44,8 @@ export default function ShareImage() {
     setBusy(true);
     try {
       const url = await captureRef(card, { format: 'png', quality: 1, result: 'data-uri' });
-      await Share.open({ url, type: 'image/png', filename: `${data?.name ?? 'Tour'} summary`, failOnCancel: false });
+      // Internal cache: react-native-share's file provider has no root for the external cache, where it saves by default.
+      await Share.open({ url, type: 'image/png', filename: `${data?.name ?? 'Tour'} summary`, failOnCancel: false, useInternalStorage: true });
     } catch {
       setError('Could not make the picture. Please try again.');
     } finally {
