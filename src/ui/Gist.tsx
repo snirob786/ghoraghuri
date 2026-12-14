@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { formatTaka } from '../money/taka';
 import type { Paisa } from '../money/types';
 import { colors, fontFamily, fontSize, radius, space, tabular, text } from '../theme/tokens';
@@ -74,33 +74,6 @@ function InOutTile({ bn, en, value, onPress }: { bn: string; en: string; value: 
       <Text style={styles.tileBn}>{bn}</Text>
       <Text style={styles.tileEn}>{en}</Text>
       <Text style={styles.tileValue}>{formatTaka(value)}</Text>
-    </Pressable>
-  );
-}
-
-/** A tappable card that sums up one part of the money and opens its details. */
-export function GistLink({
-  icon, title, value, caption, onPress, tone = 'plain', accessibilityLabel,
-}: {
-  icon: LucideIcon; title: string; value: string; caption: string; onPress: () => void; tone?: 'plain' | 'due'; accessibilityLabel?: string;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? `Open ${title.toLowerCase()}, ${value}, ${caption}`}
-      onPress={onPress}
-      android_ripple={ripple}
-      style={withPressed(styles.link)}
-    >
-      <View style={styles.linkHead}>
-        <View style={[styles.linkIcon, tone === 'due' && { backgroundColor: colors.owesTint }]}>
-          <Icon icon={icon} size={18} color={tone === 'due' ? colors.owes : colors.teal} />
-        </View>
-        <Icon icon={ChevronRight} size={18} color={colors.muted} />
-      </View>
-      <Text style={styles.linkTitle}>{title}</Text>
-      <Text style={[styles.linkValue, tone === 'due' && { color: colors.owes }]}>{value}</Text>
-      <Text style={text.small} numberOfLines={2}>{caption}</Text>
     </Pressable>
   );
 }
@@ -238,16 +211,8 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   swatch: { width: 10, height: 10, borderRadius: 3 },
   tickKey: { width: 2, height: 12, backgroundColor: colors.forest },
-  link: {
-    flexBasis: '47%', flexGrow: 1, padding: space.md, gap: 2, borderRadius: radius.card,
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, overflow: 'hidden',
-  },
-  linkHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: space.xs },
-  linkIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.tealTint, alignItems: 'center', justifyContent: 'center' },
-  linkTitle: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.muted },
-  linkValue: { fontFamily: fontFamily.extrabold, fontSize: fontSize.large, color: colors.forest, ...tabular },
   card: {
-    marginHorizontal: space.lg, padding: space.md, gap: space.sm, borderRadius: radius.card,
+    marginHorizontal: space.lg, marginTop: space.lg, padding: space.md, gap: space.sm, borderRadius: radius.card,
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, overflow: 'hidden',
   },
   cardTap: { borderRadius: radius.button },

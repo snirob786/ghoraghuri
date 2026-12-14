@@ -60,7 +60,6 @@ describe('the tour heading leads with the tour balance, paid and total cost', ()
     expect(screen.queryByLabelText(/^Budget ৳/)).toBeNull();
     expect(screen.queryByLabelText(/^(Spent|Left|Over by|Unused) ৳/)).toBeNull();
     expect(screen.queryByText(/Still to pay/)).toBeNull();
-    expect(screen.getByText(/৳20,000 handed in/)).toBeTruthy();
   });
 
   it('Overview says nothing about the owner in the panel: it is about the tour', async () => {

@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
-import { Share } from 'react-native';
+import { Share, StyleSheet } from 'react-native';
 import RNShare from 'react-native-share';
 import { captureRef } from 'react-native-view-shot';
 import Ledger from '../../src/screens/Ledger';
@@ -10,6 +10,7 @@ import People from '../../src/screens/People';
 import ShareImage from '../../src/screens/ShareImage';
 import Tours from '../../src/screens/Tours';
 import { formatTourText } from '../../src/summary/format';
+import { colors } from '../../src/theme/tokens';
 import { setupApp } from '../helpers/appDb';
 import { withInsets } from '../helpers/safeArea';
 import { withSnackbar } from '../helpers/snackbar';
@@ -117,13 +118,13 @@ describe('Overview: the gist', () => {
     expect(screen.getByLabelText('Total cost ৳24,350')).toBeTruthy();
   });
 
-  it('has doors to the treasure, advances, dues and the balance sheet with their gist', async () => {
+  it('has one door into the money details, under the treasure and জমা খরচ already at the top', async () => {
     const { show } = await rangamati();
     await show(<Overview />);
-    expect(screen.getByRole('button', { name: 'Open treasure, ৳1,700, ৳2,000 handed in · ৳300 paid out' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open advances, ৳13,850, Paid to sellers directly' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open still due, ৳10,200, 2 bookings to pay' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Balance sheet, money in ৳15,850, money out ৳14,150' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Money details, advances ৳13,850, ৳10,200 still due' })).toBeTruthy();
+    // The panel at the top already has the treasure and money in and out; the tiles only repeated it.
+    expect(screen.queryByRole('button', { name: /^Open treasure, / })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Balance sheet, / })).toBeNull();
   });
 
   it('charts paid against cost per person; each row opens that person', async () => {
@@ -165,6 +166,16 @@ describe('the balance sheet and its views', () => {
     expect(screen.getByRole('button', { name: /^Comilla Bus Stoppage Sweets, Paid from the treasure by Nirob, .*, out ৳300$/ })).toBeTruthy();
     expect(screen.getByLabelText('Total, in ৳15,850, out ৳14,150')).toBeTruthy();
     expect(screen.getByText('Not in the sheet yet: ৳10,200 still due to sellers.')).toBeTruthy();
+  });
+
+  it('shows spending in a plain colour: red is kept for money still owed', async () => {
+    await open('all');
+    const colour = (node: ReturnType<typeof screen.getByText>) => StyleSheet.flatten(node.props.style).color;
+    expect(colour(within(screen.getByLabelText('Money out ৳14,150')).getByText('৳14,150'))).not.toBe(colors.owes);
+    const sweets = screen.getByRole('button', { name: /^Comilla Bus Stoppage Sweets, / });
+    expect(colour(within(sweets).getByText('৳300'))).not.toBe(colors.owes);
+    await open('treasure');
+    expect(colour(within(screen.getByLabelText('Spent from it ৳300')).getByText('৳300'))).not.toBe(colors.owes);
   });
 
   it('the treasure view is a cash book with what each treasurer holds', async () => {
