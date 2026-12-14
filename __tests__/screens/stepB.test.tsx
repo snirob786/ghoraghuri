@@ -179,7 +179,7 @@ describe('Settle: part of a payment', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Save part paid, Ayon pays you' }));
     expect(service.tourSummary(tour.id).balances[ayon]).toBe(-30000);
     expect(screen.getByRole('button', { name: 'Ayon, Pays ৳300, details' })).toBeTruthy();
-    expect(screen.getByText('Ayon paid Nirob ৳200 of ৳500')).toBeTruthy();
+    expect(screen.getByText('Ayon paid you ৳200 of ৳500')).toBeTruthy();
   });
 
   it('refuses more than planned and nothing at all', async () => {

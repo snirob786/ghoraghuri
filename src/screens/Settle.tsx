@@ -50,7 +50,6 @@ export default function Settle() {
   if (!summary) return <View style={styles.screen} />;
 
   const { members, transfers, balances, due, addsUp, payments, reopened } = summary;
-  const name = (memberId: string) => members.find((m) => m.id === memberId)?.name ?? 'Someone';
   const header = <ScreenHeader eyebrow={tourName} title="Settle up" />;
 
   if (isEmptyTour(summary)) {
@@ -72,7 +71,7 @@ export default function Settle() {
       const paidNow = service.recordPayment(id, payment.fromId, payment.toId, payment.amount, todayIso());
       setError('');
       setSummary(service.tourSummary(id));
-      snackbar.show(`${name(payment.fromId)} paid ${name(payment.toId)} ${formatTaka(payment.amount)}`, {
+      snackbar.show(`${whoPays(payment, members, 'done')} ${formatTaka(payment.amount)}`, {
         label: 'Undo',
         onPress: () => undoPayment(paidNow.id),
       });
@@ -97,7 +96,7 @@ export default function Settle() {
       setPartError('');
       setError('');
       setSummary(service.tourSummary(id));
-      snackbar.show(`${name(payment.fromId)} paid ${name(payment.toId)} ${formatTaka(amount)} of ${formatTaka(planned)}`, {
+      snackbar.show(`${whoPays(payment, members, 'done')} ${formatTaka(amount)} of ${formatTaka(planned)}`, {
         label: 'Undo',
         onPress: () => undoPayment(paidNow.id),
       });
@@ -267,7 +266,7 @@ export default function Settle() {
           {paid.map((t) => (
             <View key={t.id}>
               <ListRow
-                title={`${name(t.fromId)} paid ${name(t.toId)} ${formatTaka(t.amount)}`}
+                title={`${whoPays(t, members, 'done')} ${formatTaka(t.amount)}`}
                 subtitle={dayLabel(t.date)}
                 detail={extraLine(t.note, service.photos('transfer', t.id).length)}
                 right={
@@ -276,14 +275,14 @@ export default function Settle() {
                     <Button
                       title="Details"
                       variant="outline"
-                      accessibilityLabel={`Details, ${name(t.fromId)} paid ${name(t.toId)} ${formatTaka(t.amount)}`}
+                      accessibilityLabel={`Details, ${whoPays(t, members, 'done')} ${formatTaka(t.amount)}`}
                       style={styles.small}
                       onPress={() => router.push(`/tour/${id}/transfer?transferId=${t.id}`)}
                     />
                     <Button
                       title="Undo"
                       variant="outline"
-                      accessibilityLabel={`Undo payment, ${name(t.fromId)} to ${name(t.toId)} ${formatTaka(t.amount)}`}
+                      accessibilityLabel={`Undo payment, ${whoPays(t, members, 'done')} ${formatTaka(t.amount)}`}
                       style={styles.small}
                       onPress={() => setConfirmUndoId(t.id)}
                     />

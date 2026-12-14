@@ -39,6 +39,7 @@ export default function Person() {
 
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [listError, setListError] = useState('');
+  const [allHistory, setAllHistory] = useState(false);
 
   const load = useCallback(() => {
     setData({ summary: service.tourSummary(id), tourName: service.getTour(id)?.name ?? '', photos: service.photos('member', memberId).map((p) => p.file) });
@@ -132,7 +133,7 @@ export default function Person() {
     return `${nameOf(t.fromId)} added to the treasure`;
   }
 
-  // Everything this person did with money on the tour, in the order it happened: what they paid sellers (as an
+  // Everything this person did with money on the tour, newest first: what they paid sellers (as an
   // advance or from the treasure), money they added to the treasure or received into it, and settle-up payments.
   type Event =
     | { kind: 'pay'; key: string; date: string; e: Expense; p: ExpensePayment }
@@ -144,7 +145,9 @@ export default function Person() {
         .filter((x) => x.p.payerId === member.id),
     ),
     ...b.transfers.map((t) => ({ kind: 'move' as const, key: t.id, date: t.date, t })),
-  ].sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
+  ].sort((x, y) => (x.date > y.date ? -1 : x.date < y.date ? 1 : 0));
+  // A long tour's history would bury the page; the newest few show and the rest are one tap away.
+  const shownHistory = allHistory ? history : history.slice(0, 5);
   const payWords = (e: Expense, p: ExpensePayment) => {
     const source = holders.has(p.payerId)
       ? paidFromOf(p, true, summary.treasureSince, early.has(e.id)) === 'tour' ? 'from the treasure' : 'as advance'
@@ -253,7 +256,7 @@ export default function Person() {
             <View style={styles.listError}>
               <FieldMessage message={listError} />
             </View>
-            {history.map((h) => {
+            {shownHistory.map((h) => {
               if (h.kind === 'pay') {
                 const w = payWords(h.e, h.p);
                 return (
@@ -309,6 +312,11 @@ export default function Person() {
                 </View>
               );
             })}
+            {shownHistory.length < history.length ? (
+              <View style={styles.settleAction}>
+                <Button title={`Show all ${history.length}`} variant="outline" onPress={() => setAllHistory(true)} />
+              </View>
+            ) : null}
           </Section>
         ) : null}
       </ScrollView>
