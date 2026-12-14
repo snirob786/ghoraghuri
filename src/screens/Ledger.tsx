@@ -71,7 +71,7 @@ export default function Ledger() {
           <Totals
             items={[
               { bn: 'জমা', label: 'Money in', value: ledger.in, color: colors.gets },
-              { bn: 'খরচ', label: 'Money out', value: ledger.out, color: colors.owes },
+              { bn: 'খরচ', label: 'Money out', value: ledger.out },
               { label: 'In − out = treasure', value: ledger.cash },
             ]}
           />
@@ -81,7 +81,7 @@ export default function Ledger() {
             <Totals
               items={[
                 { label: 'Into treasure', value: ledger.treasureIn, color: colors.gets },
-                { label: 'Spent from it', value: ledger.treasureOut, color: colors.owes },
+                { label: 'Spent from it', value: ledger.treasureOut },
                 { label: 'Cash in hand', value: ledger.cash },
               ]}
             />
@@ -231,7 +231,8 @@ const styles = StyleSheet.create({
   footer: { backgroundColor: colors.sand },
   col: { width: 78, textAlign: 'right' },
   inValue: { fontFamily: fontFamily.bold, fontSize: fontSize.callout, color: colors.gets, ...tabular },
-  outValue: { fontFamily: fontFamily.bold, fontSize: fontSize.callout, color: colors.owes, ...tabular },
+  // Spending is ordinary, so it stays plain; red is for money still owed.
+  outValue: { fontFamily: fontFamily.bold, fontSize: fontSize.callout, color: colors.forest, ...tabular },
   bold: { fontFamily: fontFamily.extrabold },
   running: { fontFamily: fontFamily.semibold, fontSize: fontSize.small, color: colors.teal, ...tabular },
   amount: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.forest, ...tabular },

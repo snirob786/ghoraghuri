@@ -121,7 +121,6 @@ describe('Overview and list', () => {
     expect(screen.getByLabelText('Total cost ৳1,200')).toBeTruthy();
     expect(screen.getByLabelText('Paid ৳1,200')).toBeTruthy();
     expect(screen.getByLabelText(/^Treasure, /)).toBeTruthy();
-    expect(screen.getByText(/৳5,000 handed in/)).toBeTruthy();
     // Put-in and personal money are details: they live on the person page, not the Overview.
     expect(screen.queryByText('You put in')).toBeNull();
     expect(screen.queryByText(/Personal money/)).toBeNull();
@@ -160,7 +159,7 @@ describe('Overview puts the summary before the details', () => {
     service.addExpense({ tourId: tour.id, title: 'Jeep', category: 'Transport', amount: 150000, payerId: nirob, sharedBy: [nirob, ayon], date: '2026-01-02' });
     await render(ui(<Overview />));
     const order = screen.getAllByText(/./).map((n) => [n.props.children].flat().join(''));
-    const at = ['Treasure', 'জমা', 'খরচ', 'Paid ৳1,500', 'of ৳1,500 total', 'Advances', 'Balance sheet', 'Paid and cost by person', 'By category'].map((s) => order.indexOf(s));
+    const at = ['Treasure', 'জমা', 'খরচ', 'Paid ৳1,500', 'of ৳1,500 total', 'Money details', 'Paid and cost by person', 'By category'].map((s) => order.indexOf(s));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });

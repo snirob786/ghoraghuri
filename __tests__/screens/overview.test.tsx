@@ -195,21 +195,13 @@ describe('Overview', () => {
     expect(screen.getByText(/−৳716/)).toBeTruthy();
   });
 
-  it('has four doors into the money: treasure, advances, still due and the balance sheet', async () => {
+  it('has one door into the money details, which opens the balance sheet', async () => {
     const { service, ui } = await setup();
     const tour = seedBandarban(service);
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    const doors: [RegExp, string][] = [
-      [/^Open treasure, −৳9,120, ৳13,960 handed in · ৳23,080 paid out$/, 'treasure'],
-      [/^Open advances, ৳0, /, 'advances'],
-      [/^Open still due, ৳0, Every seller is paid$/, 'due'],
-      [/^Balance sheet, money in ৳13,960, money out ৳23,080$/, 'all'],
-    ];
-    for (const [name, view] of doors) {
-      await fireEvent.press(screen.getByRole('button', { name }));
-      expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/ledger?view=${view}`);
-    }
+    await fireEvent.press(screen.getByRole('button', { name: 'Money details, advances ৳0, every seller is paid' }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/tour/${tour.id}/ledger?view=all`);
   });
 
   it('raises the header and folds the expense button to a plus once the page scrolls', async () => {
@@ -495,7 +487,6 @@ describe('tour balance', () => {
     expect(s.due).toBe(0);
     expect(treasureLeft(s)).toBe(0);
     expect(screen.getByLabelText(`Treasure, minus ${formatTaka(-tourMoney(s))}, short: more paid from it than came in`)).toBeTruthy();
-    expect(screen.getByRole('button', { name: `Open treasure, −${formatTaka(-tourMoney(s))}, ${formatTaka(s.budget.total)} handed in · ৳23,080 paid out` })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'See how it adds up' })).toBeNull();
     expect(screen.queryByLabelText(/^You (owe|are owed) /)).toBeNull();
   });

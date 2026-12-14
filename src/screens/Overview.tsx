@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from '../navigation/router';
 import { useCallback, useState } from 'react';
-import { BookOpen, Check, ChevronRight, Clock, HandCoins, Receipt, ShoppingBag, UserPlus, Wallet } from 'lucide-react-native';
+import { Check, ChevronRight, HandCoins, Receipt, ShoppingBag, UserPlus } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { JourneyCard } from '../features/tourClock/JourneyCard';
 import { categoryTotals } from '../money/categories';
@@ -20,7 +20,7 @@ import {
 } from '../summary/format';
 import { colors, fontFamily, fontSize, inset, radius, space, text } from '../theme/tokens';
 import { AddMenu } from '../ui/AddMenu';
-import { ChartCard, DailyChart, GistLink, GistSummary, PeopleChart } from '../ui/Gist';
+import { ChartCard, DailyChart, GistSummary, PeopleChart } from '../ui/Gist';
 import { buildLedger, spendingByDay } from '../summary/ledger';
 import { Button } from '../ui/Button';
 import { CategoryBar } from '../ui/CategoryBar';
@@ -33,9 +33,8 @@ import { ShareBar } from '../ui/ShareBar';
 import { SummaryPanel } from '../ui/Summary';
 
 /**
- * The tour at a glance: the treasure with জমা and খরচ, the next payments and anything wrong, four doors into the money
- * (treasure, advances, dues, balance sheet), then charts of who paid what, spending by day and by category. The
- * details live one tap away; put-in and personal money live on the person page.
+ * The tour at a glance: the treasure with জমা and খরচ, the next payments and anything wrong, one door into the money
+ * details, then charts of who paid what, spending by day and by category. Put-in and personal money live on the person page.
  */
 export default function Overview() {
   const router = useRouter();
@@ -124,7 +123,9 @@ export default function Overview() {
   // The tour's balance sheet: money in and out, the treasure's cash, advances and dues all come from here.
   const ledger = buildLedger(summary);
   const days = spendingByDay(ledger);
-  const openLedger = (view: 'all' | 'treasure' | 'advances' | 'due') => router.push(`/tour/${id}/ledger?view=${view}`);
+  const openLedger = (view: 'all' | 'treasure') => router.push(`/tour/${id}/ledger?view=${view}`);
+  // The panel already has the treasure and জমা খরচ; this row adds only what it lacks.
+  const moneyLine = `Advances ${formatTaka(ledger.advances)} · ${due > 0 ? `${formatTaka(due)} still due` : 'every seller is paid'}`;
   // Treasurer payments that are from the treasure only because the tour started (nobody chose): they flip if it un-starts.
   const holderIds = new Set(members.filter((m) => m.isPotHolder).map((m) => m.id));
   const flipsToAdvance = summary.treasureSince === null ? 0 : expenses.reduce(
@@ -181,15 +182,6 @@ export default function Overview() {
             </View>
           </View>
         ) : null}
-        <View style={styles.packing}>
-          <ListRow
-            title="Packing list"
-            subtitle={packingLine}
-            accessibilityLabel={`Packing list, ${packingLine}`}
-            right={<Icon icon={ChevronRight} color={colors.muted} />}
-            onPress={() => router.push(`/tour/${id}/packing`)}
-          />
-        </View>
         {empty ? (
           <View style={styles.start}>
             <Text accessibilityRole="header" style={styles.startTitle}>
@@ -263,37 +255,12 @@ export default function Overview() {
               )}
             </View>
 
-            {/* The gist: four doors into the money, then three charts. Details live one tap away. */}
-            <View style={styles.links}>
-              <GistLink
-                icon={Wallet}
-                title="Treasure"
-                value={`${ledger.cash < 0 ? '−' : ''}${formatTaka(Math.abs(ledger.cash))}`}
-                caption={`${formatTaka(ledger.treasureIn)} handed in · ${formatTaka(ledger.treasureOut)} paid out`}
-                tone={ledger.cash < 0 ? 'due' : 'plain'}
-                onPress={() => openLedger('treasure')}
-              />
-              <GistLink
-                icon={HandCoins}
-                title="Advances"
-                value={formatTaka(ledger.advances)}
-                caption="Paid to sellers directly"
-                onPress={() => openLedger('advances')}
-              />
-              <GistLink
-                icon={Clock}
-                title="Still due"
-                value={formatTaka(due)}
-                caption={ledger.dues.length === 0 ? 'Every seller is paid' : `${ledger.dues.length} ${ledger.dues.length === 1 ? 'booking' : 'bookings'} to pay`}
-                tone={due > 0 ? 'due' : 'plain'}
-                onPress={() => openLedger('due')}
-              />
-              <GistLink
-                icon={BookOpen}
-                title="Balance sheet"
-                value={`${formatTaka(ledger.in)} / ${formatTaka(ledger.out)}`}
-                caption="জমা and খরচ, in order"
-                accessibilityLabel={`Balance sheet, money in ${formatTaka(ledger.in)}, money out ${formatTaka(ledger.out)}`}
+            <View style={styles.packing}>
+              <ListRow
+                title="Money details"
+                subtitle={moneyLine}
+                accessibilityLabel={`Money details, ${moneyLine.replace(' · ', ', ').replace(/^A/, 'a')}`}
+                right={<Icon icon={ChevronRight} color={colors.muted} />}
                 onPress={() => openLedger('all')}
               />
             </View>
@@ -335,6 +302,16 @@ export default function Overview() {
           </>
         )}
 
+        <View style={styles.packing}>
+          <ListRow
+            title="Packing list"
+            subtitle={packingLine}
+            accessibilityLabel={`Packing list, ${packingLine}`}
+            right={<Icon icon={ChevronRight} color={colors.muted} />}
+            onPress={() => router.push(`/tour/${id}/packing`)}
+          />
+        </View>
+
         <View style={styles.log}>
           <ListRow
             title="Activity log"
@@ -372,7 +349,6 @@ export default function Overview() {
 }
 
 const styles = StyleSheet.create({
-  links: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginHorizontal: space.lg },
   paidCost: { fontFamily: fontFamily.bold, fontSize: fontSize.callout, color: colors.forest },
   totalRow: { backgroundColor: colors.sand },
   totalTitle: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body, color: colors.forest },
