@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { Share, StyleSheet } from 'react-native';
+import RNFS from 'react-native-fs';
 import RNShare from 'react-native-share';
 import { captureRef } from 'react-native-view-shot';
 import Ledger from '../../src/screens/Ledger';
@@ -263,10 +264,15 @@ describe('Share summary', () => {
 });
 
 describe('Share as image', () => {
-  it('the picture shows জমা, খরচ, the facts and each person, from the same figures as the text', async () => {
+  it('the picture shows what was collected and spent, the facts and each person, from the same figures as the text', async () => {
     const { show } = await rangamati();
     await show(<ShareImage />);
     expect(screen.getByLabelText('Summary picture of Rangamati 2026')).toBeTruthy();
+    expect(screen.getByText('Collected')).toBeTruthy();
+    expect(screen.getByText('Total cost')).toBeTruthy();
+    // The picture goes to the group in English only; the app's own screens keep জমা and খরচ.
+    expect(screen.queryByText('জমা')).toBeNull();
+    expect(screen.queryByText('খরচ')).toBeNull();
     expect(screen.getByText('৳15,850')).toBeTruthy();
     expect(screen.getByText('৳24,350')).toBeTruthy();
     expect(screen.getByText('Cost per person')).toBeTruthy();
@@ -294,6 +300,26 @@ describe('Share as image', () => {
     await show(<ShareImage />);
     await fireEvent.press(screen.getByRole('button', { name: 'Share image' }));
     expect(await screen.findByText('Could not make the picture. Please try again.')).toBeTruthy();
+  });
+
+  it('saves the picture to the phone, where the Gallery finds it', async () => {
+    const { show } = await rangamati();
+    await show(<ShareImage />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save to phone' }));
+    expect(await screen.findByText('Saved to the Gallery, in Pictures/Ghoraghuri')).toBeTruthy();
+    expect(RNFS.mkdir).toHaveBeenCalledWith('/pictures/Ghoraghuri');
+    const [path, data, encoding] = (RNFS.writeFile as jest.Mock).mock.calls[0];
+    expect(path).toMatch(/^\/pictures\/Ghoraghuri\/Rangamati 2026 summary \d{8}-\d{6}\.png$/);
+    expect([data, encoding]).toEqual(['AAAA', 'base64']);
+    expect(RNFS.scanFile).toHaveBeenCalledWith(path);
+  });
+
+  it('says so when the picture cannot be saved', async () => {
+    (RNFS.writeFile as jest.Mock).mockRejectedValueOnce(new Error('denied'));
+    const { show } = await rangamati();
+    await show(<ShareImage />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save to phone' }));
+    expect(await screen.findByText('Could not save the picture. Please try again.')).toBeTruthy();
   });
 
   it('is opened from Overview', async () => {

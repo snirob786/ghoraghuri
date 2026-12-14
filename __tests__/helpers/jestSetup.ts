@@ -9,7 +9,7 @@ jest.mock('@react-native-clipboard/clipboard', () => ({ __esModule: true, defaul
 jest.mock('react-native-image-picker', () => ({ launchCamera: jest.fn(), launchImageLibrary: jest.fn() }));
 jest.mock('react-native-fs', () => ({
   __esModule: true,
-  default: { DocumentDirectoryPath: '/docs', mkdir: jest.fn(() => Promise.resolve()), copyFile: jest.fn(() => Promise.resolve()), exists: jest.fn(() => Promise.resolve(true)) },
+  default: { DocumentDirectoryPath: '/docs', PicturesDirectoryPath: '/pictures', writeFile: jest.fn(() => Promise.resolve()), scanFile: jest.fn(() => Promise.resolve([])), mkdir: jest.fn(() => Promise.resolve()), copyFile: jest.fn(() => Promise.resolve()), exists: jest.fn(() => Promise.resolve(true)) },
 }));
 // Capturing a view and the share sheet need the phone; tests check what is asked of them.
 jest.mock('react-native-view-shot', () => ({ captureRef: jest.fn(() => Promise.resolve('data:image/png;base64,AAAA')) }));
