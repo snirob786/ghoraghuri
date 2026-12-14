@@ -65,7 +65,16 @@ describe('the advance list on a person page', () => {
     service.addExpense({ tourId: tour.id, title: 'Jeep', category: 'Transport', amount: 1000, payerId: nirob, sharedBy: [nirob, ayon], date: '2026-01-02' });
     service.recordPayment(tour.id, ayon, nirob, 500, '2026-01-03');
     await show();
-    expect(screen.getByText('Ayon paid them')).toBeTruthy();
+    expect(screen.getByText('Ayon paid you')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: /^Remove from treasure/ })).toHaveLength(1);
+  });
+
+  it('says you on another person page when the owner paid them', async () => {
+    const { show, service, tour, nirob, ayon } = await trip();
+    service.addExpense({ tourId: tour.id, title: 'Jeep', category: 'Transport', amount: 1000, payerId: ayon, sharedBy: [nirob, ayon], date: '2026-01-02' });
+    service.recordPayment(tour.id, nirob, ayon, 500, '2026-01-03');
+    mockParams = { id: tour.id, memberId: ayon };
+    await show();
+    expect(screen.getByText('You paid Ayon')).toBeTruthy();
   });
 });

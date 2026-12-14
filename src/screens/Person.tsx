@@ -12,7 +12,7 @@ import type { Expense, ExpensePayment, Paisa, Transfer } from '../money/types';
 import { formatDate } from '../ui/formatDate';
 import { useTourService } from '../providers/providers';
 import type { TourSummary } from '../services/tourService';
-import { balanceLines, ownerSentence, ownerSentenceText, personalMoneyText, visiblePots } from '../summary/format';
+import { balanceLines, ownerSentence, ownerSentenceText, personalMoneyText, visiblePots, whoPays } from '../summary/format';
 import { colors, fontFamily, fontSize, minTap, radius, space, tabular, text } from '../theme/tokens';
 import { AddMenu } from '../ui/AddMenu';
 import { Button } from '../ui/Button';
@@ -128,7 +128,7 @@ export default function Person() {
 
   function moved(t: Transfer): string {
     if (t.fromId === t.toId) return 'Added own money to the treasure';
-    if (t.kind === 'payment') return t.fromId === member!.id ? `Paid ${nameOf(t.toId)}` : `${nameOf(t.fromId)} paid them`;
+    if (t.kind === 'payment') return whoPays(t, summary.members, 'done');
     if (t.fromId === member!.id) return holders.size > 1 ? `Added to the treasure (with ${nameOf(t.toId)})` : 'Added to the treasure';
     return `${nameOf(t.fromId)} added to the treasure`;
   }
