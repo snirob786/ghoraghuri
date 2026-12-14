@@ -11,7 +11,7 @@ export const SHARE_CARD_WIDTH = 360;
 type Props = { tourName: string; dates: string; figures: SummaryFigures; madeOn: string };
 
 /**
- * The tour summary as one picture for the group chat: জমা and খরচ up top, the few facts that explain them, then a
+ * The tour summary as one picture for the group chat: what was collected and the total cost up top, the few facts that explain them, then a
  * table of each person's paid, cost and balance. Built from the same figures as the summary text, so they always agree.
  */
 export const ShareCard = forwardRef<View, Props>(function ShareCard({ tourName, dates, figures: f, madeOn }, ref) {
@@ -28,9 +28,9 @@ export const ShareCard = forwardRef<View, Props>(function ShareCard({ tourName, 
         <Text style={styles.title}>{tourName}</Text>
         <Text style={styles.sub}>{`${dates} · ${count} ${count === 1 ? 'person' : 'people'}`}</Text>
         <View style={styles.pair}>
-          <Big bn="জমা" en="Collected" value={f.collected} />
+          <Big label="Collected" value={f.collected} />
           <View style={styles.divider} />
-          <Big bn="খরচ" en="Total cost" value={f.cost} />
+          <Big label="Total cost" value={f.cost} />
         </View>
       </View>
 
@@ -78,13 +78,10 @@ export const ShareCard = forwardRef<View, Props>(function ShareCard({ tourName, 
   );
 });
 
-function Big({ bn, en, value }: { bn: string; en: string; value: Paisa }) {
+function Big({ label, value }: { label: string; value: Paisa }) {
   return (
     <View style={styles.big}>
-      <Text style={styles.bigLabel}>
-        <Text style={styles.bn}>{bn}</Text>
-        {`  ${en}`}
-      </Text>
+      <Text style={styles.bigLabel}>{label}</Text>
       <Text style={styles.bigValue} adjustsFontSizeToFit numberOfLines={1}>{formatTaka(value)}</Text>
     </View>
   );
@@ -98,8 +95,7 @@ const styles = StyleSheet.create({
   pair: { flexDirection: 'row', marginTop: space.md, backgroundColor: colors.tealWash, borderRadius: 14, padding: space.md },
   divider: { width: 1, backgroundColor: colors.tealDeep, marginHorizontal: space.md },
   big: { flex: 1, gap: 2 },
-  bigLabel: { fontFamily: fontFamily.semibold, fontSize: 12, color: colors.onTeal },
-  bn: { fontFamily: fontFamily.bengaliBold, fontSize: 14, color: colors.marigold },
+  bigLabel: { fontFamily: fontFamily.semibold, fontSize: 14, color: colors.onTeal },
   bigValue: { fontFamily: fontFamily.extrabold, fontSize: 24, letterSpacing: -0.6, color: colors.surface, ...tabular },
   facts: { backgroundColor: colors.surface, marginHorizontal: space.md, marginTop: space.md, borderRadius: 14, paddingHorizontal: space.md, paddingVertical: 6 },
   fact: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 },
