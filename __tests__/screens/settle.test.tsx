@@ -132,7 +132,7 @@ describe('Settle up screen', () => {
 
   it('records Nirob paying Sagar Da ৳1,056 exactly', async () => {
     const { service, tour } = await openSettle();
-    await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, Nirob to Sagar Da' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, You pay Sagar Da' }));
     const [p] = payments(service, tour.id);
     expect([p.fromId, p.toId, p.amount]).toEqual([idOf(service, tour.id, 'Nirob'), idOf(service, tour.id, 'Sagar Da'), 105600]);
     expect(screen.getByText('Nirob paid Sagar Da ৳1,056')).toBeTruthy();
@@ -151,7 +151,7 @@ describe('Settle up screen', () => {
     const { service, ui, tour } = await setup().then(async (s) => ({ ...s, tour: seedBandarban(s.service) }));
     mockParams = { id: tour.id };
     await render(withSnackbar(ui(<Settle />)));
-    await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, Nirob to Sagar Da' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, You pay Sagar Da' }));
     expect(screen.getByTestId('snackbar')).toBeTruthy();
     expect(screen.getAllByText('Nirob paid Sagar Da ৳1,056')).toHaveLength(2);
     expect(payments(service, tour.id)).toHaveLength(1);
@@ -165,7 +165,7 @@ describe('Settle up screen', () => {
     const { ui, tour } = await setup().then(async (s) => ({ ...s, tour: seedBandarban(s.service) }));
     mockParams = { id: tour.id };
     await render(withSnackbar(ui(<Settle />)));
-    await fireEvent.press(screen.getByRole('button', { name: 'Pay with bKash, Nirob to Sagar Da' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Pay with bKash, You pay Sagar Da' }));
     await act(async () => {}); // flush the awaited copy before reading the snackbar
     expect(Clipboard.setString).toHaveBeenCalledWith('1056');
     const copiedAt = (Clipboard.setString as jest.Mock).mock.invocationCallOrder[0];
@@ -176,7 +176,7 @@ describe('Settle up screen', () => {
   it('Pay with bKash opens bKash and records nothing', async () => {
     const { service, tour } = await openSettle();
     const before = transfers(service, tour.id).length;
-    await fireEvent.press(screen.getByRole('button', { name: 'Pay with bKash, Nirob to Sagar Da' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Pay with bKash, You pay Sagar Da' }));
     expect(mockOpenBkash).toHaveBeenCalledTimes(1);
     expect(transfers(service, tour.id)).toHaveLength(before);
     expect(screen.getAllByText(/ pays | pay /)).toHaveLength(4);
@@ -230,7 +230,7 @@ describe('Settle up screen', () => {
     expect(screen.queryByText('Nothing to settle yet')).toBeNull();
     expect(screen.getByText('1 payment left to even everyone out')).toBeTruthy();
     expect(screen.getByText('Sagar Da pays Ayon')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, Sagar Da to Ayon' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, Sagar Da pays Ayon' }));
     expect(screen.getByText('Everyone is settled')).toBeTruthy();
   });
 
@@ -290,7 +290,7 @@ describe('Forms sit inside the safe area', () => {
 describe('Settle up: undo a payment', () => {
   it('asks before undoing, and Cancel keeps the payment', async () => {
     const { service, tour } = await openSettle();
-    await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, Nirob to Sagar Da' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, You pay Sagar Da' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Undo payment, Nirob to Sagar Da ৳1,056' }));
     expect(screen.getByText('Undo this payment?')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
@@ -300,7 +300,7 @@ describe('Settle up: undo a payment', () => {
 
   it('Yes, undo deletes the payment once, logs it and the payment is needed again', async () => {
     const { service, repo, tour } = await openSettle();
-    await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, Nirob to Sagar Da' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, You pay Sagar Da' }));
     expect(screen.getAllByText(/ pays | pay /)).toHaveLength(3);
     const [paid] = payments(service, tour.id);
     await fireEvent.press(screen.getByRole('button', { name: 'Undo payment, Nirob to Sagar Da ৳1,056' }));

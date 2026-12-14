@@ -91,7 +91,7 @@ describe('Settle shows where everyone stands', () => {
     expect(screen.getByRole('header', { name: 'Everyone' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ayon, Pays ৳500, details' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Nirob, Gets ৳500, details' })).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, Ayon to Nirob' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, Ayon pays you' }));
     expect(screen.getByRole('button', { name: 'Ayon, Settled, details' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Nirob, Settled, details' })).toBeTruthy();
     view.unmount();
