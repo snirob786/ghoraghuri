@@ -159,7 +159,7 @@ export default function Tours() {
             </SummaryPanel>
             <Text accessibilityRole="header" style={styles.section}>Your tours</Text>
             {rows.map(({ tour, settled, subtitle, money, cost, warnings, departure }) => (
-              <View key={tour.id} style={styles.card}>
+              <View key={tour.id} style={[styles.card, styles.tourCard]}>
                 <ListRow
                   title={tour.name}
                   subtitle={subtitle}
@@ -207,9 +207,11 @@ const styles = StyleSheet.create({
   figure: { flexShrink: 1, textAlign: 'right', fontFamily: fontFamily.extrabold, fontSize: 15, color: colors.forest, fontVariant: ['tabular-nums'] },
   figureOver: { color: colors.owes },
   money: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.teal },
-  backup: { marginTop: space.xl },
+  backup: { marginTop: space.lg, marginHorizontal: space.lg },
   fabButton: { minHeight: 56, borderRadius: radius.card, elevation: 3 },
-  card: { backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.line },
+  // Same card as Overview's Packing row: rounded, outlined, clipped so the press ripple stays inside.
+  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.card, overflow: 'hidden' },
+  tourCard: { marginHorizontal: space.lg, marginBottom: space.md },
   warning: { fontFamily: fontFamily.semibold, fontSize: fontSize.small, color: colors.owes },
   fab: { position: 'absolute', right: space.lg },
 });
