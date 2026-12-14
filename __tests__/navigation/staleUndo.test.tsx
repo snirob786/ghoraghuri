@@ -25,7 +25,7 @@ async function paidOne() {
     </ServiceProvider>,
   );
   await settle();
-  await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, Nirob to Sagar Da' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, You pay Sagar Da' }));
   expect(screen.getByTestId('snackbar')).toBeTruthy();
   const payments = () => app.service.tourSummary(tour.id).transfers.filter((t) => t.kind === 'payment');
   return { ...app, tour, payments };

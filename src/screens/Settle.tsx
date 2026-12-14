@@ -174,14 +174,14 @@ export default function Settle() {
                 <Button
                   title="Pay with bKash"
                   variant="outline"
-                  accessibilityLabel={`Pay with bKash, ${name(p.fromId)} to ${name(p.toId)}`}
+                  accessibilityLabel={`Pay with bKash, ${whoPays(p, members)}`}
                   style={styles.action}
                   onPress={() => void payWithBkash(p)}
                 />
                 <Button
                   title="Mark paid"
                   variant="teal"
-                  accessibilityLabel={`Mark paid, ${name(p.fromId)} to ${name(p.toId)}`}
+                  accessibilityLabel={`Mark paid, ${whoPays(p, members)}`}
                   style={styles.action}
                   onPress={() => markPaid(p)}
                 />
@@ -194,7 +194,7 @@ export default function Settle() {
                       setPartText(v);
                       setPartError('');
                     }}
-                    accessibilityLabel={`Amount paid, ${name(p.fromId)} to ${name(p.toId)}`}
+                    accessibilityLabel={`Amount paid, ${whoPays(p, members)}`}
                     keyboardType="decimal-pad"
                     autoFocus
                     placeholder="0"
@@ -207,7 +207,7 @@ export default function Settle() {
                     <Button
                       title="Save part"
                       variant="teal"
-                      accessibilityLabel={`Save part paid, ${name(p.fromId)} to ${name(p.toId)}`}
+                      accessibilityLabel={`Save part paid, ${whoPays(p, members)}`}
                       style={styles.action}
                       onPress={() => markPartPaid(p)}
                     />
@@ -217,7 +217,7 @@ export default function Settle() {
                 <Button
                   title="Paid part of it"
                   variant="quiet"
-                  accessibilityLabel={`Paid part of it, ${name(p.fromId)} to ${name(p.toId)}`}
+                  accessibilityLabel={`Paid part of it, ${whoPays(p, members)}`}
                   onPress={() => {
                     setPartKey(keyOf(p));
                     setPartText('');

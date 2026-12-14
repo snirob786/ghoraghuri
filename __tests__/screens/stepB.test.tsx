@@ -174,9 +174,9 @@ describe('Settle: part of a payment', () => {
   it('records part, and the rest stays to settle', async () => {
     const { service, tour, ayon, show } = await dinner();
     await show(<Settle />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Paid part of it, Ayon to Nirob' }));
-    await fireEvent.changeText(screen.getByLabelText('Amount paid, Ayon to Nirob'), '200');
-    await fireEvent.press(screen.getByRole('button', { name: 'Save part paid, Ayon to Nirob' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Paid part of it, Ayon pays you' }));
+    await fireEvent.changeText(screen.getByLabelText('Amount paid, Ayon pays you'), '200');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save part paid, Ayon pays you' }));
     expect(service.tourSummary(tour.id).balances[ayon]).toBe(-30000);
     expect(screen.getByRole('button', { name: 'Ayon, Pays ৳300, details' })).toBeTruthy();
     expect(screen.getByText('Ayon paid Nirob ৳200 of ৳500')).toBeTruthy();
@@ -185,12 +185,12 @@ describe('Settle: part of a payment', () => {
   it('refuses more than planned and nothing at all', async () => {
     const { service, tour, show } = await dinner();
     await show(<Settle />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Paid part of it, Ayon to Nirob' }));
-    await fireEvent.changeText(screen.getByLabelText('Amount paid, Ayon to Nirob'), '900');
-    await fireEvent.press(screen.getByRole('button', { name: 'Save part paid, Ayon to Nirob' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Paid part of it, Ayon pays you' }));
+    await fireEvent.changeText(screen.getByLabelText('Amount paid, Ayon pays you'), '900');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save part paid, Ayon pays you' }));
     expect(screen.getByText(/more than the ৳500 planned/)).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('Amount paid, Ayon to Nirob'), '');
-    await fireEvent.press(screen.getByRole('button', { name: 'Save part paid, Ayon to Nirob' }));
+    await fireEvent.changeText(screen.getByLabelText('Amount paid, Ayon pays you'), '');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save part paid, Ayon pays you' }));
     expect(screen.getByText('Enter how much was paid, like 500.')).toBeTruthy();
     expect(service.tourSummary(tour.id).transfers.filter((t) => t.kind === 'payment')).toHaveLength(0);
   });
@@ -198,9 +198,9 @@ describe('Settle: part of a payment', () => {
   it('the whole amount typed as a part counts as paid in full', async () => {
     const { service, tour, ayon, show } = await dinner();
     await show(<Settle />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Paid part of it, Ayon to Nirob' }));
-    await fireEvent.changeText(screen.getByLabelText('Amount paid, Ayon to Nirob'), '500');
-    await fireEvent.press(screen.getByRole('button', { name: 'Save part paid, Ayon to Nirob' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Paid part of it, Ayon pays you' }));
+    await fireEvent.changeText(screen.getByLabelText('Amount paid, Ayon pays you'), '500');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save part paid, Ayon pays you' }));
     expect(service.tourSummary(tour.id).balances[ayon]).toBe(0);
   });
 });
