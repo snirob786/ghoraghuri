@@ -273,7 +273,8 @@ describe('Share as image', () => {
     await show(<ShareImage />);
     await fireEvent.press(screen.getByRole('button', { name: 'Share image' }));
     expect(captureRef).toHaveBeenCalledWith(expect.anything(), { format: 'png', quality: 1, result: 'data-uri' });
-    expect(RNShare.open).toHaveBeenCalledWith({ url: 'data:image/png;base64,AAAA', type: 'image/png', filename: 'Rangamati 2026 summary', failOnCancel: false });
+    // useInternalStorage: the library's file provider cannot share from the external cache, so the share failed on the phone.
+    expect(RNShare.open).toHaveBeenCalledWith({ url: 'data:image/png;base64,AAAA', type: 'image/png', filename: 'Rangamati 2026 summary', failOnCancel: false, useInternalStorage: true });
   });
 
   it('says so when the picture cannot be made', async () => {
