@@ -9,7 +9,7 @@ import { openBkash } from '../platform/bkash';
 import { useTourService } from '../providers/providers';
 import { useSnackbar } from '../providers/snackbar';
 import type { TourSummary } from '../services/tourService';
-import { isEmptyTour } from '../summary/format';
+import { isEmptyTour, whoPays } from '../summary/format';
 import { colors, fontFamily, fontSize, minTap, radius, space, text } from '../theme/tokens';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
@@ -167,7 +167,7 @@ export default function Settle() {
           {payments.map((p) => (
             <View key={keyOf(p)} style={styles.card}>
               <View style={styles.head}>
-                <Text style={styles.who}>{`${name(p.fromId)} pays ${name(p.toId)}`}</Text>
+                <Text style={styles.who}>{whoPays(p, members)}</Text>
                 <Money value={Math.abs(p.amount)} style={styles.payAmount} />
               </View>
               <View style={styles.actions}>

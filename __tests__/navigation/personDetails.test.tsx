@@ -56,11 +56,11 @@ describe('person details', () => {
   it('explains the balance and says whom to pay', async () => {
     await open('Overview');
     await tap('Ayon details');
-    for (const t of ['How the balance adds up', 'Into treasure and paid back', 'Share of expenses', 'Settle', 'Pays Sagar Da']) {
+    for (const t of ['How the balance adds up', 'Paid in', 'Share of the costs', 'Settle', 'Pays Sagar Da']) {
       expect(screen.getByText(t)).toBeTruthy();
     }
-    expect(screen.getByText('−৳4,616')).toBeTruthy();
-    expect(screen.getByText('+৳3,500')).toBeTruthy();
+    expect(screen.getByLabelText('Share of the costs ৳4,616')).toBeTruthy();
+    expect(screen.queryByText('−৳4,616')).toBeNull();
   });
 
   it("shows only that person's personal expenses", async () => {

@@ -84,7 +84,7 @@ describe('payment details', () => {
     // Sagar Da paid ৳1,000; everyone's share is ৳1,000 of the hotel and ৳200 of lunch.
     expect(screen.getByText('Paid ৳1,000 · Cost ৳1,200')).toBeTruthy();
     expect(screen.getByText('Paid ৳800 · Cost ৳1,200')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open advances, ৳1,800, Sellers paid by people themselves' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open advances, ৳1,800, Paid to sellers directly' })).toBeTruthy();
   });
 
   it('the tour list says the total cost once, in the heading', async () => {

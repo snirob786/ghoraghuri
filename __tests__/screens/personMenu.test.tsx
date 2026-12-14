@@ -58,18 +58,19 @@ describe('a person page', () => {
     expect(screen.getByLabelText('Advance (paid sellers themselves) ৳6,500')).toBeTruthy();
   });
 
-  it('for the treasurer, the balance adds up from advances, treasure spending and money received', async () => {
+  it('for the treasurer, the balance is paid in, less their share, less the treasure cash they hold', async () => {
     const { tour, nirob, show } = await trip();
     mockParams = { id: tour.id, memberId: nirob };
     await show(<Person />);
-    // 6,500 advance + 300 from the treasure - 2,000 received into it - 3,400 share = +1,400.
-    expect(screen.getByText('Paid as advances')).toBeTruthy();
-    expect(screen.getByText('+৳6,500')).toBeTruthy();
-    expect(screen.getByText('Paid from the treasure')).toBeTruthy();
-    expect(screen.getByText('+৳300')).toBeTruthy();
-    expect(screen.getByText('Received into the treasure')).toBeTruthy();
-    expect(screen.getByText('−৳2,000')).toBeTruthy();
-    expect(screen.getByText('−৳3,400')).toBeTruthy();
+    // 6,500 paid in - 3,400 share - 1,700 treasure cash (2,000 handed in, 300 spent) = +1,400.
+    expect(screen.getByLabelText('Paid in ৳6,500')).toBeTruthy();
+    expect(screen.getByLabelText('Share of the costs ৳3,400')).toBeTruthy();
+    expect(screen.getByLabelText('Treasure cash in hand ৳1,700')).toBeTruthy();
+    expect(screen.getByText('Paid in, less the share of the costs and the treasure cash in hand.')).toBeTruthy();
+    // No accounting signs: money handed to the treasurer is not shown as a loss.
+    expect(screen.queryByText('Received into the treasure')).toBeNull();
+    expect(screen.queryByText('−৳2,000')).toBeNull();
+    expect(screen.queryByText('−৳3,400')).toBeNull();
     expect(screen.getByRole('header', { name: 'As treasurer' })).toBeTruthy();
   });
 

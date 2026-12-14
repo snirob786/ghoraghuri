@@ -12,7 +12,7 @@ import type { Expense, ExpensePayment, Paisa, Transfer } from '../money/types';
 import { formatDate } from '../ui/formatDate';
 import { useTourService } from '../providers/providers';
 import type { TourSummary } from '../services/tourService';
-import { ownerSentence, ownerSentenceText, personalMoneyText, visiblePots } from '../summary/format';
+import { balanceLines, ownerSentence, ownerSentenceText, personalMoneyText, visiblePots } from '../summary/format';
 import { colors, fontFamily, fontSize, minTap, radius, space, tabular, text } from '../theme/tokens';
 import { AddMenu } from '../ui/AddMenu';
 import { Button } from '../ui/Button';
@@ -75,8 +75,6 @@ export default function Person() {
   const intoTreasure = summary.contributed[member.id] ?? 0;
   // Everything they put toward the tour: paid to sellers themselves plus handed into the treasure.
   const totalPaid = advance + intoTreasure;
-  // What a treasurer paid out of the treasure: the rest of what they paid sellers.
-  const fromTreasure = b.paid - advance;
   // Personal money and spending live on their own page, apart from the tour cost.
   const openPersonal = () => router.push(`/tour/${id}/personal?memberId=${member.id}`);
   const who = member.isOwner ? 'you' : member.name;
@@ -118,6 +116,10 @@ export default function Person() {
 
   const toSettle = summary.payments.filter((p) => p.fromId === member.id || p.toId === member.id);
   const cash = visiblePots(summary).find((p) => p.member.id === member.id)?.pot;
+  const lines = balanceLines(summary, member.id);
+  const plus = [lines.paidToOthers > 0 && 'paid to others', lines.holding < 0 && 'the treasure shortfall'].filter((s): s is string => !!s);
+  const less = ['the share of the costs', lines.holding > 0 && 'the treasure cash in hand', lines.receivedBack > 0 && 'what was received back'].filter((s): s is string => !!s);
+  const sumNote = `Paid in${plus.length ? `, plus ${plus.join(' and ')}` : ''}, less ${less.length > 1 ? `${less.slice(0, -1).join(', ')} and ${less[less.length - 1]}` : less[0]}.`;
   const personalLine = personalMoneyText(summary.personal[member.id]);
   const openExpense = (e: Expense) => router.push(`/tour/${id}/expense-form?expenseId=${e.id}`);
   const early = new Set(summary.enteredBeforeStart);
@@ -198,15 +200,17 @@ export default function Person() {
         ) : null}
 
         <Section title="How the balance adds up">
-          <Part label="Paid as advances" value={advance} />
-          {fromTreasure !== 0 ? <Part label="Paid from the treasure" value={fromTreasure} /> : null}
-          <Part label={member.isPotHolder ? 'Given to others' : 'Into treasure and paid back'} value={b.given} />
-          <Part label={member.isPotHolder ? 'Received into the treasure' : 'Received back'} value={-b.received} />
-          <Part label="Share of expenses" value={-b.share} />
+          <Line label="Paid in" value={lines.paidIn} />
+          {lines.paidToOthers > 0 ? <Line label="Paid to others" value={lines.paidToOthers} /> : null}
+          {lines.holding < 0 ? <Line label="Treasure short by" value={-lines.holding} /> : null}
+          <Line label="Share of the costs" value={lines.share} />
+          {lines.holding > 0 ? <Line label="Treasure cash in hand" value={lines.holding} /> : null}
+          {lines.receivedBack > 0 ? <Line label="Received back" value={lines.receivedBack} /> : null}
           <View style={styles.line}>
             <Text style={styles.totalLabel}>Balance</Text>
             <Money value={b.balance} signed settled={summary.settled} />
           </View>
+          <Text style={styles.sumNote}>{sumNote}</Text>
         </Section>
 
         {cash !== undefined ? (
@@ -332,16 +336,6 @@ function Section({ title, children, testID }: { title: string; children: ReactNo
   );
 }
 
-/** One signed part of the balance. The sign carries the meaning, so colour is not needed. */
-function Part({ label, value }: { label: string; value: Paisa }) {
-  return (
-    <View accessible style={styles.line}>
-      <Text style={styles.lineLabel}>{label}</Text>
-      <Text style={styles.part}>{value > 0 ? `+${formatTaka(value)}` : formatTaka(value)}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   personalLink: { marginTop: space.xl, backgroundColor: colors.surface, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line },
   screen: { flex: 1, backgroundColor: colors.sand },
@@ -370,7 +364,7 @@ const styles = StyleSheet.create({
   lineValue: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.forest, ...tabular },
   lineStrong: { fontFamily: fontFamily.extrabold },
   totalLabel: { ...text.body, flex: 1, fontFamily: fontFamily.extrabold },
-  part: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.forest, ...tabular },
+  sumNote: { ...text.small, paddingHorizontal: space.lg, paddingVertical: space.sm },
   short: { color: colors.owes },
   trash: { width: minTap, height: minTap, alignItems: 'center', justifyContent: 'center' },
   small: { minHeight: minTap, paddingHorizontal: space.md },

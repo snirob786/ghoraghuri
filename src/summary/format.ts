@@ -1,5 +1,6 @@
 import { categoryTotals } from '../money/categories';
 import { formatTaka } from '../money/taka';
+import { personBreakdown } from '../money/person';
 import type { Member, Paisa } from '../money/types';
 import type { TourSummary } from '../services/tourService';
 
@@ -218,15 +219,39 @@ function summarySections(summary: TourSummary): string[] {
   return [totals.join('\n'), ['Per person: paid · cost · status', ...lines].join('\n'), '+ gets money back at settle · − has to pay'];
 }
 
-/** One line of the settle-up preview: "You pay Sagar Da ৳1,056", "Ayon pays you ৳500". */
-export function paymentLine(
-  p: { fromId: string; toId: string; amount: Paisa },
-  members: Pick<Member, 'id' | 'name' | 'isOwner'>[],
-): string {
+/** Who pays whom, from the owner's side: "You pay Sagar Da", "Ayon pays you". */
+export function whoPays(p: { fromId: string; toId: string }, members: Pick<Member, 'id' | 'name' | 'isOwner'>[]): string {
   const who = new Map(members.map((m) => [m.id, m]));
   const from = who.get(p.fromId);
   const to = who.get(p.toId);
   const subject = from?.isOwner ? 'You' : (from?.name ?? 'Someone');
   const object = to?.isOwner ? 'you' : (to?.name ?? 'someone');
-  return `${subject} ${from?.isOwner ? 'pay' : 'pays'} ${object} ${formatTaka(p.amount)}`;
+  return `${subject} ${from?.isOwner ? 'pay' : 'pays'} ${object}`;
+}
+
+/** One line of the settle-up preview: "You pay Sagar Da ৳1,056", "Ayon pays you ৳500". */
+export function paymentLine(
+  p: { fromId: string; toId: string; amount: Paisa },
+  members: Pick<Member, 'id' | 'name' | 'isOwner'>[],
+): string {
+  return `${whoPays(p, members)} ${formatTaka(p.amount)}`;
+}
+
+export type BalanceLines = { paidIn: Paisa; paidToOthers: Paisa; share: Paisa; holding: Paisa; receivedBack: Paisa };
+
+/**
+ * One person's balance as plain lines: paid in + paid to others − share − treasure cash held − received back.
+ * A treasurer's (even a removed one's, or on a settled tour) settle-ups, cash passed to other treasurers and
+ * spending from the treasure all sit inside the cash they hold, so only their own cash counts as paid in.
+ */
+export function balanceLines(summary: TourSummary, memberId: string): BalanceLines {
+  const b = personBreakdown(memberId, summary.expenses, summary.transfers);
+  const advance = summary.advances[memberId] ?? 0;
+  const contributions = b.transfers.filter((t) => t.kind === 'contribution' && t.fromId === memberId);
+  const own = contributions.filter((t) => t.toId === memberId).reduce((s, t) => s + t.amount, 0);
+  const toOthers = contributions.filter((t) => t.toId !== memberId).reduce((s, t) => s + t.amount, 0);
+  if (summary.members.find((m) => m.id === memberId)?.isPotHolder) {
+    return { paidIn: advance + own, paidToOthers: 0, share: b.share, holding: summary.pots[memberId] ?? 0, receivedBack: 0 };
+  }
+  return { paidIn: advance + toOthers, paidToOthers: b.given - toOthers, share: b.share, holding: 0, receivedBack: b.received };
 }

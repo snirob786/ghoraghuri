@@ -201,7 +201,7 @@ describe('Overview', () => {
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
     const doors: [RegExp, string][] = [
-      [/^Open treasure, −৳9,120, ৳13,960 in · ৳23,080 spent$/, 'treasure'],
+      [/^Open treasure, −৳9,120, ৳13,960 handed in · ৳23,080 paid out$/, 'treasure'],
       [/^Open advances, ৳0, /, 'advances'],
       [/^Open still due, ৳0, Every seller is paid$/, 'due'],
       [/^Balance sheet, money in ৳13,960, money out ৳23,080$/, 'all'],
@@ -495,7 +495,7 @@ describe('tour balance', () => {
     expect(s.due).toBe(0);
     expect(treasureLeft(s)).toBe(0);
     expect(screen.getByLabelText(`Treasure, minus ${formatTaka(-tourMoney(s))}, short: more paid from it than came in`)).toBeTruthy();
-    expect(screen.getByRole('button', { name: `Open treasure, −${formatTaka(-tourMoney(s))}, ${formatTaka(s.budget.total)} in · ৳23,080 spent` })).toBeTruthy();
+    expect(screen.getByRole('button', { name: `Open treasure, −${formatTaka(-tourMoney(s))}, ${formatTaka(s.budget.total)} handed in · ৳23,080 paid out` })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'See how it adds up' })).toBeNull();
     expect(screen.queryByLabelText(/^You (owe|are owed) /)).toBeNull();
   });

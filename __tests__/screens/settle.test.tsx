@@ -100,8 +100,8 @@ describe('Settle up screen', () => {
   it('lists four payments for the seeded tour with friendly copy', async () => {
     await openSettle();
     expect(screen.getByText('4 payments left to even everyone out')).toBeTruthy();
-    expect(screen.getAllByText(/ pays /)).toHaveLength(4);
-    expect(screen.getByText('Nirob pays Sagar Da')).toBeTruthy();
+    expect(screen.getAllByText(/ pays | pay /)).toHaveLength(4);
+    expect(screen.getByText('You pay Sagar Da')).toBeTruthy();
     expect(screen.getByText('৳1,056')).toBeTruthy();
     expect(screen.getByText("Everyone's balances add up to ৳0")).toBeTruthy();
     expect(JSON.stringify(screen.toJSON())).not.toMatch(/fewest/i);
@@ -117,7 +117,7 @@ describe('Settle up screen', () => {
     expect(recorded).toHaveLength(1);
     expect(transfers(service, tour.id)).toHaveLength(before + 1);
     expect(recorded[0].date).toBe('2026-02-10');
-    expect(screen.getAllByText(/ pays /)).toHaveLength(3);
+    expect(screen.getAllByText(/ pays | pay /)).toHaveLength(3);
     expect(screen.getByText('3 payments left to even everyone out')).toBeTruthy();
     expect(screen.getByText('Paid')).toBeTruthy();
     expect(screen.getAllByText(/ paid .* ৳/)).toHaveLength(1);
@@ -127,7 +127,7 @@ describe('Settle up screen', () => {
     await openSettle();
     await fireEvent.press(markButtons()[0]);
     expect(screen.queryByText(/balances changed/)).toBeNull();
-    expect(screen.getAllByText(/ pays /)).toHaveLength(3);
+    expect(screen.getAllByText(/ pays | pay /)).toHaveLength(3);
   });
 
   it('records Nirob paying Sagar Da ৳1,056 exactly', async () => {
@@ -142,7 +142,7 @@ describe('Settle up screen', () => {
   it('shows the amount larger than the names', async () => {
     await openSettle();
     const amount = StyleSheet.flatten(screen.getByText('৳1,056').props.style);
-    const who = StyleSheet.flatten(screen.getByText('Nirob pays Sagar Da').props.style);
+    const who = StyleSheet.flatten(screen.getByText('You pay Sagar Da').props.style);
     expect(amount.fontSize).toBe(20);
     expect(amount.fontSize).toBeGreaterThan(who.fontSize);
   });
@@ -158,7 +158,7 @@ describe('Settle up screen', () => {
     await fireEvent.press(within(screen.getByTestId('snackbar')).getByRole('button', { name: 'Undo' }));
     expect(payments(service, tour.id)).toHaveLength(0);
     expect(screen.queryByTestId('snackbar')).toBeNull();
-    expect(screen.getAllByText(/ pays /)).toHaveLength(4);
+    expect(screen.getAllByText(/ pays | pay /)).toHaveLength(4);
   });
 
   it('Pay with bKash copies the amount first and says so', async () => {
@@ -179,7 +179,7 @@ describe('Settle up screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Pay with bKash, Nirob to Sagar Da' }));
     expect(mockOpenBkash).toHaveBeenCalledTimes(1);
     expect(transfers(service, tour.id)).toHaveLength(before);
-    expect(screen.getAllByText(/ pays /)).toHaveLength(4);
+    expect(screen.getAllByText(/ pays | pay /)).toHaveLength(4);
   });
 
   it('recording all four leaves Everyone is settled', async () => {
@@ -202,7 +202,7 @@ describe('Settle up screen', () => {
     await screen.unmount();
     await render(ui(<Settle />));
     expect(screen.getByText('Payments were recorded, but balances changed. A few payments are needed again.')).toBeTruthy();
-    expect(screen.getAllByText(/ pays /).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/ pays | pay /).length).toBeGreaterThan(0);
   });
 
   it('warns and hides payments when balances do not add up', async () => {
@@ -214,7 +214,7 @@ describe('Settle up screen', () => {
     await render(ui(<Settle />));
     expect(screen.getByText('Balances do not add up by ৳10')).toBeTruthy();
     expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.queryByText(/ pays /)).toBeNull();
+    expect(screen.queryByText(/ pays | pay /)).toBeNull();
     expect(screen.queryByText('A few payments left to even everyone out')).toBeNull();
     expect(screen.queryByText("Everyone's balances add up to ৳0")).toBeNull();
   });
@@ -301,7 +301,7 @@ describe('Settle up: undo a payment', () => {
   it('Yes, undo deletes the payment once, logs it and the payment is needed again', async () => {
     const { service, repo, tour } = await openSettle();
     await fireEvent.press(screen.getByRole('button', { name: 'Mark paid, Nirob to Sagar Da' }));
-    expect(screen.getAllByText(/ pays /)).toHaveLength(3);
+    expect(screen.getAllByText(/ pays | pay /)).toHaveLength(3);
     const [paid] = payments(service, tour.id);
     await fireEvent.press(screen.getByRole('button', { name: 'Undo payment, Nirob to Sagar Da ৳1,056' }));
     const yes = screen.getByRole('button', { name: 'Yes, undo' });
@@ -309,8 +309,8 @@ describe('Settle up: undo a payment', () => {
     await fireEvent.press(yes);
     expect(payments(service, tour.id)).toHaveLength(0);
     expect(screen.queryByText('Paid')).toBeNull();
-    expect(screen.getAllByText(/ pays /)).toHaveLength(4);
-    expect(screen.getByText('Nirob pays Sagar Da')).toBeTruthy();
+    expect(screen.getAllByText(/ pays | pay /)).toHaveLength(4);
+    expect(screen.getByText('You pay Sagar Da')).toBeTruthy();
     const deletes = repo.listActivity(tour.id).filter((a) => a.action === 'delete' && a.entityType === 'transfer');
     expect(deletes.map((a) => a.entityId)).toEqual([paid.id]);
   });
