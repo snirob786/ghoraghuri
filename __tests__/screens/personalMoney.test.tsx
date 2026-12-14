@@ -121,7 +121,7 @@ describe('Overview and list', () => {
     expect(screen.getByLabelText('Total cost ৳1,200')).toBeTruthy();
     expect(screen.getByLabelText('Paid ৳1,200')).toBeTruthy();
     expect(screen.getByLabelText(/^Treasure, /)).toBeTruthy();
-    expect(screen.getByText(/৳5,000 in/)).toBeTruthy();
+    expect(screen.getByText(/৳5,000 handed in/)).toBeTruthy();
     // Put-in and personal money are details: they live on the person page, not the Overview.
     expect(screen.queryByText('You put in')).toBeNull();
     expect(screen.queryByText(/Personal money/)).toBeNull();

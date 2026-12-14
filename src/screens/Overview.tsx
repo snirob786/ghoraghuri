@@ -269,7 +269,7 @@ export default function Overview() {
                 icon={Wallet}
                 title="Treasure"
                 value={`${ledger.cash < 0 ? '−' : ''}${formatTaka(Math.abs(ledger.cash))}`}
-                caption={`${formatTaka(ledger.treasureIn)} in · ${formatTaka(ledger.treasureOut)} spent`}
+                caption={`${formatTaka(ledger.treasureIn)} handed in · ${formatTaka(ledger.treasureOut)} paid out`}
                 tone={ledger.cash < 0 ? 'due' : 'plain'}
                 onPress={() => openLedger('treasure')}
               />
@@ -277,7 +277,7 @@ export default function Overview() {
                 icon={HandCoins}
                 title="Advances"
                 value={formatTaka(ledger.advances)}
-                caption="Sellers paid by people themselves"
+                caption="Paid to sellers directly"
                 onPress={() => openLedger('advances')}
               />
               <GistLink

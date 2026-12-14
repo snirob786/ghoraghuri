@@ -120,8 +120,8 @@ describe('Overview: the gist', () => {
   it('has doors to the treasure, advances, dues and the balance sheet with their gist', async () => {
     const { show } = await rangamati();
     await show(<Overview />);
-    expect(screen.getByRole('button', { name: 'Open treasure, ৳1,700, ৳2,000 in · ৳300 spent' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open advances, ৳13,850, Sellers paid by people themselves' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open treasure, ৳1,700, ৳2,000 handed in · ৳300 paid out' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open advances, ৳13,850, Paid to sellers directly' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open still due, ৳10,200, 2 bookings to pay' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Balance sheet, money in ৳15,850, money out ৳14,150' })).toBeTruthy();
   });
