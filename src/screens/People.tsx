@@ -135,6 +135,9 @@ export default function People() {
     }
   }
 
+  const settleFirst = (name: string, balance: number) =>
+    `Settle up first: ${name} ${balance > 0 ? 'is still owed' : 'still owes'} ${formatTaka(Math.abs(balance))}.`;
+
   function remove(member: Member) {
     setConfirmId(null);
     try {
@@ -144,7 +147,7 @@ export default function People() {
     } catch (e) {
       const message =
         e instanceof MemberHasBalanceError
-          ? `Settle up first: ${e.memberName} ${e.balance > 0 ? 'is still owed' : 'still owes'} ${formatTaka(Math.abs(e.balance))}.`
+          ? settleFirst(e.memberName, e.balance)
           : errorMessage(e);
       setRemoveError({ memberId: member.id, message });
     }
@@ -231,6 +234,13 @@ export default function People() {
                     variant="quiet"
                     accessibilityLabel={`Remove ${m.name}`}
                     onPress={() => {
+                      // A removal with money still open would be refused, so say why now instead of asking to confirm.
+                      const balance = summary.balances[m.id] ?? 0;
+                      if (balance !== 0) {
+                        setConfirmId(null);
+                        setRemoveError({ memberId: m.id, message: settleFirst(m.name, balance) });
+                        return;
+                      }
                       setRemoveError(null);
                       setConfirmId(m.id);
                     }}

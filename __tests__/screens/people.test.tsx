@@ -125,7 +125,8 @@ describe('People', () => {
   it('keeps a member with a balance and says to settle up first', async () => {
     await open();
     await fireEvent.press(screen.getByRole('button', { name: 'Remove Ayon' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Confirm remove Ayon' }));
+    // Says why at once, rather than asking to confirm a removal that would be refused.
+    expect(screen.queryByRole('button', { name: 'Confirm remove Ayon' })).toBeNull();
     expect(screen.getByText('Settle up first: Ayon still owes ৳1,116.')).toBeTruthy();
     expect(screen.queryByText('Remove Ayon?')).toBeNull();
     expect(screen.getByText('Ayon')).toBeTruthy();
