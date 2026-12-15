@@ -23,32 +23,32 @@ async function buildDemo() {
 
   // A finished, settled weekend, so the Tours list has a past trip.
   when('2026-10-08T20:00:00+06:00');
-  const cox = service.startTour("Cox's Bazar weekend", 'Rafi', '2026-10-10', '2026-10-12');
-  const coxRafi = service.tourSummary(cox.id).members[0].id;
+  const cox = service.startTour("Cox's Bazar weekend", 'Shuvo', '2026-10-10', '2026-10-12');
+  const coxShuvo = service.tourSummary(cox.id).members[0].id;
   const coxTania = service.addMember(cox.id, 'Tania', false).id;
   const coxFarhan = service.addMember(cox.id, 'Farhan', false).id;
-  const coxAll = [coxRafi, coxTania, coxFarhan];
+  const coxAll = [coxShuvo, coxTania, coxFarhan];
   when('2026-10-10T13:00:00+06:00');
-  service.addExpense({ tourId: cox.id, title: 'Sea-view hotel, 2 nights', category: 'Stay', amount: tk(9000), payerId: coxRafi, sharedBy: coxAll, date: '2026-10-10' });
+  service.addExpense({ tourId: cox.id, title: 'Sea-view hotel, 2 nights', category: 'Stay', amount: tk(9000), payerId: coxShuvo, sharedBy: coxAll, date: '2026-10-10' });
   when('2026-10-11T21:00:00+06:00');
   service.addExpense({ tourId: cox.id, title: 'Seafood dinner', category: 'Food', amount: tk(3000), payerId: coxTania, sharedBy: coxAll, date: '2026-10-11' });
   service.restoreJourney(cox.id, '2026-10-10T07:00:00+06:00', '2026-10-12T19:30:00+06:00');
   when('2026-10-12T20:00:00+06:00');
-  service.recordPayment(cox.id, coxFarhan, coxRafi, tk(4000), '2026-10-12');
-  service.recordPayment(cox.id, coxTania, coxRafi, tk(1000), '2026-10-12');
+  service.recordPayment(cox.id, coxFarhan, coxShuvo, tk(4000), '2026-10-12');
+  service.recordPayment(cox.id, coxTania, coxShuvo, tk(1000), '2026-10-12');
 
   // The main trip, running now: bookings before it, a treasure, a seller still owed, personal spending.
   when('2026-11-28T21:00:00+06:00');
-  const tour = service.startTour('Sylhet tea trail', 'Rafi', '2026-12-12', '2026-12-16', true);
-  const rafi = service.tourSummary(tour.id).members[0].id;
+  const tour = service.startTour('Sylhet tea trail', 'Shuvo', '2026-12-12', '2026-12-16', true);
+  const shuvo = service.tourSummary(tour.id).members[0].id;
   const tania = service.addMember(tour.id, 'Tania', false).id;
   const imran = service.addMember(tour.id, 'Imran Bhai', false).id;
   const nusrat = service.addMember(tour.id, 'Nusrat', false).id;
   const farhan = service.addMember(tour.id, 'Farhan', false).id;
-  const all = [rafi, tania, imran, nusrat, farhan];
+  const all = [shuvo, tania, imran, nusrat, farhan];
 
   when('2026-12-02T22:00:00+06:00');
-  service.addExpense({ tourId: tour.id, title: 'Night bus to Sylhet', category: 'Transport', amount: tk(6000), payerId: rafi, sharedBy: all, date: '2026-12-02' });
+  service.addExpense({ tourId: tour.id, title: 'Night bus to Sylhet', category: 'Transport', amount: tk(6000), payerId: shuvo, sharedBy: all, date: '2026-12-02' });
   when('2026-12-05T18:00:00+06:00');
   const resort = service.addExpense({
     tourId: tour.id, title: 'Tea garden resort, 3 nights', category: 'Stay', amount: tk(20000), sharedBy: all, date: '2026-12-05',
@@ -57,12 +57,12 @@ async function buildDemo() {
 
   service.restoreJourney(tour.id, '2026-12-12T06:30:00+06:00', null);
   when('2026-12-12T07:00:00+06:00');
-  for (const m of [tania, imran, nusrat, farhan]) service.recordContribution(tour.id, m, rafi, tk(4000), '2026-12-12');
+  for (const m of [tania, imran, nusrat, farhan]) service.recordContribution(tour.id, m, shuvo, tk(4000), '2026-12-12');
   service.setPersonalFund(tour.id, nusrat, tk(1500));
 
   const spend = (iso: string, title: string, category: string, taka: number, date: string) => {
     when(iso);
-    service.addExpense({ tourId: tour.id, title, category, amount: tk(taka), sharedBy: all, date, payments: [{ payerId: rafi, amount: tk(taka), date, kind: 'full', from: 'tour' }] });
+    service.addExpense({ tourId: tour.id, title, category, amount: tk(taka), sharedBy: all, date, payments: [{ payerId: shuvo, amount: tk(taka), date, kind: 'full', from: 'tour' }] });
   };
   spend('2026-12-12T08:30:00+06:00', 'Breakfast at Panshi', 'Food', 1250, '2026-12-12');
   spend('2026-12-12T10:00:00+06:00', 'CNG to Ratargul', 'Transport', 1800, '2026-12-12');
@@ -106,6 +106,7 @@ describe('demo backup for store screenshots', () => {
     expect(sylhet.due).toBe(tk(5000)); // the resort's last ৳5,000 is still owed
     expect(service.tourSummary(cox.id).settled).toBe(true);
     expect(json).not.toMatch(/Nirob|Sagar|Ayon|Arif|Dip Da|Rangamati/);
+    expect(json).toContain('"name":"Shuvo"');
 
     if (process.env.DEMO_OUT) fs.writeFileSync(process.env.DEMO_OUT, json);
   });

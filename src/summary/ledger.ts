@@ -4,8 +4,8 @@ import type { Expense, Paisa } from '../money/types';
 import type { TourSummary } from '../services/tourService';
 
 /**
- * One line of the tour's balance sheet. Money in (জমা) is what people put toward the tour: cash handed into the
- * treasure, or a seller paid out of their own pocket. Money out (খরচ) is what reached the sellers. A seller paid from
+ * One line of the tour's balance sheet. Money in is what people put toward the tour: cash handed into the
+ * treasure, or a seller paid out of their own pocket. Money out is what reached the sellers. A seller paid from
  * someone's own pocket is both: they put it in, and it went straight out. In less out is always the treasure's cash.
  */
 export type LedgerEntry = {

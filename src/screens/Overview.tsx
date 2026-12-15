@@ -34,7 +34,7 @@ import { ShareBar } from '../ui/ShareBar';
 import { SummaryPanel } from '../ui/Summary';
 
 /**
- * The tour at a glance: the treasure with জমা and খরচ, the next payments and anything wrong, one door into the money
+ * The tour at a glance: the treasure with money in and out, the next payments and anything wrong, one door into the money
  * details, then charts of who paid what, spending by day and by category. Put-in and personal money live on the person page.
  */
 export default function Overview() {
@@ -133,7 +133,7 @@ export default function Overview() {
   const ledger = buildLedger(summary);
   const days = spendingByDay(ledger);
   const openLedger = (view: 'all' | 'treasure') => router.push(`/tour/${id}/ledger?view=${view}`);
-  // The panel already has the treasure and জমা খরচ; this row adds only what it lacks.
+  // The panel already has the treasure and money in and out; this row adds only what it lacks.
   const moneyLine = `Advances ${formatTaka(ledger.advances)} · ${due > 0 ? `${formatTaka(due)} still due` : 'every seller is paid'}`;
   // Treasurer payments that are from the treasure only because the tour started (nobody chose): they flip if it un-starts.
   const holderIds = new Set(members.filter((m) => m.isPotHolder).map((m) => m.id));

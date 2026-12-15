@@ -10,7 +10,7 @@ import { ripple, withPressed } from './press';
 import { RickshawRoad } from './Rickshaw';
 
 /**
- * The tour at a glance on the teal panel: the treasure's cash leads; under it জমা (money in) and খরচ (money out), each
+ * The tour at a glance on the teal panel: the treasure's cash leads; under it money in and money out, each
  * opening the balance sheet; then the road of what the cost has been paid so far.
  */
 export function GistSummary({
@@ -39,8 +39,8 @@ export function GistSummary({
       </Pressable>
 
       <View style={styles.pair}>
-        <InOutTile bn="জমা" en="Money in" value={moneyIn} onPress={onSheet} />
-        <InOutTile bn="খরচ" en="Money out" value={moneyOut} onPress={onSheet} />
+        <InOutTile label="Money in" value={moneyIn} onPress={onSheet} />
+        <InOutTile label="Money out" value={moneyOut} onPress={onSheet} />
       </View>
 
       <View style={styles.road}>
@@ -61,18 +61,17 @@ export function GistSummary({
   );
 }
 
-function InOutTile({ bn, en, value, onPress }: { bn: string; en: string; value: Paisa; onPress: () => void }) {
+function InOutTile({ label, value, onPress }: { label: string; value: Paisa; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${en} ${formatTaka(value)}`}
+      accessibilityLabel={`${label} ${formatTaka(value)}`}
       accessibilityHint="Opens the balance sheet"
       onPress={onPress}
       android_ripple={ripple}
       style={withPressed(styles.tile)}
     >
-      <Text style={styles.tileBn}>{bn}</Text>
-      <Text style={styles.tileEn}>{en}</Text>
+      <Text style={styles.tileLabel}>{label}</Text>
       <Text style={styles.tileValue}>{formatTaka(value)}</Text>
     </Pressable>
   );
@@ -210,8 +209,7 @@ const styles = StyleSheet.create({
   tile: {
     flex: 1, padding: space.md, borderRadius: radius.card, backgroundColor: colors.tealDeep, overflow: 'hidden', gap: 2,
   },
-  tileBn: { fontFamily: fontFamily.bengaliBold, fontSize: fontSize.large, color: colors.surface, lineHeight: 28 },
-  tileEn: { fontFamily: fontFamily.medium, fontSize: fontSize.small, color: colors.onTeal },
+  tileLabel: { fontFamily: fontFamily.semibold, fontSize: fontSize.body, color: colors.surface },
   tileValue: { fontFamily: fontFamily.extrabold, fontSize: fontSize.large, color: colors.surface, marginTop: space.xs, ...tabular },
   road: { gap: space.sm },
   roadLegend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md },

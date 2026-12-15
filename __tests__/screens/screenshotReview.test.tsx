@@ -108,7 +108,7 @@ describe('the tour list follows the cash book, not an advance used as a budget',
 });
 
 describe('Overview: the gist', () => {
-  it('leads with the treasure, then জমা and খরচ: ৳15,850 in, ৳14,150 out, ৳1,700 in hand', async () => {
+  it('leads with the treasure, then money in and out: ৳15,850 in, ৳14,150 out, ৳1,700 in hand', async () => {
     const { show } = await rangamati();
     await show(<Overview />);
     expect(screen.getByLabelText('Treasure, ৳1,700, cash in hand')).toBeTruthy();
@@ -119,7 +119,7 @@ describe('Overview: the gist', () => {
     expect(screen.getByLabelText('Total cost ৳24,350')).toBeTruthy();
   });
 
-  it('has one door into the money details, under the treasure and জমা খরচ already at the top', async () => {
+  it('has one door into the money details, under the treasure and money in and out already at the top', async () => {
     const { show } = await rangamati();
     await show(<Overview />);
     expect(screen.getByRole('button', { name: 'Money details, advances ৳13,850, ৳10,200 still due' })).toBeTruthy();
@@ -158,8 +158,13 @@ describe('the balance sheet and its views', () => {
     return app;
   };
 
-  it('puts জমা and খরচ side by side, oldest first, and they come to the treasure', async () => {
+  it('puts money in and out side by side, oldest first, in English, and they come to the treasure', async () => {
     await open('all');
+    // The column heads are hidden from screen readers; each row says in and out itself.
+    expect(screen.getByText('In', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('Out', { includeHiddenElements: true })).toBeTruthy();
+    // Bengali letters, not the ৳ sign: the app reads in plain English for everyone.
+    expect(screen.queryAllByText(/[\u0980-\u09F2\u09F4-\u09FF]/, { includeHiddenElements: true })).toHaveLength(0);
     expect(screen.getByLabelText('Money in ৳15,850')).toBeTruthy();
     expect(screen.getByLabelText('Money out ৳14,150')).toBeTruthy();
     expect(screen.getByLabelText('In − out = treasure ৳1,700')).toBeTruthy();
