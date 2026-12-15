@@ -76,7 +76,10 @@ describe('edit tour screen', () => {
     expect(service.getTour(tour.id)).toBeDefined();
     expect(screen.getByText('Delete Bandarban?')).toBeTruthy();
     expect(screen.getByText(/5 people, 22 expenses, 4 budget or payment entries/)).toBeTruthy();
-    expect(screen.getByText(/can't be undone/)).toBeTruthy();
+    // Delete hides the tour; its records stay in the app's storage, and a backup brings it back. Say so, as the privacy page does.
+    expect(screen.getByText(/Only a backup file can bring it back/)).toBeTruthy();
+    expect(screen.getByText(/stay in the app's private storage until you clear its storage or uninstall it/)).toBeTruthy();
+    expect(screen.queryByText(/permanently|can't be undone/)).toBeNull();
   });
 
   it('Cancel keeps the tour', async () => {
