@@ -67,5 +67,13 @@ for (const [density, px] of Object.entries(densities)) {
   await sharp(outputs['icon.png']).resize(px, px).composite([{ input: circle, blend: 'dest-in' }]).png().toFile(join(out, 'ic_launcher_round.png'));
   // Adaptive-icon foreground (Android 8+): 108 dp canvas, the teal background comes from @color/iconBackground.
   await sharp(outputs['adaptive-icon.png']).resize(px * 2.25, px * 2.25).png().toFile(join(out, 'ic_launcher_foreground.png'));
+  // Splash logo: the logo B tile, 200 dp, centred on a transparent 288 dp canvas.
+  const canvas = px * 6;
+  const tile = (px / 48) * 200;
+  const offset = (canvas - tile) / 2;
+  const splash = svg(canvas, `<g transform="translate(${offset} ${offset}) scale(${tile / 96})"><rect width="96" height="96" rx="24" fill="${TEAL}"/>${mark}</g>`);
+  const drawable = join(res, `drawable-${density}`);
+  await mkdir(drawable, { recursive: true });
+  await sharp(splash).png().toFile(join(drawable, 'splashscreen_logo.png'));
 }
-console.log('wrote Android launcher icons');
+console.log('wrote Android launcher icons and splash logos');
