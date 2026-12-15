@@ -481,15 +481,16 @@ describe('Expenses list', () => {
     expect(screen.getByText('Resort')).toBeTruthy();
   });
 
-  it('shows at most 4 chips then a More chip that reveals the rest', async () => {
+  it('keeps every category chip on one sideways-scrolling line, with no More chip', async () => {
     await openList();
+    const chip = screen.getByRole('button', { name: 'Show Activities' });
     expect(screen.getByRole('button', { name: 'Show all expenses' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Show Stay' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Show Activities' })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'More categories' }));
-    expect(screen.getByRole('button', { name: 'Show Activities' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Show Other' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'More categories' })).toBeNull();
+    // The chips' nearest scroll container is a horizontal one.
+    let node = chip.parent;
+    while (node && node.type !== 'RCTScrollView') node = node.parent;
+    expect(node?.props.horizontal).toBe(true);
   });
 
   it('groups by day with Today and Yesterday headers, newest first', async () => {
