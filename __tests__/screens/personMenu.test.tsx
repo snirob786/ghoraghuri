@@ -49,8 +49,10 @@ describe('a person page', () => {
     expect(screen.getByLabelText('Tour cost ৳3,400')).toBeTruthy();
     expect(screen.getByLabelText('Advance (paid sellers themselves) ৳0')).toBeTruthy();
     expect(screen.getByLabelText('Into treasure ৳2,000')).toBeTruthy();
-    expect(screen.getByLabelText('Paid in total ৳2,000')).toBeTruthy();
-    expect(screen.getByLabelText('Tour cost (their share) ৳3,400')).toBeTruthy();
+    // The totals sit in the summary once; the section below only splits what was paid.
+    expect(screen.getByRole('header', { name: 'How they paid' })).toBeTruthy();
+    expect(screen.queryByLabelText('Paid in total ৳2,000')).toBeNull();
+    expect(screen.queryByLabelText('Tour cost (their share) ৳3,400')).toBeNull();
     first.unmount();
     mockParams = { id: tour.id, memberId: nirob };
     await show(<Person />);

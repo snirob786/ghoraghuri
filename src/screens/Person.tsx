@@ -176,11 +176,10 @@ export default function Person() {
           />
         </SummaryPanel>
 
-        <Section title="Paid and cost">
+        {/* Total paid and tour cost are in the summary above; this splits the paid part. */}
+        <Section title={member.isOwner ? 'How you paid' : 'How they paid'}>
           <Line label="Advance (paid sellers themselves)" value={advance} />
           <Line label="Into treasure" value={intoTreasure} />
-          <Line label="Paid in total" value={totalPaid} strong />
-          <Line label="Tour cost (their share)" value={b.share} strong />
         </Section>
 
         <View style={styles.personalLink}>
@@ -327,11 +326,11 @@ export default function Person() {
 }
 
 /** One plain figure in a section, unsigned; the totals are bold. */
-function Line({ label, value, strong = false }: { label: string; value: Paisa; strong?: boolean }) {
+function Line({ label, value }: { label: string; value: Paisa }) {
   return (
     <View accessible accessibilityLabel={`${label} ${formatTaka(value)}`} style={styles.line}>
-      <Text style={[styles.lineLabel, strong && styles.lineStrong]}>{label}</Text>
-      <Text style={[styles.lineValue, strong && styles.lineStrong]}>{formatTaka(value)}</Text>
+      <Text style={styles.lineLabel}>{label}</Text>
+      <Text style={styles.lineValue}>{formatTaka(value)}</Text>
     </View>
   );
 }
@@ -371,7 +370,6 @@ const styles = StyleSheet.create({
   },
   lineLabel: { ...text.body, flex: 1 },
   lineValue: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.forest, ...tabular },
-  lineStrong: { fontFamily: fontFamily.extrabold },
   totalLabel: { ...text.body, flex: 1, fontFamily: fontFamily.extrabold },
   sumNote: { ...text.small, paddingHorizontal: space.lg, paddingVertical: space.sm },
   short: { color: colors.owes },
