@@ -154,11 +154,11 @@ export default function People() {
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
     <ScreenHeader eyebrow={tourName} title="People" />
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" onScroll={fab.onScroll} scrollEventThrottle={32}>
-      <View style={styles.summary} accessibilityLabel={`Tour summary: total cost ${formatTaka(figures.cost)}, total paid ${formatTaka(figures.collected)}, treasure ${formatTaka(figures.cash)}`}>
+      <View style={styles.summary} accessibilityLabel={`Tour summary: total cost ${formatTaka(figures.cost)}, money in ${formatTaka(figures.collected)}, treasure ${formatTaka(figures.cash)}`}>
         <Text style={styles.summaryTitle}>Tour summary</Text>
         <View style={styles.tiles}>
           <Tile label="Total cost" value={formatTaka(figures.cost)} />
-          <Tile label="Total paid" value={formatTaka(figures.collected)} />
+          <Tile label="Money in" value={formatTaka(figures.collected)} />
           <Tile label={figures.cash < 0 ? 'Treasure short' : 'Treasure'} value={formatTaka(Math.abs(figures.cash))} />
         </View>
         {figures.each !== null || figures.due > 0 ? (

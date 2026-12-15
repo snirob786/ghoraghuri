@@ -331,10 +331,12 @@ describe('Share as image', () => {
 });
 
 describe('People summary', () => {
-  it('leads with the total cost, total paid and the treasure', async () => {
+  // "Money in", as on the Overview tile: "paid" there means paid to sellers, a different number.
+  it('leads with the total cost, money in and the treasure', async () => {
     const { show } = await rangamati();
     await show(<People />);
-    expect(screen.getByLabelText('Tour summary: total cost ৳24,350, total paid ৳15,850, treasure ৳1,700')).toBeTruthy();
+    expect(screen.getByLabelText('Tour summary: total cost ৳24,350, money in ৳15,850, treasure ৳1,700')).toBeTruthy();
+    expect(screen.getByText('Money in')).toBeTruthy();
     expect(screen.getByText('Cost per person ৳4,870 · Still to pay the sellers ৳10,200')).toBeTruthy();
   });
 
