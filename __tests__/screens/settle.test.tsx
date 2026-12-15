@@ -173,6 +173,13 @@ describe('Settle up screen', () => {
     expect(screen.getByText('৳1,056 copied — paste it in bKash')).toBeTruthy();
   });
 
+  it('offers Pay with bKash only on the payments you make', async () => {
+    await openSettle();
+    // Four payments left; only "You pay Sagar Da" is yours to send.
+    expect(screen.getAllByRole('button', { name: /^Mark paid, / })).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: /^Pay with bKash, / }).map((b) => b.props.accessibilityLabel)).toEqual(['Pay with bKash, You pay Sagar Da']);
+  });
+
   it('Pay with bKash opens bKash and records nothing', async () => {
     const { service, tour } = await openSettle();
     const before = transfers(service, tour.id).length;
