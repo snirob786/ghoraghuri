@@ -101,7 +101,8 @@ export default function Expenses() {
   const expanded = showMore || (active !== null && categories.indexOf(active) >= MAX_CHIPS - 1);
   const visibleCats = expanded ? categories : categories.slice(0, MAX_CHIPS - 1);
   const hiddenCount = categories.length - visibleCats.length;
-  const names = new Map(summary.members.map((m) => [m.id, m.name]));
+  // The phone's owner reads their own payments as "You paid".
+  const names = new Map(summary.members.map((m) => [m.id, m.isOwner ? 'You' : m.name]));
   // Only a treasurer's payment has a source worth saying; anyone else simply paid.
   const holders = new Set(summary.members.filter((m) => m.isPotHolder).map((m) => m.id));
   const early = new Set(summary.enteredBeforeStart);

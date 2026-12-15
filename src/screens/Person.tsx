@@ -186,7 +186,7 @@ export default function Person() {
         <View style={styles.personalLink}>
           <ListRow
             title="Personal money and spending"
-            subtitle={personalLine ?? 'Their own money, kept apart from the tour'}
+            subtitle={personalLine ?? `${member.isOwner ? 'Your' : 'Their'} own money, kept apart from the tour`}
             accessibilityLabel={`Personal money and spending${personalLine ? `, ${personalLine}` : ''}`}
             left={<Icon icon={PiggyBank} size={20} color={colors.teal} />}
             right={<Icon icon={ChevronRight} color={colors.muted} />}

@@ -62,10 +62,9 @@ async function open() {
 }
 
 describe('People', () => {
-  it('lists people with Owner and Treasurer tags and balances in words', async () => {
+  it('lists people with the Treasurer tag and balances in words', async () => {
     await open();
     for (const name of ['Nirob', 'Ayon', 'Arif', 'Sagar Da', 'Dip']) expect(screen.getByText(name)).toBeTruthy();
-    expect(screen.getByText('Owner')).toBeTruthy();
     // Only Sagar Da carries the Treasurer tag.
     expect(screen.getAllByText('Treasurer')).toHaveLength(1);
     expect(screen.getAllByText(/gets/)).toHaveLength(1);
@@ -162,6 +161,13 @@ describe('People', () => {
     await addPerson('Snigdha');
     expect(screen.queryByText(/already on this tour/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Remove Snigdha' })).toBeTruthy();
+  });
+
+  it('calls the owner "You", with their name in small text', async () => {
+    await open();
+    expect(screen.getByText('You')).toBeTruthy();
+    expect(screen.getByText('Nirob')).toBeTruthy();
+    expect(screen.queryByText('Owner')).toBeNull();
   });
 
   it('gives the owner no Remove action', async () => {

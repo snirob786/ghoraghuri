@@ -194,12 +194,12 @@ export default function People() {
               <View style={styles.person}>
                 {/* The amount shares the name's line so the tags and the bar below get the full width. */}
                 <View style={styles.nameLine}>
-                  <Text style={[styles.name, styles.grow]}>{m.name}</Text>
+                  <Text style={[styles.name, styles.grow]}>{m.isOwner ? 'You' : m.name}</Text>
                   <Money value={summary.balances[m.id] ?? 0} signed settled={summary.settled} />
                 </View>
                 {m.isOwner || m.isPotHolder ? (
                   <View style={styles.tags}>
-                    {m.isOwner ? <Text style={styles.tag}>Owner</Text> : null}
+                    {m.isOwner ? <Text style={text.small}>{m.name}</Text> : null}
                     {m.isPotHolder ? <Text style={[styles.tag, styles.tagTreasurer]}>Treasurer</Text> : null}
                   </View>
                 ) : null}
@@ -448,7 +448,7 @@ const styles = StyleSheet.create({
   item: { borderBottomWidth: 1, borderBottomColor: colors.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: 10 },
   main: { flex: 1, gap: space.xs },
-  tags: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
+  tags: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
   tag: {
     fontFamily: fontFamily.bold,
     fontSize: 12,

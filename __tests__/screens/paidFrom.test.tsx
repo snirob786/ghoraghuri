@@ -126,8 +126,9 @@ describe('the expense list', () => {
   it('says where a treasurer\'s payment came from', async () => {
     const { show } = await trip();
     await show(<Expenses />);
-    expect(screen.getByText(/Nirob paid from treasure · shared by 2/)).toBeTruthy();
-    expect(screen.getByText(/Nirob paid as advance · shared by 2/)).toBeTruthy();
+    // Nirob owns the phone, so the list says "You".
+    expect(screen.getByText(/You paid from treasure · shared by 2/)).toBeTruthy();
+    expect(screen.getByText(/You paid as advance · shared by 2/)).toBeTruthy();
     // Anyone else simply paid.
     expect(screen.getByText(/^Ayon paid · shared by 2/)).toBeTruthy();
   });

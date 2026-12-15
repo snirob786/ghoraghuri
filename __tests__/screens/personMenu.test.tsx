@@ -56,6 +56,8 @@ describe('a person page', () => {
     await show(<Person />);
     expect(screen.getByLabelText('Total paid ৳6,500')).toBeTruthy();
     expect(screen.getByLabelText('Advance (paid sellers themselves) ৳6,500')).toBeTruthy();
+    // The owner's own page speaks to them.
+    expect(screen.getByText('Your own money, kept apart from the tour')).toBeTruthy();
   });
 
   it('for the treasurer, the balance is paid in, less their share, less the treasure cash they hold', async () => {
