@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
-import { Share, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import RNFS from 'react-native-fs';
 import RNShare from 'react-native-share';
 import { captureRef } from 'react-native-view-shot';
@@ -248,18 +248,6 @@ describe('Share summary', () => {
     service.recordPayment(t.id, sagar, me, 100000, '2026-12-21');
     const done = formatTourText(service.tourSummary(t.id), 'Sajek', '20–21 Dec', 'summary');
     expect(done).toContain('Sagar Da: paid ৳0 · cost ৳1,000 · settled');
-  });
-
-  it('has its own Share summary button', async () => {
-    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
-    const { service, tour, show } = await rangamati();
-    await show(<Overview />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Share summary' }));
-    const sent = share.mock.calls[0][0].message ?? '';
-    const dates = sent.split('\n')[0].split(' · ')[1];
-    expect(sent).toBe(formatTourText(service.tourSummary(tour.id), 'Rangamati 2026', dates, 'summary'));
-    expect(sent).toContain('Nirob: paid ৳9,970 · cost ৳4,870 · +৳3,400');
-    share.mockRestore();
   });
 });
 

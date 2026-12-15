@@ -56,13 +56,10 @@ export function ShareBar({ getText, onShareImage }: Props) {
   return (
     <View style={styles.wrap}>
       {onShareImage ? <Button title="Share as image" variant="teal" onPress={onShareImage} /> : null}
+      {/* Both send the full details; one text everyone gets beats choosing between versions. */}
       <View style={styles.row}>
         <Button title="Share" variant={onShareImage ? 'outline' : 'teal'} style={styles.btn} onPress={() => share('full')} />
-        <Button title="Share summary" variant="outline" style={styles.btn} onPress={() => share('summary')} />
-      </View>
-      <View style={styles.row}>
-        <Button title="Copy details" variant="outline" style={styles.btn} onPress={() => copy('full')} />
-        <Button title="Copy short version" variant="outline" style={styles.btn} onPress={() => copy('short')} />
+        <Button title="Copy" variant="outline" style={styles.btn} onPress={() => copy('full')} />
       </View>
       <View accessibilityLiveRegion="polite">
         {copied && <Text style={styles.copied}>Copied</Text>}

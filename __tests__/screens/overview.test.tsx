@@ -400,7 +400,7 @@ describe('Share bar', () => {
     const tour = seedBandarban(service);
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    const text = (mode: 'short' | 'full') =>
+    const text = (mode: 'full') =>
       formatTourText(service.tourSummary(tour.id), 'Bandarban', formatDateRange(tour.startDate, tour.endDate), mode);
     return { text };
   }
@@ -409,7 +409,7 @@ describe('Share bar', () => {
     jest.useFakeTimers();
     try {
       const { text } = await shown();
-      await fireEvent.press(screen.getByRole('button', { name: 'Copy details' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Copy' }));
       await act(async () => {}); // flush the awaited copy before reading the label
       expect(Clipboard.setString).toHaveBeenCalledWith(text('full'));
       expect(Clipboard.setString).toHaveBeenCalledWith(expect.stringContaining('Expenses'));
@@ -421,11 +421,10 @@ describe('Share bar', () => {
     }
   });
 
-  it('copies the short version', async () => {
-    const { text } = await shown();
-    await fireEvent.press(screen.getByRole('button', { name: 'Copy short version' }));
-    expect(Clipboard.setString).toHaveBeenCalledWith(text('short'));
-    expect(text('short')).not.toContain('Expenses');
+  it('offers three choices only: Share as image, Share and Copy', async () => {
+    await shown();
+    for (const name of ['Share as image', 'Share', 'Copy']) expect(screen.getByRole('button', { name })).toBeTruthy();
+    for (const name of ['Share summary', 'Copy details', 'Copy short version']) expect(screen.queryByRole('button', { name })).toBeNull();
   });
 
   it('makes Share as image the main button; the text shares and copies are secondary', async () => {
@@ -433,9 +432,7 @@ describe('Share bar', () => {
     const bg = (name: string) => StyleSheet.flatten(screen.getByRole('button', { name }).props.style).backgroundColor;
     expect(bg('Share as image')).toBe(colors.teal);
     expect(bg('Share')).toBe('transparent');
-    expect(bg('Share summary')).toBe('transparent');
-    expect(bg('Copy details')).toBe('transparent');
-    expect(bg('Copy short version')).toBe('transparent');
+    expect(bg('Copy')).toBe('transparent');
   });
 
   it('shares the full text', async () => {
@@ -449,7 +446,7 @@ describe('Share bar', () => {
   it('shows a readable error when the clipboard rejects', async () => {
     (Clipboard.setString as jest.Mock).mockImplementationOnce(() => { throw new Error('denied'); });
     await shown();
-    await fireEvent.press(screen.getByRole('button', { name: 'Copy details' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Copy' }));
     expect(screen.getByText('Could not copy. Please try again.')).toBeTruthy();
     expect(screen.queryByText('Copied')).toBeNull();
   });
