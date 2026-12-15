@@ -8,7 +8,7 @@ import { useTourService } from '../providers/providers';
 import { dayLabel } from '../features/expenses/dates';
 import { paymentLine } from '../features/expenses/paymentLine';
 import { Receipt, ShoppingBag } from 'lucide-react-native';
-import { AddMenu } from '../ui/AddMenu';
+import { AddMenu, useAddButtonScroll } from '../ui/AddMenu';
 import { paidFromOf } from '../money/balances';
 import { dueOf } from '../money/payments';
 import type { TourSummary } from '../services/tourService';
@@ -47,6 +47,7 @@ function groupByDay(expenses: Expense[]): { date: string; items: Expense[] }[] {
 
 export default function Expenses() {
   const router = useRouter();
+  const fab = useAddButtonScroll();
   const service = useTourService();
   const { id, category, at } = useLocalSearchParams<{ id: string; category?: string; at?: string }>();
   const [data, setData] = useState<Loaded | null>(null);
@@ -114,7 +115,7 @@ export default function Expenses() {
   return (
     <View style={styles.screen}>
       {header}
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} onScroll={fab.onScroll} scrollEventThrottle={32}>
         <SummaryPanel>
           <Figures
             items={[
@@ -171,6 +172,8 @@ export default function Expenses() {
         ))}
       </ScrollView>
       <AddMenu
+        compact={fab.compact}
+        hidden={fab.hidden}
         options={[
           {
             key: 'expense', title: 'Shared expense', icon: Receipt,

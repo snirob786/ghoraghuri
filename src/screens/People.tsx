@@ -7,7 +7,7 @@ import { useTourService } from '../providers/providers';
 import { balanceWords, personalMoneyText, summaryFigures } from '../summary/format';
 import { MAX_MEMBERS, MemberHasBalanceError, type TourSummary } from '../services/tourService';
 import { colors, fontFamily, fontSize, minTap, radius, space, tabular, text } from '../theme/tokens';
-import { AddMenu } from '../ui/AddMenu';
+import { AddMenu, useAddButtonScroll } from '../ui/AddMenu';
 import { Avatar } from '../ui/Avatar';
 import { OwesBar } from '../ui/OwesBar';
 import { Button } from '../ui/Button';
@@ -25,6 +25,7 @@ const errorMessage = (e: unknown) => (e instanceof Error ? e.message : 'Somethin
 
 export default function People() {
   const router = useRouter();
+  const fab = useAddButtonScroll();
   const service = useTourService();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [summary, setSummary] = useState<TourSummary | null>(null);
@@ -152,7 +153,7 @@ export default function People() {
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
     <ScreenHeader eyebrow={tourName} title="People" />
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" onScroll={fab.onScroll} scrollEventThrottle={32}>
       <View style={styles.summary} accessibilityLabel={`Tour summary: total cost ${formatTaka(figures.cost)}, total paid ${formatTaka(figures.collected)}, treasure ${formatTaka(figures.cash)}`}>
         <Text style={styles.summaryTitle}>Tour summary</Text>
         <View style={styles.tiles}>
@@ -385,6 +386,8 @@ export default function People() {
     </ScrollView>
     {/* Adding a person is the form at the top; the + button adds money and costs for the group. */}
     <AddMenu
+      compact={fab.compact}
+      hidden={fab.hidden}
       options={[
         {
           key: 'treasure', title: 'Add to treasure', icon: HandCoins,

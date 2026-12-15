@@ -19,7 +19,7 @@ import {
   type TextMode,
 } from '../summary/format';
 import { colors, fontFamily, fontSize, inset, radius, space, text } from '../theme/tokens';
-import { AddMenu } from '../ui/AddMenu';
+import { AddMenu, useAddButtonScroll } from '../ui/AddMenu';
 import { ChartCard, DailyChart, GistSummary, PeopleChart } from '../ui/Gist';
 import { buildLedger, spendingByDay } from '../summary/ledger';
 import { Button } from '../ui/Button';
@@ -46,11 +46,15 @@ export default function Overview() {
   const [journey, setJourney] = useState<Tour | null>(null);
   const [packing, setPacking] = useState({ packed: 0, total: 0 });
   const snackbar = useSnackbar();
-  // Once content slides under the header, the header lifts and the expense button folds to a plus.
+  // Once content slides under the header, the header lifts; the + button folds, and steps aside while scrolling down.
   const [scrolled, setScrolled] = useState(false);
+  const fab = useAddButtonScroll();
   // Asks first when marking the tour not started would turn spending from the treasure back into advances.
   const [confirmNotStarted, setConfirmNotStarted] = useState(false);
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => setScrolled(e.nativeEvent.contentOffset.y > 4);
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    setScrolled(e.nativeEvent.contentOffset.y > 4);
+    fab.onScroll(e);
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -323,7 +327,8 @@ export default function Overview() {
       </ScrollView>
       {empty ? null : (
         <AddMenu
-          compact={scrolled}
+          compact={fab.compact}
+          hidden={fab.hidden}
           options={[
             {
               key: 'expense', title: 'Shared expense', icon: Receipt,

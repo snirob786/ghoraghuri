@@ -14,7 +14,7 @@ import { useTourService } from '../providers/providers';
 import type { TourSummary } from '../services/tourService';
 import { balanceLines, ownerSentence, ownerSentenceText, personalMoneyText, visiblePots, whoPays } from '../summary/format';
 import { colors, fontFamily, fontSize, minTap, radius, space, tabular, text } from '../theme/tokens';
-import { AddMenu } from '../ui/AddMenu';
+import { AddMenu, useAddButtonScroll } from '../ui/AddMenu';
 import { Button } from '../ui/Button';
 import { FieldMessage } from '../ui/FieldMessage';
 import { Icon } from '../ui/Icon';
@@ -32,6 +32,7 @@ const KIND: Record<ExpensePayment['kind'], string> = { advance: 'Advance', balan
 /** Everything about one person on one tour. Their figures live here and are never in the shared text. */
 export default function Person() {
   const router = useRouter();
+  const fab = useAddButtonScroll();
   const service = useTourService();
   const insets = useSafeAreaInsets();
   const { id, memberId } = useLocalSearchParams<{ id: string; memberId: string }>();
@@ -164,7 +165,7 @@ export default function Person() {
   return (
     <View style={styles.screen}>
       <ScreenHeader title={member.name} subtitle={subtitle} onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={{ paddingBottom: space.xl + insets.bottom + (member.removed ? 0 : 72) }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: space.xl + insets.bottom + (member.removed ? 0 : 72) }} onScroll={fab.onScroll} scrollEventThrottle={32}>
         <SummaryPanel>
           <SummaryHeadline>{headline}</SummaryHeadline>
           <Figures
@@ -320,7 +321,7 @@ export default function Person() {
           </Section>
         ) : null}
       </ScrollView>
-      {member.removed ? null : <AddMenu options={addOptions} accessibilityLabel={`Add for ${member.name}`} />}
+      {member.removed ? null : <AddMenu compact={fab.compact} hidden={fab.hidden} options={addOptions} accessibilityLabel={`Add for ${member.name}`} />}
     </View>
   );
 }

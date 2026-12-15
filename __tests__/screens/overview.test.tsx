@@ -213,6 +213,11 @@ describe('Overview', () => {
     await act(async () => {
       fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { y: 300, x: 0 }, contentSize: { height: 2000, width: 400 }, layoutMeasurement: { height: 800, width: 400 } } });
     });
+    // Scrolling down moves the button out of the way; scrolling back up brings it back as a plus.
+    expect(screen.queryByRole('button', { name: 'Add menu' })).toBeNull();
+    await act(async () => {
+      fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { y: 200, x: 0 }, contentSize: { height: 2000, width: 400 }, layoutMeasurement: { height: 800, width: 400 } } });
+    });
     expect(screen.queryByText('+ Add')).toBeNull();
     expect(screen.getByRole('button', { name: 'Add menu' })).toBeTruthy();
     const header = StyleSheet.flatten(screen.getByTestId('screen-header').props.style);
