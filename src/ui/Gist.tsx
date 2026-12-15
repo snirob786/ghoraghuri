@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
 import { formatTaka } from '../money/taka';
@@ -170,7 +170,8 @@ export function DailyChart({ days, startDay }: { days: { date: string; out: Pais
   const columns = days.map((d, i) => {
     const startsHere = startDay !== null && d.date >= startDay && (i === 0 || days[i - 1].date < startDay);
     return (
-      <View key={d.date} style={[styles.columnWrap, fits && styles.fill]}>
+      // The start line is its own item in the row: sharing a column's flexible slot squeezed that day's column.
+      <Fragment key={d.date}>
         {startsHere ? (
           <View style={styles.startLine}>
             <Text style={styles.startText}>Tour starts</Text>
@@ -181,9 +182,9 @@ export function DailyChart({ days, startDay }: { days: { date: string; out: Pais
           <View style={styles.columnArea}>
             <View style={[styles.columnFill, { height: `${Math.max(3, (d.out / max) * 100)}%` }]} />
           </View>
-          <Text style={styles.dayLabel}>{shortDay(d.date)}</Text>
+          <Text style={styles.dayLabel} numberOfLines={1}>{shortDay(d.date)}</Text>
         </View>
-      </View>
+      </Fragment>
     );
   });
   return (
@@ -234,7 +235,6 @@ const styles = StyleSheet.create({
   bar: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 6, backgroundColor: colors.teal },
   tick: { position: 'absolute', top: -3, bottom: -3, width: 2, marginLeft: -1, backgroundColor: colors.forest },
   columns: { alignItems: 'flex-end', gap: space.sm, paddingTop: space.sm },
-  columnWrap: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   column: { width: 40, alignItems: 'center', gap: 4 },
   fill: { flex: 1, width: undefined },
   fitRow: { flexDirection: 'row' },
