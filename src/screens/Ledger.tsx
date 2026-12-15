@@ -24,7 +24,7 @@ const VIEWS: { key: View_; label: string }[] = [
 ];
 
 /**
- * The tour's money in detail. The balance sheet puts জমা (money in) and খরচ (money out) side by side, in the order it
+ * The tour's money in detail. The balance sheet puts money in and money out side by side, in the order it
  * happened; the other views narrow it to the treasure, the advances people paid themselves, or what sellers are still owed.
  */
 export default function Ledger() {
@@ -70,8 +70,8 @@ export default function Ledger() {
         {view === 'all' ? (
           <Totals
             items={[
-              { bn: 'জমা', label: 'Money in', value: ledger.in, color: colors.gets },
-              { bn: 'খরচ', label: 'Money out', value: ledger.out },
+              { label: 'Money in', value: ledger.in, color: colors.gets },
+              { label: 'Money out', value: ledger.out },
               { label: 'In − out = treasure', value: ledger.cash },
             ]}
           />
@@ -146,8 +146,8 @@ export default function Ledger() {
           <View style={styles.list}>
             <View style={styles.tableHead} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <Text style={[styles.headText, styles.grow]}>Date and item</Text>
-              <Text style={[styles.headText, styles.col]}>জমা In</Text>
-              <Text style={[styles.headText, styles.col]}>খরচ Out</Text>
+              <Text style={[styles.headText, styles.col]}>In</Text>
+              <Text style={[styles.headText, styles.col]}>Out</Text>
             </View>
             {rows.length === 0 ? <Text style={styles.empty}>Nothing here yet.</Text> : null}
             {rows.map((e) => (
@@ -190,12 +190,11 @@ export default function Ledger() {
   );
 }
 
-function Totals({ items }: { items: { bn?: string; label: string; value: Paisa; color?: string }[] }) {
+function Totals({ items }: { items: { label: string; value: Paisa; color?: string }[] }) {
   return (
     <View style={styles.totals}>
       {items.map((t) => (
         <View key={t.label} accessible accessibilityLabel={`${t.label} ${formatTaka(t.value)}`} style={styles.total}>
-          {t.bn ? <Text style={styles.totalBn}>{t.bn}</Text> : null}
           <Text style={text.small}>{t.label}</Text>
           <Text style={[styles.totalValue, t.color ? { color: t.color } : null]}>
             {`${t.value < 0 ? '−' : ''}${formatTaka(Math.abs(t.value))}`}
@@ -214,7 +213,6 @@ const styles = StyleSheet.create({
     flexGrow: 1, flexBasis: '30%', padding: space.md, borderRadius: radius.card, backgroundColor: colors.surface,
     borderWidth: 1, borderColor: colors.line, gap: 2,
   },
-  totalBn: { fontFamily: fontFamily.bengaliBold, fontSize: fontSize.body, color: colors.forest },
   totalValue: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body, color: colors.forest, ...tabular },
   notes: { paddingHorizontal: space.lg, paddingVertical: space.sm, gap: space.sm },
   shortBlock: { gap: space.xs },

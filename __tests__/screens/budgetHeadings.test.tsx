@@ -150,7 +150,7 @@ describe('the tour heading leads with the tour balance, paid and total cost', ()
 
 const noop = () => {};
 
-describe('the gist leads with the treasure, then জমা and খরচ', () => {
+describe('the gist leads with the treasure, then money in and out', () => {
   // ৳10,000 came in (৳3,000 into the treasure, ৳7,000 as advances); ৳8,000 went out; ৳9,000 of ৳17,000 is still due.
   const panel = (cash: number, onTreasure = noop, onSheet = noop) =>
     render(<GistSummary cash={cash} moneyIn={1000000} moneyOut={800000} cost={1700000} due={900000} onTreasure={onTreasure} onSheet={onSheet} />);
@@ -175,10 +175,12 @@ describe('the gist leads with the treasure, then জমা and খরচ', () =>
     expect(StyleSheet.flatten(screen.getByText('−৳8,270').props.style).color).toBe(colors.owesOnTeal);
   });
 
-  it('shows জমা and খরচ, and the paid and due stretches of the cost', async () => {
+  it('shows Money in and Money out in English only, and the paid and due stretches of the cost', async () => {
     await panel(200000);
-    expect(screen.getByText('জমা')).toBeTruthy();
-    expect(screen.getByText('খরচ')).toBeTruthy();
+    expect(screen.getByText('Money in')).toBeTruthy();
+    expect(screen.getByText('Money out')).toBeTruthy();
+    // Bengali letters, not the ৳ sign: the app reads in plain English for everyone.
+    expect(screen.queryAllByText(/[\u0980-\u09F2\u09F4-\u09FF]/)).toHaveLength(0);
     expect(screen.getByLabelText('Money in ৳10,000')).toBeTruthy();
     expect(screen.getByLabelText('Money out ৳8,000')).toBeTruthy();
     expect(screen.getByText('Paid ৳8,000')).toBeTruthy();
@@ -186,7 +188,7 @@ describe('the gist leads with the treasure, then জমা and খরচ', () =>
     expect(screen.getByText('of ৳17,000 total')).toBeTruthy();
   });
 
-  it('opens the treasure from the figure, and the balance sheet from জমা or খরচ', async () => {
+  it('opens the treasure from the figure, and the balance sheet from money in or out', async () => {
     const onTreasure = jest.fn();
     const onSheet = jest.fn();
     await panel(200000, onTreasure, onSheet);
