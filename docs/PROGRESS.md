@@ -2,7 +2,7 @@
 
 What is built, what is not, and what is next. Update this file in the same change that ships a feature.
 
-Last updated: 2026-11-23. Branch of record: `develop`. Stack: bare React Native CLI, TypeScript, SQLite on the phone, Android first. No account, no server.
+Last updated: 2026-12-15. Branch of record: `develop`. Stack: bare React Native CLI, TypeScript, SQLite on the phone, Android first. No account, no server.
 
 Legend: ✅ done · 🟡 partly done · ⬜ not started
 
@@ -50,7 +50,8 @@ Legend: ✅ done · 🟡 partly done · ⬜ not started
 | Brand look: teal, marigold, sand, soft header wash | ✅ | No blur by choice |
 | Copy and share tour text (totals only) | ✅ | No individual figures sent |
 | Activity log screen | ✅ | |
-| Backup and restore (export text, import with checks) | ✅ | |
+| Backup and restore (export a .json file, restore from a file or pasted text, with checks) | ✅ | File picker: @react-native-documents/picker 10.1.7 |
+| Android Google backup (Auto Backup) | ✅ | Database only (25 MB cap); photos go along only on phone-to-phone transfer. Restore not yet tested |
 
 ## Hardening
 
@@ -60,9 +61,9 @@ Legend: ✅ done · 🟡 partly done · ⬜ not started
 | Safe ids and JSON-object activity values in backups | ✅ | |
 | Defensive parsing of activity snapshots | ✅ | |
 | Router params: path id wins over query | ✅ | |
-| Reject `__proto__` / `constructor` ids in backups | ⬜ | From the second security review |
+| Reject `__proto__` / `constructor` ids in backups | ✅ | |
 | Validate fields inside activity values per entity type | ⬜ | Needs a crafted backup to exploit |
-| Real release signing (private keystore, not the debug key) | ⬜ | Required before any distribution |
+| Real release signing (private keystore, not the debug key) | 🟡 | build.gradle reads GHORAGHURI_UPLOAD_* from ~/.gradle/gradle.properties; keystore not created yet, so release still falls back to the debug key |
 
 ## Build and device checks
 
@@ -74,7 +75,7 @@ Legend: ✅ done · 🟡 partly done · ⬜ not started
 | Category tap, View all and Settle card tapped on a phone | ⬜ | Covered by Jest only |
 | Launcher icon and cold-start screen seen on a phone | ⬜ | Icon resources changed 2026-11-23 |
 | Faster builds | 🟡 | Gradle tuned. JS bundling is still about 55 s per release build: React Native always passes `--reset-cache` |
-| 32-bit phone, emulator and store builds | ⬜ | arm64 is the default: pass `-PreactNativeArchitectures=...` for others |
+| Play Store App Bundle | ✅ | `./gradlew bundleRelease`: armeabi-v7a, arm64-v8a, x86_64; target API 36; 64-bit libraries 16 KB aligned; no INTERNET permission. Local phone builds pass `-PreactNativeArchitectures=arm64-v8a` |
 | README matches the bare React Native setup | ⬜ | It still describes Expo, Expo Go and EAS |
 
 ## Not started

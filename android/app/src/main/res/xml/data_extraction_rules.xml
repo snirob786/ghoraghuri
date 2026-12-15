@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+. Cloud backup is capped at 25 MB per app and stops entirely above it, so it keeps only the SQLite database (all tours). Photos go along only on a direct phone-to-phone transfer, which has no cap. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="database" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="." />
+        <include domain="file" path="photos/" />
+    </device-transfer>
+</data-extraction-rules>

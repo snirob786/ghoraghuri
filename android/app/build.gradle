@@ -94,15 +94,23 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // Upload key for Play. Path and passwords live in ~/.gradle/gradle.properties, never in this repo.
+        if (project.hasProperty('GHORAGHURI_UPLOAD_STORE_FILE')) {
+            release {
+                storeFile file(GHORAGHURI_UPLOAD_STORE_FILE)
+                storePassword GHORAGHURI_UPLOAD_STORE_PASSWORD
+                keyAlias GHORAGHURI_UPLOAD_KEY_ALIAS
+                keyPassword GHORAGHURI_UPLOAD_KEY_PASSWORD
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // Without the upload key this falls back to the debug key, which Play rejects: fine for phone tests only.
+            signingConfig signingConfigs.findByName('release') ?: signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }

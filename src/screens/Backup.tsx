@@ -1,8 +1,12 @@
 import Clipboard from '@react-native-clipboard/clipboard';
+import { errorCodes, isErrorWithCode, pick, types } from '@react-native-documents/picker';
+import RNFS from 'react-native-fs';
+import Share from 'react-native-share';
 import { useRouter } from '../navigation/router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BackupError, exportAll, importAll } from '../backup/backup';
+import { todayIso } from '../features/expenses/dates';
 import { useDb } from '../providers/providers';
 import { colors, fontFamily, fontSize, minTap, radius, space, text } from '../theme/tokens';
 import { Button } from '../ui/Button';
@@ -45,22 +49,43 @@ export default function Backup() {
     setExportError('');
     setCopied(false);
     try {
-      await Share.share({ message: exportAll(db) });
+      const path = `${RNFS.CachesDirectoryPath}/ghoraghuri-backup-${todayIso()}.json`;
+      await RNFS.writeFile(path, exportAll(db), 'utf8');
+      await Share.open({ url: `file://${path}`, type: 'application/json', failOnCancel: false });
     } catch {
       setExportError('Could not open share. Please try again.');
     }
   }
 
-  // Restore is synchronous (one db transaction), so a second tap cannot overlap the first and needs no guard.
-  function restore() {
-    if (!pasted.trim()) return;
+  // importAll is synchronous (one db transaction), so a second restore cannot overlap the first and needs no guard.
+  function restoreText(json: string): boolean {
     try {
-      const { tours, skipped, unreadable } = importAll(db, pasted);
+      const { tours, skipped, unreadable } = importAll(db, json);
       setResult({ kind: 'ok', tours, skipped, unreadable });
-      if (tours > 0) setPasted('');
+      return tours > 0;
     } catch (e) {
       setResult({ kind: 'error', message: e instanceof BackupError ? e.message : 'Could not restore this backup. Nothing was changed.' });
+      return false;
     }
+  }
+
+  function restore() {
+    if (pasted.trim() && restoreText(pasted)) setPasted('');
+  }
+
+  async function restoreFile() {
+    setResult(null);
+    let json: string;
+    try {
+      // Any type: file managers and chat apps often label .json files as text or octet-stream; importAll checks the content.
+      const [file] = await pick({ type: [types.allFiles] });
+      json = await RNFS.readFile(file.uri, 'utf8');
+    } catch (e) {
+      if (isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED) return;
+      setResult({ kind: 'error', message: 'Could not open that file. Nothing was changed.' });
+      return;
+    }
+    restoreText(json);
   }
 
   return (
@@ -68,7 +93,7 @@ export default function Backup() {
       <ScreenHeader title="Backup" onBack={() => router.back()} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={text.body}>
-          Your trips are stored only on this phone. Export a backup now and then so a lost phone doesn't lose them.
+          Your trips are stored only on this phone. Export a backup file now and then and keep it somewhere safe, like Google Drive, so a lost phone doesn't lose them.
         </Text>
         <Text style={text.small}>Notes and packing lists are saved in the backup. Photos are not: they stay on this phone only.</Text>
 
@@ -85,8 +110,10 @@ export default function Backup() {
           Restore from backup
         </Text>
         <Text style={text.small}>
-          Paste the backup text here. Trips already on this phone are left as they are.
+          Choose a backup file you exported. Trips already on this phone are left as they are.
         </Text>
+        <Button title="Choose backup file" variant="teal" onPress={() => void restoreFile()} />
+        <Text style={text.small}>Or paste the backup text:</Text>
         <TextInput
           accessibilityLabel="Backup text"
           value={pasted}
@@ -101,7 +128,7 @@ export default function Backup() {
           autoCorrect={false}
           style={styles.input}
         />
-        <Button title="Restore" variant="teal" disabled={!pasted.trim()} onPress={restore} />
+        <Button title="Restore" variant="outline" disabled={!pasted.trim()} onPress={restore} />
 
         <View accessibilityLiveRegion="polite" style={styles.results}>
           {result?.kind === 'ok' ? (
