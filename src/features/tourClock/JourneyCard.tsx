@@ -55,7 +55,8 @@ export function JourneyCard({
         <Text style={text.small}>{detail}</Text>
       </View>
       <Button title={action.title} variant="outline" onPress={action.onPress} />
-      {tour.startedAt ? (
+      {/* Only while running: a finished tour is resumed, not un-started. */}
+      {tour.startedAt && kind === 'running' ? (
         <Button
           title="Mark as not started"
           variant="quiet"

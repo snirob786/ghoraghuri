@@ -14,7 +14,7 @@ import { useTourService } from '../providers/providers';
 import type { TourSummary } from '../services/tourService';
 import { balanceLines, ownerSentence, ownerSentenceText, personalMoneyText, visiblePots, whoPays } from '../summary/format';
 import { colors, fontFamily, fontSize, minTap, radius, space, tabular, text } from '../theme/tokens';
-import { AddMenu } from '../ui/AddMenu';
+import { AddMenu, useAddButtonScroll } from '../ui/AddMenu';
 import { Button } from '../ui/Button';
 import { FieldMessage } from '../ui/FieldMessage';
 import { Icon } from '../ui/Icon';
@@ -32,6 +32,7 @@ const KIND: Record<ExpensePayment['kind'], string> = { advance: 'Advance', balan
 /** Everything about one person on one tour. Their figures live here and are never in the shared text. */
 export default function Person() {
   const router = useRouter();
+  const fab = useAddButtonScroll();
   const service = useTourService();
   const insets = useSafeAreaInsets();
   const { id, memberId } = useLocalSearchParams<{ id: string; memberId: string }>();
@@ -164,7 +165,7 @@ export default function Person() {
   return (
     <View style={styles.screen}>
       <ScreenHeader title={member.name} subtitle={subtitle} onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={{ paddingBottom: space.xl + insets.bottom + (member.removed ? 0 : 72) }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: space.xl + insets.bottom + (member.removed ? 0 : 72) }} onScroll={fab.onScroll} scrollEventThrottle={32}>
         <SummaryPanel>
           <SummaryHeadline>{headline}</SummaryHeadline>
           <Figures
@@ -175,17 +176,16 @@ export default function Person() {
           />
         </SummaryPanel>
 
-        <Section title="Paid and cost">
+        {/* Total paid and tour cost are in the summary above; this splits the paid part. */}
+        <Section title={member.isOwner ? 'How you paid' : 'How they paid'}>
           <Line label="Advance (paid sellers themselves)" value={advance} />
           <Line label="Into treasure" value={intoTreasure} />
-          <Line label="Paid in total" value={totalPaid} strong />
-          <Line label="Tour cost (their share)" value={b.share} strong />
         </Section>
 
         <View style={styles.personalLink}>
           <ListRow
             title="Personal money and spending"
-            subtitle={personalLine ?? 'Their own money, kept apart from the tour'}
+            subtitle={personalLine ?? `${member.isOwner ? 'Your' : 'Their'} own money, kept apart from the tour`}
             accessibilityLabel={`Personal money and spending${personalLine ? `, ${personalLine}` : ''}`}
             left={<Icon icon={PiggyBank} size={20} color={colors.teal} />}
             right={<Icon icon={ChevronRight} color={colors.muted} />}
@@ -320,17 +320,17 @@ export default function Person() {
           </Section>
         ) : null}
       </ScrollView>
-      {member.removed ? null : <AddMenu options={addOptions} accessibilityLabel={`Add for ${member.name}`} />}
+      {member.removed ? null : <AddMenu compact={fab.compact} hidden={fab.hidden} options={addOptions} accessibilityLabel={`Add for ${member.name}`} />}
     </View>
   );
 }
 
 /** One plain figure in a section, unsigned; the totals are bold. */
-function Line({ label, value, strong = false }: { label: string; value: Paisa; strong?: boolean }) {
+function Line({ label, value }: { label: string; value: Paisa }) {
   return (
     <View accessible accessibilityLabel={`${label} ${formatTaka(value)}`} style={styles.line}>
-      <Text style={[styles.lineLabel, strong && styles.lineStrong]}>{label}</Text>
-      <Text style={[styles.lineValue, strong && styles.lineStrong]}>{formatTaka(value)}</Text>
+      <Text style={styles.lineLabel}>{label}</Text>
+      <Text style={styles.lineValue}>{formatTaka(value)}</Text>
     </View>
   );
 }
@@ -370,7 +370,6 @@ const styles = StyleSheet.create({
   },
   lineLabel: { ...text.body, flex: 1 },
   lineValue: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.forest, ...tabular },
-  lineStrong: { fontFamily: fontFamily.extrabold },
   totalLabel: { ...text.body, flex: 1, fontFamily: fontFamily.extrabold },
   sumNote: { ...text.small, paddingHorizontal: space.lg, paddingVertical: space.sm },
   short: { color: colors.owes },

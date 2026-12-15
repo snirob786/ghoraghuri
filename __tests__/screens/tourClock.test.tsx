@@ -76,6 +76,8 @@ it('starts, stops, resumes and un-starts from the tour page, with undo', async (
   expect(screen.getByText('Started 8 Dec 2026, 4:40 AM')).toBeTruthy();
   await press('Stop now');
   expect(service.getTour(id)!.stoppedAt).toBeTruthy();
+  // A finished tour offers Resume only; undoing the start of a whole trip would make no sense there.
+  expect(screen.queryByRole('button', { name: 'Mark as not started' })).toBeNull();
   await press('Resume tour');
   expect(service.getTour(id)!.stoppedAt).toBeNull();
 

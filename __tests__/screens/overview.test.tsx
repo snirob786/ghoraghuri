@@ -10,7 +10,8 @@ import { TabIcon, TabLabel } from '../../src/ui/TabItem';
 import { Wallet } from 'lucide-react-native';
 import { Share, StyleSheet } from 'react-native';
 import { formatTourText, treasureLeft, tourMoney } from '../../src/summary/format';
-import { formatDateRange } from '../../src/ui/formatDate';
+import { formatDateRange, formatDateTime } from '../../src/ui/formatDate';
+import { describeActivity } from '../../src/features/activity/describe';
 import { formatTaka } from '../../src/money/taka';
 import { colors, fontFamily } from '../../src/theme/tokens';
 import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
@@ -213,6 +214,11 @@ describe('Overview', () => {
     await act(async () => {
       fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { y: 300, x: 0 }, contentSize: { height: 2000, width: 400 }, layoutMeasurement: { height: 800, width: 400 } } });
     });
+    // Scrolling down moves the button out of the way; scrolling back up brings it back as a plus.
+    expect(screen.queryByRole('button', { name: 'Add menu' })).toBeNull();
+    await act(async () => {
+      fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { y: 200, x: 0 }, contentSize: { height: 2000, width: 400 }, layoutMeasurement: { height: 800, width: 400 } } });
+    });
     expect(screen.queryByText('+ Add')).toBeNull();
     expect(screen.getByRole('button', { name: 'Add menu' })).toBeTruthy();
     const header = StyleSheet.flatten(screen.getByTestId('screen-header').props.style);
@@ -244,7 +250,7 @@ describe('Overview', () => {
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
     expect(screen.getByText('Needs a payer')).toBeTruthy();
-    expect(screen.getByText(/Tea stall/)).toBeTruthy();
+    expect(screen.getByText('Tea stall')).toBeTruthy();
     expect(screen.getByText('Balances do not add up by ৳10')).toBeTruthy();
     expect(screen.getByRole('alert')).toBeTruthy();
   });
@@ -389,13 +395,29 @@ describe('Overview', () => {
   });
 });
 
+describe('Activity log row', () => {
+  it('shows the latest change, so the row says something before it is opened', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    const latest = service.listActivity(tour.id).at(-1)!;
+    const sentence = describeActivity(latest, service.tourSummary(tour.id).members);
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    const row = screen.getByRole('button', { name: /^Activity log, latest: / });
+    expect(row.props.accessibilityLabel).toBe(`Activity log, latest: ${sentence}, ${formatDateTime(latest.at)}`);
+    expect(screen.getByText(`${sentence} · ${formatDateTime(latest.at)}`)).toBeTruthy();
+    await fireEvent.press(row);
+    expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/activity`);
+  });
+});
+
 describe('Share bar', () => {
   async function shown() {
     const { service, ui } = await setup();
     const tour = seedBandarban(service);
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
-    const text = (mode: 'short' | 'full') =>
+    const text = (mode: 'full') =>
       formatTourText(service.tourSummary(tour.id), 'Bandarban', formatDateRange(tour.startDate, tour.endDate), mode);
     return { text };
   }
@@ -404,7 +426,7 @@ describe('Share bar', () => {
     jest.useFakeTimers();
     try {
       const { text } = await shown();
-      await fireEvent.press(screen.getByRole('button', { name: 'Copy details' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Copy' }));
       await act(async () => {}); // flush the awaited copy before reading the label
       expect(Clipboard.setString).toHaveBeenCalledWith(text('full'));
       expect(Clipboard.setString).toHaveBeenCalledWith(expect.stringContaining('Expenses'));
@@ -416,11 +438,10 @@ describe('Share bar', () => {
     }
   });
 
-  it('copies the short version', async () => {
-    const { text } = await shown();
-    await fireEvent.press(screen.getByRole('button', { name: 'Copy short version' }));
-    expect(Clipboard.setString).toHaveBeenCalledWith(text('short'));
-    expect(text('short')).not.toContain('Expenses');
+  it('offers three choices only: Share as image, Share and Copy', async () => {
+    await shown();
+    for (const name of ['Share as image', 'Share', 'Copy']) expect(screen.getByRole('button', { name })).toBeTruthy();
+    for (const name of ['Share summary', 'Copy details', 'Copy short version']) expect(screen.queryByRole('button', { name })).toBeNull();
   });
 
   it('makes Share as image the main button; the text shares and copies are secondary', async () => {
@@ -428,9 +449,7 @@ describe('Share bar', () => {
     const bg = (name: string) => StyleSheet.flatten(screen.getByRole('button', { name }).props.style).backgroundColor;
     expect(bg('Share as image')).toBe(colors.teal);
     expect(bg('Share')).toBe('transparent');
-    expect(bg('Share summary')).toBe('transparent');
-    expect(bg('Copy details')).toBe('transparent');
-    expect(bg('Copy short version')).toBe('transparent');
+    expect(bg('Copy')).toBe('transparent');
   });
 
   it('shares the full text', async () => {
@@ -444,7 +463,7 @@ describe('Share bar', () => {
   it('shows a readable error when the clipboard rejects', async () => {
     (Clipboard.setString as jest.Mock).mockImplementationOnce(() => { throw new Error('denied'); });
     await shown();
-    await fireEvent.press(screen.getByRole('button', { name: 'Copy details' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Copy' }));
     expect(screen.getByText('Could not copy. Please try again.')).toBeTruthy();
     expect(screen.queryByText('Copied')).toBeNull();
   });

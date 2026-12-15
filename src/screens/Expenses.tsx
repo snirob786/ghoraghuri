@@ -8,7 +8,7 @@ import { useTourService } from '../providers/providers';
 import { dayLabel } from '../features/expenses/dates';
 import { paymentLine } from '../features/expenses/paymentLine';
 import { Receipt, ShoppingBag } from 'lucide-react-native';
-import { AddMenu } from '../ui/AddMenu';
+import { AddMenu, useAddButtonScroll } from '../ui/AddMenu';
 import { paidFromOf } from '../money/balances';
 import { dueOf } from '../money/payments';
 import type { TourSummary } from '../services/tourService';
@@ -23,7 +23,6 @@ import { Money } from '../ui/Money';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Figures, SummaryPanel } from '../ui/Summary';
 
-const MAX_CHIPS = 4; // including "All"
 
 type Loaded = { summary: TourSummary; edited: Set<string>; tourName: string; photoCount: Map<string, number> };
 
@@ -47,13 +46,13 @@ function groupByDay(expenses: Expense[]): { date: string; items: Expense[] }[] {
 
 export default function Expenses() {
   const router = useRouter();
+  const fab = useAddButtonScroll();
   const service = useTourService();
   const { id, category, at } = useLocalSearchParams<{ id: string; category?: string; at?: string }>();
   const [data, setData] = useState<Loaded | null>(null);
   const [filter, setFilter] = useState<string | null>(category ? category : null);
   // Tour costs (shared, from the treasure or advances) apart from personal spending; works with the category chips.
   const [kind, setKind] = useState<'all' | 'tour' | 'personal'>('all');
-  const [showMore, setShowMore] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -97,10 +96,8 @@ export default function Expenses() {
 
   const categories = orderedCategories(all);
   const active = filter !== null && categories.includes(filter) ? filter : null;
-  const expanded = showMore || (active !== null && categories.indexOf(active) >= MAX_CHIPS - 1);
-  const visibleCats = expanded ? categories : categories.slice(0, MAX_CHIPS - 1);
-  const hiddenCount = categories.length - visibleCats.length;
-  const names = new Map(summary.members.map((m) => [m.id, m.name]));
+  // The phone's owner reads their own payments as "You paid".
+  const names = new Map(summary.members.map((m) => [m.id, m.isOwner ? 'You' : m.name]));
   // Only a treasurer's payment has a source worth saying; anyone else simply paid.
   const holders = new Set(summary.members.filter((m) => m.isPotHolder).map((m) => m.id));
   const early = new Set(summary.enteredBeforeStart);
@@ -114,7 +111,7 @@ export default function Expenses() {
   return (
     <View style={styles.screen}>
       {header}
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} onScroll={fab.onScroll} scrollEventThrottle={32}>
         <SummaryPanel>
           <Figures
             items={[
@@ -128,15 +125,13 @@ export default function Expenses() {
           <Chip label="Tour" accessibilityLabel="Show tour expenses only" selected={kind === 'tour'} onPress={() => setKind('tour')} />
           <Chip label="Personal" accessibilityLabel="Show personal expenses only" selected={kind === 'personal'} onPress={() => setKind('personal')} />
         </View>
-        <View style={styles.chips}>
+        {/* One line that scrolls sideways, so no chip is left alone on a row. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.chips, styles.chipLine]}>
           <Chip label="All" accessibilityLabel="Show all expenses" selected={active === null} onPress={() => setFilter(null)} />
-          {visibleCats.map((c) => (
+          {categories.map((c) => (
             <Chip key={c} label={c} accessibilityLabel={`Show ${c}`} selected={active === c} onPress={() => setFilter(c)} />
           ))}
-          {hiddenCount > 0 ? (
-            <Chip label="More" accessibilityLabel="More categories" onPress={() => setShowMore(true)} />
-          ) : null}
-        </View>
+        </ScrollView>
 
         {shown.length === 0 ? (
           <Text style={[text.small, styles.emptyFilter]}>{`${emptyText}${active ? ` in ${active}` : ''}`}</Text>
@@ -171,6 +166,8 @@ export default function Expenses() {
         ))}
       </ScrollView>
       <AddMenu
+        compact={fab.compact}
+        hidden={fab.hidden}
         options={[
           {
             key: 'expense', title: 'Shared expense', icon: Receipt,
@@ -192,6 +189,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
   content: { paddingBottom: inset.listBottom, gap: space.lg },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.lg },
+  chipLine: { flexWrap: 'nowrap' },
   emptyFilter: { paddingHorizontal: space.lg, paddingVertical: space.md },
   group: { gap: space.xs },
   header: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.muted, paddingHorizontal: space.lg },

@@ -15,6 +15,12 @@ export function todayIso(): string {
   return isoOf(clock());
 }
 
+/** A new expense's date: today, or the tour's last day once it has ended, so a late entry still falls inside the tour. */
+export function expenseDateDefault(endDate: string | null): string {
+  const today = todayIso();
+  return endDate && today > endDate ? endDate : today;
+}
+
 function yesterdayIso(): string {
   const d = clock();
   d.setDate(d.getDate() - 1);

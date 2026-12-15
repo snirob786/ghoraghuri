@@ -7,7 +7,7 @@ import { useTourService } from '../providers/providers';
 import { balanceWords, personalMoneyText, summaryFigures } from '../summary/format';
 import { MAX_MEMBERS, MemberHasBalanceError, type TourSummary } from '../services/tourService';
 import { colors, fontFamily, fontSize, minTap, radius, space, tabular, text } from '../theme/tokens';
-import { AddMenu } from '../ui/AddMenu';
+import { AddMenu, useAddButtonScroll } from '../ui/AddMenu';
 import { Avatar } from '../ui/Avatar';
 import { OwesBar } from '../ui/OwesBar';
 import { Button } from '../ui/Button';
@@ -25,6 +25,7 @@ const errorMessage = (e: unknown) => (e instanceof Error ? e.message : 'Somethin
 
 export default function People() {
   const router = useRouter();
+  const fab = useAddButtonScroll();
   const service = useTourService();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [summary, setSummary] = useState<TourSummary | null>(null);
@@ -134,6 +135,9 @@ export default function People() {
     }
   }
 
+  const settleFirst = (name: string, balance: number) =>
+    `Settle up first: ${name} ${balance > 0 ? 'is still owed' : 'still owes'} ${formatTaka(Math.abs(balance))}.`;
+
   function remove(member: Member) {
     setConfirmId(null);
     try {
@@ -143,7 +147,7 @@ export default function People() {
     } catch (e) {
       const message =
         e instanceof MemberHasBalanceError
-          ? `Settle up first: ${e.memberName} ${e.balance > 0 ? 'is still owed' : 'still owes'} ${formatTaka(Math.abs(e.balance))}.`
+          ? settleFirst(e.memberName, e.balance)
           : errorMessage(e);
       setRemoveError({ memberId: member.id, message });
     }
@@ -152,12 +156,12 @@ export default function People() {
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
     <ScreenHeader eyebrow={tourName} title="People" />
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <View style={styles.summary} accessibilityLabel={`Tour summary: total cost ${formatTaka(figures.cost)}, total paid ${formatTaka(figures.collected)}, treasure ${formatTaka(figures.cash)}`}>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" onScroll={fab.onScroll} scrollEventThrottle={32}>
+      <View style={styles.summary} accessibilityLabel={`Tour summary: total cost ${formatTaka(figures.cost)}, money in ${formatTaka(figures.collected)}, treasure ${formatTaka(figures.cash)}`}>
         <Text style={styles.summaryTitle}>Tour summary</Text>
         <View style={styles.tiles}>
           <Tile label="Total cost" value={formatTaka(figures.cost)} />
-          <Tile label="Total paid" value={formatTaka(figures.collected)} />
+          <Tile label="Money in" value={formatTaka(figures.collected)} />
           <Tile label={figures.cash < 0 ? 'Treasure short' : 'Treasure'} value={formatTaka(Math.abs(figures.cash))} />
         </View>
         {figures.each !== null || figures.due > 0 ? (
@@ -193,12 +197,12 @@ export default function People() {
               <View style={styles.person}>
                 {/* The amount shares the name's line so the tags and the bar below get the full width. */}
                 <View style={styles.nameLine}>
-                  <Text style={[styles.name, styles.grow]}>{m.name}</Text>
+                  <Text style={[styles.name, styles.grow]}>{m.isOwner ? 'You' : m.name}</Text>
                   <Money value={summary.balances[m.id] ?? 0} signed settled={summary.settled} />
                 </View>
                 {m.isOwner || m.isPotHolder ? (
                   <View style={styles.tags}>
-                    {m.isOwner ? <Text style={styles.tag}>Owner</Text> : null}
+                    {m.isOwner ? <Text style={text.small}>{m.name}</Text> : null}
                     {m.isPotHolder ? <Text style={[styles.tag, styles.tagTreasurer]}>Treasurer</Text> : null}
                   </View>
                 ) : null}
@@ -230,6 +234,13 @@ export default function People() {
                     variant="quiet"
                     accessibilityLabel={`Remove ${m.name}`}
                     onPress={() => {
+                      // A removal with money still open would be refused, so say why now instead of asking to confirm.
+                      const balance = summary.balances[m.id] ?? 0;
+                      if (balance !== 0) {
+                        setConfirmId(null);
+                        setRemoveError({ memberId: m.id, message: settleFirst(m.name, balance) });
+                        return;
+                      }
                       setRemoveError(null);
                       setConfirmId(m.id);
                     }}
@@ -385,6 +396,8 @@ export default function People() {
     </ScrollView>
     {/* Adding a person is the form at the top; the + button adds money and costs for the group. */}
     <AddMenu
+      compact={fab.compact}
+      hidden={fab.hidden}
       options={[
         {
           key: 'treasure', title: 'Add to treasure', icon: HandCoins,
@@ -445,7 +458,7 @@ const styles = StyleSheet.create({
   item: { borderBottomWidth: 1, borderBottomColor: colors.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: 10 },
   main: { flex: 1, gap: space.xs },
-  tags: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
+  tags: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
   tag: {
     fontFamily: fontFamily.bold,
     fontSize: 12,

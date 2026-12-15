@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
-import { Share, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import RNFS from 'react-native-fs';
 import RNShare from 'react-native-share';
 import { captureRef } from 'react-native-view-shot';
@@ -249,18 +249,6 @@ describe('Share summary', () => {
     const done = formatTourText(service.tourSummary(t.id), 'Sajek', '20–21 Dec', 'summary');
     expect(done).toContain('Sagar Da: paid ৳0 · cost ৳1,000 · settled');
   });
-
-  it('has its own Share summary button', async () => {
-    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
-    const { service, tour, show } = await rangamati();
-    await show(<Overview />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Share summary' }));
-    const sent = share.mock.calls[0][0].message ?? '';
-    const dates = sent.split('\n')[0].split(' · ')[1];
-    expect(sent).toBe(formatTourText(service.tourSummary(tour.id), 'Rangamati 2026', dates, 'summary'));
-    expect(sent).toContain('Nirob: paid ৳9,970 · cost ৳4,870 · +৳3,400');
-    share.mockRestore();
-  });
 });
 
 describe('Share as image', () => {
@@ -331,10 +319,12 @@ describe('Share as image', () => {
 });
 
 describe('People summary', () => {
-  it('leads with the total cost, total paid and the treasure', async () => {
+  // "Money in", as on the Overview tile: "paid" there means paid to sellers, a different number.
+  it('leads with the total cost, money in and the treasure', async () => {
     const { show } = await rangamati();
     await show(<People />);
-    expect(screen.getByLabelText('Tour summary: total cost ৳24,350, total paid ৳15,850, treasure ৳1,700')).toBeTruthy();
+    expect(screen.getByLabelText('Tour summary: total cost ৳24,350, money in ৳15,850, treasure ৳1,700')).toBeTruthy();
+    expect(screen.getByText('Money in')).toBeTruthy();
     expect(screen.getByText('Cost per person ৳4,870 · Still to pay the sellers ৳10,200')).toBeTruthy();
   });
 

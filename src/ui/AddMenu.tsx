@@ -1,11 +1,31 @@
-import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Modal, Pressable, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Plus, type LucideIcon } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fontFamily, fontSize, radius, space, text } from '../theme/tokens';
 import { Button } from './Button';
 import { Icon } from './Icon';
+import { moveUnlessReduced } from './motion';
 import { ripple, withPressed } from './press';
+
+/**
+ * Scroll state for the + button: folded to a plus once the page scrolls, out of the way while scrolling down (so it
+ * never sits on an amount), back on any scroll up and at the end of the page, where the list leaves room under it.
+ */
+export function useAddButtonScroll() {
+  const [state, setState] = useState({ compact: false, hidden: false });
+  const lastY = useRef(0);
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    const y = contentOffset.y;
+    const atEnd = y + layoutMeasurement.height >= contentSize.height - 8;
+    const down = y > lastY.current;
+    lastY.current = y;
+    const next = { compact: y > 4, hidden: y > 4 && down && !atEnd };
+    setState((s) => (s.compact === next.compact && s.hidden === next.hidden ? s : next));
+  };
+  return { ...state, onScroll };
+}
 
 /** One thing the + button can add. `where` says in a few words where the money goes, so the choice is clear before it is made. */
 export type AddOption = { key: string; title: string; where: string; icon: LucideIcon; onPress: () => void };
@@ -15,6 +35,8 @@ type Props = {
   /** The button's own words while there is room, e.g. "+ Add". Folded to a plus once the page scrolls. */
   label?: string;
   compact?: boolean;
+  /** Slid out of the way (see useAddButtonScroll); TalkBack and taps skip it meanwhile. */
+  hidden?: boolean;
   /** What TalkBack says for the button. */
   accessibilityLabel?: string;
 };
@@ -23,16 +45,29 @@ type Props = {
  * The same + button on every page. It opens a sheet of what can be added from here, each with where its money goes:
  * the treasure, someone's personal money, or a shared expense.
  */
-export function AddMenu({ options, label = '+ Add', compact = false, accessibilityLabel = 'Add menu' }: Props) {
+export function AddMenu({ options, label = '+ Add', compact = false, hidden = false, accessibilityLabel = 'Add menu' }: Props) {
   const [open, setOpen] = useState(false);
   const insets = useSafeAreaInsets();
+  const slide = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const to = hidden ? 1 : 0;
+    return moveUnlessReduced(
+      () => Animated.timing(slide, { toValue: to, duration: 180, useNativeDriver: true }).start(),
+      () => slide.setValue(to),
+    );
+  }, [hidden, slide]);
   const pick = (o: AddOption) => {
     setOpen(false);
     o.onPress();
   };
   return (
     <>
-      <View style={styles.fab}>
+      <Animated.View
+        style={[styles.fab, { transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 120] }) }] }]}
+        pointerEvents={hidden ? 'none' : 'auto'}
+        accessibilityElementsHidden={hidden}
+        importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+      >
         {compact ? (
           <Pressable
             accessibilityRole="button"
@@ -46,7 +81,7 @@ export function AddMenu({ options, label = '+ Add', compact = false, accessibili
         ) : (
           <Button title={label} accessibilityLabel={accessibilityLabel} style={styles.fabButton} onPress={() => setOpen(true)} />
         )}
-      </View>
+      </Animated.View>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)} statusBarTranslucent>
         <Pressable accessibilityLabel="Close" style={styles.backdrop} onPress={() => setOpen(false)} />
         <View style={[styles.sheet, { paddingBottom: space.lg + insets.bottom }]} accessibilityViewIsModal>

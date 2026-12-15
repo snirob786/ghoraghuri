@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from '../navigation/router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { todayIso } from '../features/expenses/dates';
+import { expenseDateDefault, todayIso } from '../features/expenses/dates';
 import { DiscardPrompt, useLeaveGuard } from '../features/forms/leaveGuard';
 import { useFieldScroll } from '../features/forms/useFieldScroll';
 import { CategoryPicker, PayerPicker } from '../features/expenses/pickers';
@@ -84,8 +84,8 @@ export default function ExpenseForm() {
   );
   // Personal: paid from one person's own money, so it is not split and never touches the tour budget.
   const [personal, setPersonal] = useState(existing ? !!existing.personalOf : personalParam === '1');
-  const [date, setDate] = useState(existing?.date ?? todayIso());
   const [tour] = useState(() => service.getTour(id));
+  const [date, setDate] = useState(existing?.date ?? expenseDateDefault(tour?.endDate ?? null));
   const [firstDepartDay] = useState(existing?.departsAt?.slice(0, 10) ?? tour?.startDate ?? todayIso());
   const [departDay, setDepartDay] = useState(firstDepartDay);
   const [departTime, setDepartTime] = useState<string | null>(existing?.departsAt?.slice(11) ?? null);

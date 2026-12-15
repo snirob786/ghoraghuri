@@ -50,6 +50,7 @@ export default function Settle() {
   if (!summary) return <View style={styles.screen} />;
 
   const { members, transfers, balances, due, addsUp, payments, reopened } = summary;
+  const ownerId = members.find((m) => m.isOwner)?.id;
   const header = <ScreenHeader eyebrow={tourName} title="Settle up" />;
 
   if (isEmptyTour(summary)) {
@@ -170,13 +171,16 @@ export default function Settle() {
                 <Money value={Math.abs(p.amount)} style={styles.payAmount} />
               </View>
               <View style={styles.actions}>
-                <Button
-                  title="Pay with bKash"
-                  variant="outline"
-                  accessibilityLabel={`Pay with bKash, ${whoPays(p, members)}`}
-                  style={styles.action}
-                  onPress={() => void payWithBkash(p)}
-                />
+                {/* This phone can only send its owner's money. */}
+                {p.fromId === ownerId ? (
+                  <Button
+                    title="Pay with bKash"
+                    variant="outline"
+                    accessibilityLabel={`Pay with bKash, ${whoPays(p, members)}`}
+                    style={styles.action}
+                    onPress={() => void payWithBkash(p)}
+                  />
+                ) : null}
                 <Button
                   title="Mark paid"
                   variant="teal"

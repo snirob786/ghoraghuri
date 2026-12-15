@@ -8,7 +8,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from '../navigation/r
 import { useTourService } from '../providers/providers';
 import type { TourSummary } from '../services/tourService';
 import { colors, fontFamily, fontSize, radius, space, text } from '../theme/tokens';
-import { AddMenu } from '../ui/AddMenu';
+import { AddMenu, useAddButtonScroll } from '../ui/AddMenu';
 import { Button } from '../ui/Button';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { FieldMessage } from '../ui/FieldMessage';
@@ -25,6 +25,7 @@ export default function PersonalMoney() {
   const { id, memberId } = useLocalSearchParams<{ id: string; memberId: string }>();
   const service = useTourService();
   const router = useRouter();
+  const fab = useAddButtonScroll();
   const insets = useSafeAreaInsets();
   const [summary, setSummary] = useState<TourSummary | null>(null);
   const [fundText, setFundText] = useState<string | null>(null);
@@ -76,7 +77,7 @@ export default function PersonalMoney() {
   return (
     <View style={styles.screen}>
       <ScreenHeader title={`${whose} personal money`} subtitle="Not split, never from the treasure" onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={{ paddingBottom: space.xl + insets.bottom + (member.removed ? 0 : 72) }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: space.xl + insets.bottom + (member.removed ? 0 : 72) }} onScroll={fab.onScroll} scrollEventThrottle={32}>
         <SummaryPanel>
           <SummaryHeadline>{headline}</SummaryHeadline>
           <Figures
@@ -135,6 +136,8 @@ export default function PersonalMoney() {
       </ScrollView>
       {member.removed ? null : (
         <AddMenu
+          compact={fab.compact}
+          hidden={fab.hidden}
           accessibilityLabel={`Add personal for ${member.name}`}
           options={[
             {
