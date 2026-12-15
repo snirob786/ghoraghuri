@@ -48,8 +48,6 @@ export const fontFamily = {
   semibold: 'PlusJakartaSans_600SemiBold',
   bold: 'PlusJakartaSans_700Bold',
   extrabold: 'PlusJakartaSans_800ExtraBold',
-  bengali: 'NotoSansBengali_400Regular',
-  bengaliBold: 'NotoSansBengali_700Bold',
 } as const;
 
 export const text = {
