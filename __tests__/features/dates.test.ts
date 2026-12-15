@@ -1,4 +1,4 @@
-import { addMonths, clampIso, isWithin, monthGrid, shortDate, spokenDate } from '../../src/features/expenses/dates';
+import { addMonths, clampIso, expenseDateDefault, isWithin, monthGrid, setClock, shortDate, spokenDate } from '../../src/features/expenses/dates';
 
 const days = (grid: (string | null)[][]) => grid.flat().filter((d): d is string => d !== null);
 
@@ -75,5 +75,18 @@ describe('spokenDate / shortDate', () => {
     expect(spokenDate('2026-12-05')).toBe('Saturday 5 December 2026');
     expect(shortDate('2026-12-05')).toBe('Sat, 5 Dec 2026');
     expect(spokenDate('2026-05-10')).toBe('Sunday 10 May 2026');
+  });
+});
+
+describe('expenseDateDefault', () => {
+  afterEach(() => setClock());
+  it('is today while the tour runs or has no end', () => {
+    setClock(() => new Date(2026, 11, 11, 12));
+    expect(expenseDateDefault('2026-12-13')).toBe('2026-12-11');
+    expect(expenseDateDefault(null)).toBe('2026-12-11');
+  });
+  it('is the last day once the tour has ended, so a late entry lands inside the tour', () => {
+    setClock(() => new Date(2026, 11, 20, 12));
+    expect(expenseDateDefault('2026-12-13')).toBe('2026-12-13');
   });
 });
