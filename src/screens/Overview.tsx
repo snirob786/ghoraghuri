@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from '../navigation/router';
 import { useCallback, useState } from 'react';
-import { Check, ChevronRight, HandCoins, Receipt, ShoppingBag, UserPlus } from 'lucide-react-native';
+import { Backpack, Check, ChevronRight, HandCoins, History, Receipt, ShoppingBag, UserPlus } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { JourneyCard } from '../features/tourClock/JourneyCard';
 import { categoryTotals } from '../money/categories';
@@ -25,7 +25,8 @@ import { buildLedger, spendingByDay } from '../summary/ledger';
 import { Button } from '../ui/Button';
 import { CategoryBar } from '../ui/CategoryBar';
 import { Icon } from '../ui/Icon';
-import { formatDateRange } from '../ui/formatDate';
+import { formatDateRange, formatDateTime } from '../ui/formatDate';
+import { describeActivity } from '../features/activity/describe';
 import { ListRow } from '../ui/ListRow';
 import { ripple, withPressed } from '../ui/press';
 import { ScreenHeader } from '../ui/ScreenHeader';
@@ -45,6 +46,7 @@ export default function Overview() {
   const [dates, setDates] = useState('');
   const [journey, setJourney] = useState<Tour | null>(null);
   const [packing, setPacking] = useState({ packed: 0, total: 0 });
+  const [latest, setLatest] = useState<{ sentence: string; when: string } | null>(null);
   const snackbar = useSnackbar();
   // Once content slides under the header, the header lifts; the + button folds, and steps aside while scrolling down.
   const [scrolled, setScrolled] = useState(false);
@@ -59,7 +61,10 @@ export default function Overview() {
   useFocusEffect(
     useCallback(() => {
       const tour = service.getTour(id);
-      setSummary(service.tourSummary(id));
+      const fresh = service.tourSummary(id);
+      setSummary(fresh);
+      const last = service.listActivity(id).at(-1);
+      setLatest(last ? { sentence: describeActivity(last, fresh.members), when: formatDateTime(last.at) } : null);
       setName(tour?.name ?? '');
       setDates(tour ? formatDateRange(tour.startDate, tour.endDate) : '');
       setJourney(tour ?? null);
@@ -306,21 +311,23 @@ export default function Overview() {
           </>
         )}
 
+        {/* The tour's two side pages share one card; the log row leads with its latest change. */}
         <View style={styles.packing}>
           <ListRow
             title="Packing list"
             subtitle={packingLine}
             accessibilityLabel={`Packing list, ${packingLine}`}
+            left={<Icon icon={Backpack} size={20} color={colors.teal} />}
             right={<Icon icon={ChevronRight} color={colors.muted} />}
             onPress={() => router.push(`/tour/${id}/packing`)}
           />
-        </View>
-
-        <View style={styles.log}>
+          <View style={styles.divider} />
           <ListRow
             title="Activity log"
-            subtitle="See every change, newest first"
-            accessibilityLabel="Activity log"
+            subtitle={latest ? `${latest.sentence} · ${latest.when}` : 'Every change shows here, newest first'}
+            accessibilityLabel={latest ? `Activity log, latest: ${latest.sentence}, ${latest.when}` : 'Activity log'}
+            left={<Icon icon={History} size={20} color={colors.teal} />}
+            right={<Icon icon={ChevronRight} color={colors.muted} />}
             onPress={() => router.push(`/tour/${id}/activity`)}
           />
         </View>
@@ -399,5 +406,4 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: 1, borderTopColor: colors.line },
   grow: { flex: 1, minWidth: 96, gap: 2 },
   share: { paddingHorizontal: space.lg, gap: space.sm },
-  log: { marginTop: space.xl, borderTopWidth: 1, borderTopColor: colors.line },
 });

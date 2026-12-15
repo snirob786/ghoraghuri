@@ -241,7 +241,7 @@ describe('Backup and Activity entry points', () => {
     const tour = seedBandarban(app.service);
     mockParams = {id: tour.id};
     await render(app.ui(<Overview />));
-    await fireEvent.press(screen.getByRole('button', {name: 'Activity log'}));
+    await fireEvent.press(screen.getByRole('button', {name: /^Activity log/}));
     expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/activity`);
   });
 });

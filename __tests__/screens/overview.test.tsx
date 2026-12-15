@@ -10,7 +10,8 @@ import { TabIcon, TabLabel } from '../../src/ui/TabItem';
 import { Wallet } from 'lucide-react-native';
 import { Share, StyleSheet } from 'react-native';
 import { formatTourText, treasureLeft, tourMoney } from '../../src/summary/format';
-import { formatDateRange } from '../../src/ui/formatDate';
+import { formatDateRange, formatDateTime } from '../../src/ui/formatDate';
+import { describeActivity } from '../../src/features/activity/describe';
 import { formatTaka } from '../../src/money/taka';
 import { colors, fontFamily } from '../../src/theme/tokens';
 import { bandarbanExpenses, bandarbanMembers, bandarbanTransfers, ids } from '../fixtures/bandarban';
@@ -249,7 +250,7 @@ describe('Overview', () => {
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
     expect(screen.getByText('Needs a payer')).toBeTruthy();
-    expect(screen.getByText(/Tea stall/)).toBeTruthy();
+    expect(screen.getByText('Tea stall')).toBeTruthy();
     expect(screen.getByText('Balances do not add up by ৳10')).toBeTruthy();
     expect(screen.getByRole('alert')).toBeTruthy();
   });
@@ -391,6 +392,22 @@ describe('Overview', () => {
     mockParams = { id: tour.id };
     await render(ui(<Overview />));
     expect(screen.queryByText(/Treasurer/)).toBeNull();
+  });
+});
+
+describe('Activity log row', () => {
+  it('shows the latest change, so the row says something before it is opened', async () => {
+    const { service, ui } = await setup();
+    const tour = seedBandarban(service);
+    const latest = service.listActivity(tour.id).at(-1)!;
+    const sentence = describeActivity(latest, service.tourSummary(tour.id).members);
+    mockParams = { id: tour.id };
+    await render(ui(<Overview />));
+    const row = screen.getByRole('button', { name: /^Activity log, latest: / });
+    expect(row.props.accessibilityLabel).toBe(`Activity log, latest: ${sentence}, ${formatDateTime(latest.at)}`);
+    expect(screen.getByText(`${sentence} · ${formatDateTime(latest.at)}`)).toBeTruthy();
+    await fireEvent.press(row);
+    expect(mockRouter.push).toHaveBeenCalledWith(`/tour/${tour.id}/activity`);
   });
 });
 
