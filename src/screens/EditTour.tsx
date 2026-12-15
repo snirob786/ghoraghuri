@@ -167,7 +167,7 @@ export default function EditTour() {
             <View accessibilityLiveRegion="polite" style={styles.confirm} onLayout={() => scroll.current?.scrollToEnd?.({ animated: true })}>
               <Text accessibilityRole="header" style={styles.confirmTitle}>{`Delete ${tour.name}?`}</Text>
               <Text style={styles.confirmBody}>
-                {`This permanently removes ${losing} and the activity log from this phone. It can't be undone. Back up first if you might need it again.`}
+                {`This takes ${losing} and the activity log out of the app. Only a backup file can bring it back, so back up first if you might need it. The records stay in the app's private storage until you clear its storage or uninstall it.`}
               </Text>
               <Button title="Back up first" variant="outline" onPress={() => router.push('/backup')} />
               <View style={styles.row}>
