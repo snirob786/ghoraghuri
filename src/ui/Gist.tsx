@@ -159,33 +159,42 @@ const shortDay = (iso: string) => {
  * What reached sellers each day, as columns. Bookings before the tour sit left of a "Tour starts" line. Only the
  * biggest day carries its number; every day is in the spoken summary.
  */
+// Up to this many days share the card's width; more scroll sideways, with the scroll bar showing that they do.
+const FIT_DAYS = 8;
+
 export function DailyChart({ days, startDay }: { days: { date: string; out: Paisa }[]; startDay: string | null }) {
   const max = Math.max(1, ...days.map((d) => d.out));
   const peak = days.reduce((a, d) => (d.out > a.out ? d : a), days[0]);
   const spoken = days.map((d) => `${shortDay(d.date)} ${formatTaka(d.out)}`).join(', ');
+  const fits = days.length <= FIT_DAYS;
+  const columns = days.map((d, i) => {
+    const startsHere = startDay !== null && d.date >= startDay && (i === 0 || days[i - 1].date < startDay);
+    return (
+      <View key={d.date} style={[styles.columnWrap, fits && styles.fill]}>
+        {startsHere ? (
+          <View style={styles.startLine}>
+            <Text style={styles.startText}>Tour starts</Text>
+          </View>
+        ) : null}
+        <View style={[styles.column, fits && styles.fill]}>
+          <Text style={styles.peak} numberOfLines={1} adjustsFontSizeToFit>{d === peak ? formatTaka(d.out) : ''}</Text>
+          <View style={styles.columnArea}>
+            <View style={[styles.columnFill, { height: `${Math.max(3, (d.out / max) * 100)}%` }]} />
+          </View>
+          <Text style={styles.dayLabel}>{shortDay(d.date)}</Text>
+        </View>
+      </View>
+    );
+  });
   return (
     <View accessible accessibilityLabel={`Spending by day: ${spoken}`}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.columns}>
-        {days.map((d, i) => {
-          const startsHere = startDay !== null && d.date >= startDay && (i === 0 || days[i - 1].date < startDay);
-          return (
-            <View key={d.date} style={styles.columnWrap}>
-              {startsHere ? (
-                <View style={styles.startLine}>
-                  <Text style={styles.startText}>Tour starts</Text>
-                </View>
-              ) : null}
-              <View style={styles.column}>
-                <Text style={styles.peak}>{d === peak ? formatTaka(d.out) : ''}</Text>
-                <View style={styles.columnArea}>
-                  <View style={[styles.columnFill, { height: `${Math.max(3, (d.out / max) * 100)}%` }]} />
-                </View>
-                <Text style={styles.dayLabel}>{shortDay(d.date)}</Text>
-              </View>
-            </View>
-          );
-        })}
-      </ScrollView>
+      {fits ? (
+        <View style={[styles.columns, styles.fitRow]}>{columns}</View>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={styles.columns}>
+          {columns}
+        </ScrollView>
+      )}
     </View>
   );
 }
@@ -227,6 +236,8 @@ const styles = StyleSheet.create({
   columns: { alignItems: 'flex-end', gap: space.sm, paddingTop: space.sm },
   columnWrap: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   column: { width: 40, alignItems: 'center', gap: 4 },
+  fill: { flex: 1, width: undefined },
+  fitRow: { flexDirection: 'row' },
   peak: { fontFamily: fontFamily.bold, fontSize: 10, color: colors.forest, ...tabular },
   columnArea: { height: 96, width: 22, justifyContent: 'flex-end' },
   columnFill: { width: '100%', borderTopLeftRadius: 4, borderTopRightRadius: 4, backgroundColor: colors.marigold },
